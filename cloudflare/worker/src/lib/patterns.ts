@@ -519,7 +519,7 @@ const TRI_SPEC: Record<Timeframe, {
 function detectAscTriangle(bars: YahooBar[], tf: Timeframe): PatternResult | null {
   const s = TRI_SPEC[tf];
   const n = bars.length;
-  if (n < s.span[1]) return null;
+  if (n <= s.span[1]) return null;   // zigzag starts at n - 1 - span: never below bar 0
 
   const piv = zigzag(bars, n - 1 - s.span[1], s.zz);
   const highs = piv.filter((p) => p.type === "H");

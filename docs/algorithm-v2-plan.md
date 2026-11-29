@@ -363,7 +363,8 @@
   - 定时：`.github/workflows/market-scan.yml`，工作日 21:40 UTC（纽约冬令时 16:40、夏令时 17:40），23:50 UTC 再跑一次；第一次成功后第二次直接退出。也可以在 Actions 页面手动运行（可选 force、dry run）。
   - 覆盖率低于 90%（比如 Yahoo 限流）时不保存这次扫描，任务失败，GitHub 会发邮件。
   - `/api/market-scan` 返回最新一次扫描；超过 2 个交易日没有新扫描时 `stale = true`（当天 20:00 纽约时间以后才算进去；节假日也算交易日，所以阈值留了余量）。
-  - 页面：**Market Scan** 卡片放在 My Watchlist 下面，一行一只股票（Symbol、Setup、Buy、Stop、Risk、Score），点一行在上面的图表里打开。My Watchlist 的高度改成"右侧栏高度减去 Market Scan"，两栏仍然底部对齐，原来表格下面的空白也被填上了。手机上每只股票两行，先显示 3 只，其余点 "Show N more"。过期时标题右侧显示红色 "Scan stale"。
+  - 页面：**Market Scan** 卡片一行一只股票（Symbol、Setup、Buy、Stop、Risk、Score），点一行在图表里打开。2026-11-29 起放在 Today's Special Focus 下面，两张卡片各占一半，合起来和右边的图表卡片一样高（各自在卡片里滚动）；Setup 列占剩下的宽度，窄的时候长名字以 "…" 结尾。手机上依次是 Special Focus、Market Scan、图表；每只股票两行，先显示 3 只，其余点 "Show N more"。过期时标题右侧显示红色 "Scan stale"。
+  - 下面一排：Glossary 在所有宽度上都收起，只剩标题，点标题展开（和手机一样）。My Watchlist 和右侧栏一样高；Signal Record 用右侧栏剩下的高度，表格在卡片里滚动，有记录时至少 340px。
   - Signal Record：来自扫描的信号在代码后面加一个绿点，标题右侧写 "List + ● scan"。
   - 回放检验（本机，最近 60 个交易日，压力按 1 算）：平均每天 3.3 个候选，其中 Special Focus（≥4）1.03 个，和回测的每天 1.18 个一致。2026-11-24 到 11-27 这几天确实一个都没有。
   - **上线情况（约 15:20 UTC）**：
@@ -382,8 +383,9 @@
     - 代码推到 GitHub main（576b680..abd0eb4）。
     - Actions 手动跑了一次（force）：95 秒，518 只全部拿到，GitHub 的 IP 没有被 Yahoo 限流；从 D1 读到压力 1、SPY 半年 −3.73%，并通过 HTTP API 写回状态。
     - 2026-11-29 正式部署 Pages：`f15557d0`（回滚 `78aed2d4`），内容和预览完全一样，包含第 12 轮还没提交的改动。
+    - 2026-11-29 改布局并修 `patterns.ts`（见下）：Worker `0f4a65f0`（回滚 `a3ee59e3`），Pages `b8fe0ebc`（回滚 `f15557d0`），部署前的工作区备份在 `backup/pre-scan-layout-2026-11-29`。
   - **注意**：公开仓库 60 天没有提交，GitHub 会自动停用定时任务，页面会显示 "Scan stale"，到 Actions → Market scan 里点 Enable workflow 即可。GitHub 的共享 IP 也可能被 Yahoo 限流，第一次运行后要看一下日志。
-  - 顺带发现：`patterns.ts` 的 `detectAscTriangle` 在一只股票正好有 100 根日线时会报错（`n < span` 应为 `n <= span`，此时从下标 −1 开始取数）。新上市的股票（如 FDXF、SPCX、HONA）会在第 100 个交易日碰到。扫描对每只股票单独捕获错误，所以不影响其他股票；规则代码这次没改。
+  - 顺带发现：`patterns.ts` 的 `detectAscTriangle` 在一只股票正好有 100 根日线（周线 40 根）时会报错（`n < span` 应为 `n <= span`，此时从下标 −1 开始取数）。新上市的股票（如 FDXF、SPCX、HONA）会在第 100 个交易日碰到。2026-11-29 已修复并部署到 Worker；随机数据测了 30–320 根日线各 40 组，旧代码报错 320 次，新代码 0 次。GitHub Actions 的扫描要等这次提交推到 main 才会用上新代码（之前扫描已经对每只股票单独捕获错误）。
 
 **回测工具进仓库**：把这次的脚本整理到 `research/`，以后每次改规则都重跑。规则用 2018–2022 年调参，用 2023–2026 年验证，避免过拟合。
 

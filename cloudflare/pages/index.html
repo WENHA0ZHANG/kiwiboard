@@ -838,15 +838,30 @@
       @media (max-width: 1024px) {
         .wl-top-grid, .wl-bottom-grid { grid-template-columns: 1fr; }
       }
-      /* Left cards are height-locked (JS) to their right-hand neighbours. */
+      /* Cards are height-locked (JS, _wlSyncHeights) so the two columns end
+         level: Special Focus + Market Scan beside the chart, My Watchlist
+         beside the side column. Overflowing content scrolls inside. */
+      .wl-top-left { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
       .wl-top-grid .wl-focus-card,
-      .wl-bottom-grid .wl-table-card { display: flex; flex-direction: column; min-height: 0; }
+      .wl-top-grid .wl-scan-card,
+      .wl-bottom-grid .wl-table-card,
+      .wl-bottom-grid .wl-record-card { display: flex; flex-direction: column; min-height: 0; }
       .wl-top-grid .wl-focus-card > h2,
+      .wl-top-grid .wl-scan-card > h2,
+      .wl-bottom-grid .wl-record-card > h2,
       .wl-bottom-grid .wl-table-card > .wl-head { flex: 0 0 auto; }
       .wl-top-grid .wl-focus-list,
       .wl-top-grid .wl-focus-empty { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
       .wl-table-scroll { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
       .wl-table-card thead th { position: sticky; top: 0; z-index: 2; }
+      /* Two columns: Special Focus and Market Scan share the chart's height
+         half and half; Signal Record takes what the side column has left. */
+      @media (min-width: 1025px) {
+        .wl-top-left > .card { flex: 1 1 0; }
+        :is(#ms-body, #sr-body) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+        :is(#ms-body, #sr-body) > .table-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+        :is(#ms-body, #sr-body) thead th { position: sticky; top: 0; z-index: 2; }
+      }
 
       /* Title and subtitle on one row; if the column is ever too narrow the
          subtitle ends in "…" rather than dropping to a second line. */
@@ -1108,17 +1123,14 @@
         .sr-table :is(th, td):not(:first-child) { padding-left: 7px; }
         .sr-table :is(th, td):not(:last-child) { padding-right: 7px; }
       }
-      /* Market Scan: under My Watchlist, one row per stock in the same style.
-         The watchlist's height lock leaves room for it (_wlSyncHeights). */
-      .wl-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+      /* Market Scan: under Today's Special Focus, one row per stock in the
+         watchlist's style. */
       .wl-scan-card > h2 > .meta.is-stale { color: var(--bear); }
       .wl-scan-card table { margin-bottom: 8px; }
       .wl-scan-card :is(td, th) { padding: 10px 12px; font-size: 14.5px; text-align: right; white-space: nowrap; }
       .wl-scan-card th { font-size: 12.5px; }
       .wl-scan-card :is(td, th):first-child { text-align: left; padding-left: 22px; width: 1%; }
-      /* Symbol and Setup take only the room they need; the numbers share the rest. */
       .wl-scan-card :is(td, th):nth-child(2) { text-align: left; }
-      .wl-scan-card th:nth-child(2) { width: 1%; }
       .wl-scan-card :is(th:last-child, td.ms-score) { padding-right: 22px; }
       .wl-scan-card td:first-child { font-weight: 700; color: var(--text-strong); }
       .wl-scan-card td.ms-lv { display: none; }   /* phones: buy, stop and risk on one line */
@@ -1126,6 +1138,20 @@
       .wl-scan-card tr.ms-row:hover td { background: var(--surface-hover); }
       .wl-scan-card tr.ms-row.is-muted td { color: var(--muted); }
       .wl-scan-card td.ms-score.is-focus { color: var(--bull); font-weight: 700; }
+      /* Symbol and the numbers take only the room they need; Setup gets the
+         rest, and a long base name ("Ascending Triangle (W)") ends in "…"
+         when the card is narrow (the full label is the cell's tooltip). */
+      @media (min-width: 721px) {
+        .wl-scan-card :is(td, th):nth-child(n+3) { width: 1%; }
+        .wl-scan-card :is(td, th):nth-child(2) { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      }
+      /* Narrow two-column desktops: the card is ~390px wide at 1025px. */
+      @media (min-width: 1025px) and (max-width: 1279px) {
+        .wl-scan-card :is(td, th) { padding: 10px 6px; font-size: 13.5px; }
+        .wl-scan-card th { font-size: 12px; }
+        .wl-scan-card :is(td, th):first-child { padding-left: 16px; }
+        .wl-scan-card :is(th:last-child, td.ms-score) { padding-right: 16px; }
+      }
 
       /* Regime algorithm: stress inputs under the two columns. */
       .regime-method .rm-span { grid-column: 1 / -1; }
@@ -1165,6 +1191,20 @@
       }
       .wl-glossary .gl-item code { justify-self: start; font-weight: 600; color: var(--text-strong); }
       .wl-glossary .gl-item span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      /* Cards marked data-fold="all" (the Glossary) fold to their heading at
+         every width, as every [data-fold] card does on phones; the heading
+         opens them. */
+      [data-fold="all"] > .fold-head { cursor: pointer; user-select: none; -webkit-user-select: none; }
+      [data-fold="all"] > .fold-head::after {
+        content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 auto;
+        border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+        transform: rotate(45deg); transition: transform .2s ease;
+      }
+      [data-fold="all"] > .fold-head:hover::after { border-color: var(--text-strong); }
+      [data-fold="all"].open > .fold-head::after { margin-top: 4px; transform: rotate(-135deg); }
+      [data-fold="all"]:not(.open) > :not(.fold-head) { display: none !important; }
+      [data-fold="all"]:not(.open) > .fold-head { padding-bottom: 22px; }
+      @media (min-width: 721px) { .fold-head + .wl-intro { padding-top: 2px; } }
 
       /* ═══════════════════ Footer ═══════════════════ */
       .site-footer {
@@ -1306,7 +1346,6 @@
       /* Phone-only helpers (the ≤ 720px block turns them on). */
       .m-only { display: none !important; }
       .m-more, .footer-more { display: none; }
-      .card > h2.gl-head { display: none; }
       .wl-plan-banner .pb-less { display: none; }
       .news-sum { display: block; }
       .sg-chev {
@@ -1432,7 +1471,7 @@
         /* Overview */
         .stack-gap { margin-bottom: 14px; }
         .stack-gap-top { margin-top: 14px; }
-        .overview-grid, .grid, .grid-market, .market-tables, .wl-side, .wl-main { gap: 14px; }
+        .overview-grid, .grid, .grid-market, .market-tables, .wl-side, .wl-top-left { gap: 14px; }
         .wl-top-grid { gap: 14px; margin-bottom: 14px; }
         .wl-bottom-grid { gap: 14px; }
         .kpi-row { gap: 12px; }
@@ -1670,7 +1709,6 @@
         [data-fold].open > .fold-head::after { margin-top: 4px; transform: rotate(-135deg); }
         [data-fold]:not(.open) > :not(.fold-head) { display: none !important; }
         [data-fold]:not(.open) > .fold-head { padding-bottom: 16px; }
-        .card > h2.gl-head { display: flex; }
 
         /* Long lists: the first few items, then "Show N more". */
         .m-clip:not(.m-all) > .m-extra { display: none !important; }
@@ -2223,14 +2261,24 @@
         </div>
       </div>
 
-      <!-- Row 1: Today's Special Focus (left) + chart detail (right) -->
+      <!-- Row 1: Today's Special Focus with the Market Scan under it, half
+           and half (left) + chart detail (right) -->
       <div class="wl-top-grid">
+        <div class="wl-top-left">
         <div class="card wl-focus-card">
           <h2><span class="wl-focus-icon"></span>Today's Special Focus
             <span class="meta" id="wl-focus-meta" style="float:right; font-weight:400;">—</span>
           </h2>
           <div id="wl-focus-empty" class="wl-focus-empty">No watchlist names trigger the focus criteria right now.</div>
           <div id="wl-focus-list" class="wl-focus-list" style="display:none;"></div>
+        </div>
+
+        <!-- Setups and Special Focus bases among every S&P 500 and Nasdaq
+             100 stock, from the scan that runs after each US close. -->
+        <div class="card wl-scan-card">
+          <h2>Market Scan<span class="meta" id="ms-meta">S&amp;P 500 + Nasdaq 100</span></h2>
+          <div id="ms-body"><div class="tp-empty">Loading…</div></div>
+        </div>
         </div>
 
         <div class="card wl-detail-card" id="wl-detail-card">
@@ -2268,10 +2316,9 @@
         </div>
       </div>
 
-      <!-- Row 2: My Watchlist with the Market Scan under it (left, wider) +
-           trade plan, market timing, signal record & glossary (right) -->
+      <!-- Row 2: My Watchlist (left, wider) + trade plan, market timing,
+           signal record & glossary (right) -->
       <div class="wl-bottom-grid">
-        <div class="wl-main">
         <div class="card wl-table-card">
           <!-- Title and Reload, then the add box (or sign-in prompt) across
                the full width, like Futures & Crypto. -->
@@ -2311,14 +2358,6 @@
           </div>
         </div>
 
-        <!-- Setups and Special Focus bases among every S&P 500 and Nasdaq
-             100 stock, from the scan that runs after each US close. -->
-        <div class="card wl-scan-card">
-          <h2>Market Scan<span class="meta" id="ms-meta">S&amp;P 500 + Nasdaq 100</span></h2>
-          <div id="ms-body"><div class="tp-empty">Loading…</div></div>
-        </div>
-        </div>
-
         <div class="wl-side">
           <div class="card wl-plan-card">
             <h2>Trade Plan<span class="meta" id="tp-meta">—</span></h2>
@@ -2341,8 +2380,8 @@
             <div id="sr-body"><div class="tp-empty">Loading…</div></div>
           </div>
 
-          <div class="card" data-fold>
-            <h2 class="gl-head fold-head">Glossary</h2>
+          <div class="card" data-fold="all">
+            <h2 class="fold-head">Glossary</h2>
             <div class="wl-intro">
               <div class="wl-glossary">
                 <div class="gl-item"><code>LOD</code><span>Low of Day</span></div>
@@ -2450,7 +2489,8 @@
         // ── Phones (≤ 720px): less text, more taps ───────────────────────
         // [data-fold] cards collapse to their heading, [data-m-toggle] rows
         // and tiles reveal their details, and long lists show the first few
-        // items plus "Show N more". Desktop always shows everything.
+        // items plus "Show N more". Desktop shows everything except cards
+        // marked data-fold="all" (the Glossary), which fold at every width.
         const _phoneMq = window.matchMedia("(max-width: 720px)");
         function _isPhone() { return _phoneMq.matches; }
         // Phone-sized chart box (a hidden tab reports 0 px: use the media query).
@@ -2520,10 +2560,16 @@
             _mMoreLabel(btn, true);
           }
         }
+        // The fold headings that act as buttons at the current width.
+        function _foldHeadSel() { return _isPhone() ? "[data-fold] > .fold-head" : '[data-fold="all"] > .fold-head'; }
         document.addEventListener("click", (ev) => {
-          if (!_isPhone()) return;
           const t = ev.target;
           if (!(t instanceof Element)) return;
+          if (!_isPhone()) {
+            const head = t.closest(_foldHeadSel());
+            if (head) head.setAttribute("aria-expanded", String(head.parentElement.classList.toggle("open")));
+            return;
+          }
           const more = t.closest(".footer-more");
           if (more) {
             const open = more.closest(".site-footer").classList.toggle("open");
@@ -2531,23 +2577,25 @@
             return;
           }
           if (t.closest("a, input, select, textarea, .m-more")) return;
-          const head = t.closest("[data-fold] > .fold-head");
+          const head = t.closest(_foldHeadSel());
           const host = head ? head.parentElement : t.closest("[data-m-toggle]");
           if (!host) return;
           const open = host.classList.toggle("open");
           (head || host).setAttribute("aria-expanded", String(open));
         });
         document.addEventListener("keydown", (ev) => {
-          if (!_isPhone() || (ev.key !== "Enter" && ev.key !== " ")) return;
-          const head = ev.target instanceof Element ? ev.target.closest("[data-fold] > .fold-head") : null;
+          if (ev.key !== "Enter" && ev.key !== " ") return;
+          const head = ev.target instanceof Element ? ev.target.closest(_foldHeadSel()) : null;
           if (!head) return;
           ev.preventDefault();
           head.click();
         });
-        // Fold headings act as buttons only on phones.
+        // Fold headings act as buttons on phones, and data-fold="all" ones
+        // at every width.
         function _syncFoldHeads() {
+          const sel = _foldHeadSel();
           document.querySelectorAll("[data-fold] > .fold-head").forEach((h) => {
-            if (_isPhone()) {
+            if (h.matches(sel)) {
               h.setAttribute("role", "button");
               h.setAttribute("tabindex", "0");
               h.setAttribute("aria-expanded", String(h.parentElement.classList.contains("open")));
@@ -5955,39 +6003,49 @@
           _fadeIn(document.querySelector(".wl-detail-chart-wrap"));
         }
 
-        // Keep the left cards' heights locked to their right-hand neighbours:
-        //  • Today's Special Focus  ==  chart detail card height
-        //  • My Watchlist           ==  side column height − the Market Scan under it
+        // Lock the Watchlist cards so each row's two columns end level:
+        //  • Special Focus + Market Scan (half each)  ==  chart detail card
+        //  • My Watchlist  ==  side column, where Signal Record takes the
+        //    room left next to the watchlist's rows (its table scrolls).
         // Overflowing content then scrolls inside the card.
         let _wlSyncRaf = 0;
-        const WL_TABLE_MIN_H = 360;   // My Watchlist never shrinks below this to fit the Market Scan
+        const WL_TOP_MIN_H = 424;   // Special Focus and Market Scan keep ~200px each
+        const SR_MIN_H = 340;       // Signal Record shows a few rows before it scrolls
         function _wlSyncHeights() {
           cancelAnimationFrame(_wlSyncRaf);
           _wlSyncRaf = requestAnimationFrame(() => {
-            const focus = document.querySelector(".wl-focus-card");
+            const left = document.querySelector(".wl-top-left");
             const detail = document.getElementById("wl-detail-card");
             const table = document.querySelector(".wl-table-card");
             const side = document.querySelector(".wl-side");
+            const record = document.querySelector(".wl-record-card");
+            const locked = [left, detail, table, record].filter(Boolean);
             // Only lock heights in the wide two-column layout.
-            const twoCol = window.matchMedia("(min-width: 1025px)").matches;
-            if (!twoCol) {
-              if (focus) focus.style.height = "";
-              if (table) table.style.height = "";
+            if (!window.matchMedia("(min-width: 1025px)").matches) {
+              locked.forEach((el) => { el.style.height = ""; el.style.minHeight = ""; });
               return;
             }
             // Skip while the tab is hidden (offsetHeight === 0), otherwise we
             // would lock the cards to zero height.
-            if (focus && detail && detail.offsetHeight > 0) {
-              focus.style.height = detail.offsetHeight + "px";
+            if (left && detail && detail.offsetHeight > 0) {
+              detail.style.minHeight = "";
+              const h = Math.max(WL_TOP_MIN_H, detail.offsetHeight);
+              left.style.height = h + "px";
+              // An empty chart card ("Pick a stock…") grows to match.
+              if (detail.offsetHeight < h) detail.style.minHeight = h + "px";
             }
-            if (table && side && side.offsetHeight > 0) {
-              // The Market Scan sits under My Watchlist: together they end
-              // level with the side column (the table scrolls if squeezed).
-              const scan = document.querySelector(".wl-scan-card");
-              const main = document.querySelector(".wl-main");
-              const gap = main ? parseFloat(getComputedStyle(main).rowGap) || 0 : 0;
-              const below = scan && scan.offsetHeight ? scan.offsetHeight + gap : 0;
-              table.style.height = Math.max(WL_TABLE_MIN_H, side.offsetHeight - below) + "px";
+            if (table && side && record && side.offsetHeight > 0) {
+              // Measure both columns at their natural heights, keeping the
+              // scroll positions the reset would lose.
+              const scrollers = [table.querySelector(".wl-table-scroll"), record.querySelector(".table-scroll")].filter(Boolean);
+              const tops = scrollers.map((el) => el.scrollTop);
+              table.style.height = "";
+              record.style.height = "";
+              const rest = side.offsetHeight - record.offsetHeight;   // the other side cards + gaps
+              const h = Math.max(table.offsetHeight, rest + Math.min(record.offsetHeight, SR_MIN_H));
+              table.style.height = h + "px";
+              record.style.height = (h - rest) + "px";
+              scrollers.forEach((el, i) => { el.scrollTop = tops[i]; });
             }
           });
         }
