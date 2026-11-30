@@ -43,15 +43,18 @@ body.render { background: #fff; overflow: hidden; }
 .h1 { position: absolute; left: 0; width: 1440px; text-align: center; font-size: 66px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.05; white-space: nowrap; }
 
 /* ── Indicator tiles ───────────────────────────────────────────────────── */
-.tile { position: absolute; left: 0; top: 0; width: 300px; height: 150px; border: 1px solid var(--border); border-radius: 18px; background: #fff;
-  box-shadow: 0 10px 28px rgba(0,0,0,0.055), 0 2px 6px rgba(0,0,0,0.03); padding: 20px 22px 0; overflow: hidden; transform-origin: 150px 75px; }
+.tile { position: absolute; left: 0; top: 0; width: 300px; height: 124px; border: 1px solid var(--border); border-radius: 18px; background: #fff;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.055), 0 2px 6px rgba(0,0,0,0.03); padding: 18px 22px 0; overflow: hidden; transform-origin: 150px 62px; }
+.tile.stress { background: #fffafa; }
 .t-name { font-size: 25px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
 .t-pts { position: absolute; right: 16px; top: 17px; height: 32px; line-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 18px; font-weight: 700;
   color: var(--bull); background: var(--brand-soft); box-shadow: inset 0 0 0 1px rgba(163,207,66,0.6); font-variant-numeric: tabular-nums; }
 .t-pts.zero { color: var(--faint); background: #f4f4f4; box-shadow: none; }
+.t-pts.neg { color: #c43c3c; background: #fdeaea; box-shadow: inset 0 0 0 1px rgba(220,68,68,0.45); }
 .t-spark { position: absolute; left: 0; bottom: 0; width: 300px; height: 84px; }
 .fly { position: absolute; left: 0; top: 0; height: 34px; line-height: 34px; padding: 0 14px; border-radius: 999px; font-size: 19px; font-weight: 700; color: var(--bull);
   background: var(--brand-soft); box-shadow: inset 0 0 0 1px rgba(163,207,66,0.7), 0 8px 18px rgba(70,106,18,0.18); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fly.neg { color: #c43c3c; background: #fdeaea; box-shadow: inset 0 0 0 1px rgba(220,68,68,0.5), 0 8px 18px rgba(185,58,58,0.18); }
 
 /* ── Regime card ───────────────────────────────────────────────────────── */
 #rcard { position: absolute; left: 0; top: 0; width: 640px; padding: 30px 32px 28px; background: #fff; border: 1px solid var(--border); border-radius: 24px; transform-origin: 0 0; }
@@ -69,12 +72,12 @@ body.render { background: #fff; overflow: hidden; }
 #rcard.replay .rc-date { font-size: 24px; padding: 8px 14px; border-color: #bdbdbd; color: #171717; }
 
 /* Band ladder */
-.ladder { position: absolute; left: 80px; top: 806px; width: 1280px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
-.lad { position: relative; padding: 15px 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: #fff; text-align: center; }
-.lad i { display: block; height: 8px; border-radius: 4px; margin-bottom: 12px; }
-.lad b { display: block; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
-.lad.on { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 3px rgba(163,207,66,0.22); }
-.lad.on b { color: var(--bull); }
+.ladder { position: absolute; left: 64px; top: 884px; width: 1312px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 20px; }
+.lad { position: relative; text-align: center; }
+.lad i { display: block; height: 16px; border-radius: 8px; margin-bottom: 14px; }
+.lad b { display: inline-block; font-size: 24px; font-weight: 650; letter-spacing: -0.015em; white-space: nowrap; color: #6b6b6b; padding: 7px 16px; border-radius: 999px; }
+.lad.on i { box-shadow: 0 0 0 5px rgba(147,189,64,0.26); }
+.lad.on b { color: var(--bull); background: var(--brand-soft); font-weight: 800; box-shadow: inset 0 0 0 1px rgba(163,207,66,0.55); }
 
 /* ── Chart scene ───────────────────────────────────────────────────────── */
 #chart { position: absolute; left: 0; top: 0; }
@@ -137,6 +140,7 @@ body.render { background: #fff; overflow: hidden; }
 #dlg-toggle span { left: 0; width: 100%; text-align: center; }
 .ad-bands { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 4px 0 10px; padding: 10px 14px 12px; border: 1px solid var(--border); border-radius: 8px; }
 .ad-bands legend { padding: 0 4px; font-size: 13px; color: var(--muted); }
+.ad-bands.ad-one { grid-template-columns: 1fr; }
 .ad-bands label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
 .cb { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid #8f8f8f; background: #fff; position: relative; flex: none; }
 .cb.on { background: var(--chart); border-color: var(--chart); }
@@ -248,7 +252,7 @@ body.render #controls { display: none; }
   <!-- 2–4 · Indicators, regime score and the chart replay -->
   <div class="layer" id="main">
     <div class="layer" id="s-inds">
-      <div class="h1" id="i-title" style="top:206px">11 market indicators</div>
+      <div class="h1" id="i-title" style="top:206px">10 indicators + 6 stress checks</div>
       <div class="h1" id="m-title" style="top:206px">One Market Regime score</div>
       <div id="tiles"></div>
       <div class="ladder" id="ladder"></div>
@@ -260,11 +264,11 @@ body.render #controls { display: none; }
       <div class="ring" id="ring-mar"></div>
       <div class="ring" id="ring-nov"></div>
       <div class="ring risk" id="ring-jun"></div>
-      <div class="co buy" id="co-mar"><small>Mar 30</small><b>Buy +6.4</b></div>
-      <div class="co risk" id="co-jun"><small>Jun 15</small><b>Caution −4.4</b></div>
-      <div class="co buy" id="co-nov"><small>Nov 20</small><b>Buy +8.6</b></div>
+      <div class="co buy" id="co-mar"><small>Mar 27</small><b>Buy +4.5</b></div>
+      <div class="co risk" id="co-jun"><small>Sep 30</small><b>Risk −6.2</b></div>
+      <div class="co buy" id="co-nov"><small>Nov 20</small><b>Buy +7.85</b></div>
       <div class="gain" id="gain">+32.7%</div>
-      <div class="toast" id="toast"><img src="assets/app-icon-light.png" alt=""><div class="tt" id="toast-t">Regime: Buy (+6.7)</div><div class="tn">now</div></div>
+      <div class="toast" id="toast"><img src="assets/app-icon-light.png" alt=""><div class="tt" id="toast-t">Regime: Buy (+4.5)</div><div class="tn">now</div></div>
       <div class="ch-foot" id="ch-foot">Daily scores rebuilt from kiwiboard data · Not investment advice</div>
     </div>
   </div>
@@ -277,9 +281,9 @@ body.render #controls { display: none; }
       <div class="rt-p">Installs as an app on iPhone and Android.</div>
     </div>
     <div class="rt" id="rt-alerts" style="top:384px">
-      <div class="rt-h">Regime alerts</div>
-      <div class="rt-p">A push the moment the regime turns.</div>
-      <div class="bignote" id="bignote"><img src="assets/app-icon-light.png" alt=""><div class="bt">Regime: Buy (+4.7)</div><div class="bb">Up from Cautious Buy</div><div class="bn">now</div></div>
+      <div class="rt-h">Alerts</div>
+      <div class="rt-p">When the regime turns or a buy point hits.</div>
+      <div class="bignote" id="bignote"><img src="assets/app-icon-light.png" alt=""><div class="bt">Regime: Buy (+5.0)</div><div class="bb">Up from Neutral</div><div class="bn">now</div></div>
     </div>
     <div class="rt" id="rt-tour" style="top:322px"></div>
     <div class="rt" id="rt-install" style="top:340px">
@@ -303,8 +307,8 @@ body.render #controls { display: none; }
           <div class="ph-dim" id="ph-dim"></div>
           <div class="dlg" id="dlg">
             <div class="dlg-head"><h3>Settings</h3><span class="dlg-x" id="dlg-x">&times;</span></div>
-            <div class="st-h">Regime alerts</div>
-            <p class="ad-lead">Get a push notification when the Poor2Rich market regime moves into a band you pick.</p>
+            <div class="st-h">Alerts</div>
+            <p class="ad-lead">Get a push notification when the regime moves into a band you pick, or when a buy point triggers.</p>
             <div class="ad-row">
               <div><b>This device</b><div class="ad-sub"><span id="dlg-s-off">Alerts are off.</span><span id="dlg-s-on">Alerts are on.</span></div></div>
               <div class="ad-btn primary" id="dlg-toggle"><span id="dlg-b-off">Turn on</span><span id="dlg-b-on" style="color:#171717">Turn off</span></div>
@@ -314,6 +318,9 @@ body.render #controls { display: none; }
               <label><span class="cb on"></span>Cautious Buy</label><label><span class="cb"></span>Neutral</label>
               <label><span class="cb"></span>Caution</label><label><span class="cb on"></span>Risk</label>
               <label><span class="cb on"></span>Strong Risk</label>
+            </fieldset>
+            <fieldset class="ad-bands ad-one"><legend>Also alert me about</legend>
+              <label id="dlg-setups"><span class="cb" id="dlg-setups-cb"></span>Buy points on the shared watchlist</label>
             </fieldset>
             <div class="ad-row"><div class="ad-btn" id="dlg-test">Send test notification</div></div>
           </div>
@@ -374,7 +381,7 @@ body.render #controls { display: none; }
           <div class="hm-lbl" id="hm-kiwi-lbl">kiwiboard</div>
         </div>
 
-        <div class="banner" id="banner"><img src="assets/app-icon-light.png" alt=""><div class="bt">Regime: Buy (+4.7)</div><div class="bb">Up from Cautious Buy</div><div class="bn">now</div></div>
+        <div class="banner" id="banner"><img src="assets/app-icon-light.png" alt=""><div class="bt">Regime: Buy (+5.0)</div><div class="bb">Up from Neutral</div><div class="bn">now</div></div>
         <div class="touch" id="touch"></div>
         <div class="ph-island"></div>
         <div class="ph-homebar" id="homebar"></div>
@@ -448,7 +455,7 @@ function T(el, s) { if (el.__t !== s) { el.__t = s; el.textContent = s; } }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtDate = (d) => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}, ${d.slice(0, 4)}`;
-const fmtScore = (s) => (s < -0.0001 ? "−" : "+") + Math.abs(s).toFixed(1);
+const fmtScore = (s) => { const a = Math.round(Math.abs(s) * 100) / 100; return (s < -0.004 ? "−" : "+") + (Math.round(a * 100) % 10 ? a.toFixed(2) : a.toFixed(1)); };
 const fmtPx = (v) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const BANDS = [["Strong Risk", -13.5, -9, "#c94444"], ["Risk", -9, -4.5, "#d96666"], ["Caution", -4.5, -1.5, "#deb0a8"], ["Neutral", -1.5, 1.5, "#b8b8b8"],
   ["Cautious Buy", 1.5, 4.5, "#c4d88d"], ["Buy", 4.5, 9, "#93bd40"], ["Strong Buy", 9, 13.5, "#6a961f"]];
@@ -457,24 +464,26 @@ const bandInk = (b) => (/Buy/.test(b) ? "#16803d" : b === "Neutral" ? "#737373" 
 
 // ═════════════════════════ Timeline (seconds) ═════════════════════════
 const TL = {
-  dur: 56.65,
-  introOut: [1.5, 1.85],
-  indIn: 1.8, tilesIn: 1.95,                // the last tile lands at ≈3.05 s
-  badges: 3.75, indOut: 3.65, mergeIn: 3.8, // 0.7 s after the last tile
-  converge: 5.4, cardIn: 6.0, ladder: 8.5, mergeOut: 10.05, // the points stay readable, then drop in one at a time
-  chart: 10.25, chartEnd: 27.85,            // replay; see KF for the pacing inside
-  newTxt: [28.85, 30.95],                   // the card lands in the phone first
-  alerts: 30.85, tapAlerts: 31.45, dlgIn: 31.6, tapTurnOn: 32.55, iosIn: 32.75, tapAllow: 33.75, alertsOn: 33.95, tapClose: 34.75, dlgOut: 34.9,
-  bannerIn: 35.25, bannerOut: 37.3,
-  tour: 37.85,
-  install: 45.95, tapShare: 46.8, shareIn: 46.9, tapAddHome: 47.9, addIn: 48.0, tapAdd: 49.05, homeIn: 49.15, kiwiPop: 49.65, tapKiwi: 50.7, launch: 50.8,
-  end: 52.65,
+  dur: 58.7,
+  introOut: [2.0, 2.35],                    // the logo holds 2 s
+  indIn: 2.3, tilesIn: 2.45,                // 16 tiles, the last lands at ≈3.55 s
+  badges: 4.25, indOut: 4.15, mergeIn: 4.3, // 0.7 s after the last tile
+  converge: 5.9, cardIn: 6.5, ladder: 9.55, mergeOut: 11.1, // the points stay readable, then drop in one at a time
+  chart: 11.3, chartEnd: 28.9,              // replay; see KF for the pacing inside
+  newTxt: [29.9, 32.0],
+  alerts: 31.9, tapAlerts: 32.5, dlgIn: 32.65, tapTurnOn: 33.6, iosIn: 33.8, tapAllow: 34.8, alertsOn: 35.0, tapSetups: 35.5, tapClose: 36.3, dlgOut: 36.45,
+  bannerIn: 36.8, bannerOut: 38.85,
+  tour: 39.4,
+  install: 48.0, tapShare: 48.85, shareIn: 48.95, tapAddHome: 49.95, addIn: 50.05, tapAdd: 51.1, homeIn: 51.2, kiwiPop: 51.7, tapKiwi: 52.75, launch: 52.85,
+  end: 54.7,
 };
 // Page tour: [page, start, end]
-const TOUR = [[0, 37.85, 39.15], [1, 39.15, 41.65], [2, 41.65, 42.95], [3, 42.95, 45.95]];
+const TOUR = [[0, 39.4, 40.7], [1, 40.7, 43.7], [2, 43.7, 45.0], [3, 45.0, 48.0]];
 // Positions on the captured pages (page px, from the capture run)
-const WL_FOCUS = [16, 129.4, 358, 158.6], WL_ITEM = [31, 206, 328, 67];
-const NEWS_S0 = 768.2 - 61 - 8, NEWS_S1 = 1812.7 - 61 - 6, NEWS_S2 = 2220.2 - 61 - 150, NEWS_BTC = [17, 905.1, 357, 47];
+// Watchlist: the trade-level box (price, stop, +3R target) on the first stock card.
+const WL_SCROLL = 250, WL_FOCUS = [27, 630, 336, 94.3], WL_ITEM = [33, 636, 324, 82.3];
+// News: the Stocks list → tap NVDA → its chart → its headlines.
+const NEWS_S0 = 1061.6 - 61 - 8, NEWS_S2 = 1812.7 + 929 + 54 - 722, NEWS_TAP = [17, 1338.4, 357, 47]; // S2: the card's bottom 30 px above the tab bar
 const APP_CARD = { x: 16, band: 269.4 }; // Market page regime card: left edge and the band label's top
 
 // ═════════════════════════ Build the DOM ═════════════════════════
@@ -483,33 +492,34 @@ const PH = { x: 250, y: 118, w: 390, h: 844 };
 // Indicator tiles: 4 + 4 + 3, centred. Name and a year of history, nothing else.
 const NAMES = { vix: "VIX", us_high_yield_spread: "HY OAS", sp500_pe_ratio: "S&P 500 PE", cnn_fear_greed_index: "Fear & Greed", cnn_put_call_options: "Put/Call",
   nasdaq100_above_20d_ma: "NDX breadth", yc_10y_2y: "10Y–2Y curve", bofa_bull_bear: "AAII sentiment", sp500_rsi: "S&P 500 RSI", nasdaq100_pe_ratio: "Nasdaq 100 PE", cboe_skew: "CBOE SKEW" };
-const TW = 300, TH = 150, GX = 24, GY = 22, TOP = 350;
+const TW = 300, TH = 124, GX = 24, GY = 18, TOP = 328;
 const tileEls = [], tilePos = [];
 D.tiles.forEach((tile, i) => {
-  const row = Math.floor(i / 4), col = i % 4, inRow = row < 2 ? 4 : 3;
+  const row = Math.floor(i / 4), col = i % 4, inRow = 4;
   const rowW = inRow * TW + (inRow - 1) * GX;
   const x = (1440 - rowW) / 2 + col * (TW + GX), y = TOP + row * (TH + GY);
   const el = document.createElement("div");
-  el.className = "tile";
+  el.className = "tile" + (tile.kind === "stress" ? " stress" : "");
   const n = tile.spark.length;
   const pts = tile.spark.map((v, k) => [k / (n - 1) * TW, 76 - v * 54]);
   const line = pts.map((p, k) => (k ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
   const last = pts[pts.length - 1];
   el.innerHTML = `<div class="t-name">${(NAMES[tile.id] || tile.name).replace("&", "&amp;")}</div>` +
-    `<span class="t-pts${tile.pts ? "" : " zero"}">${tile.pts ? "+" + tile.pts.toFixed(1) : "0"}</span>` +
-    `<svg class="t-spark" viewBox="0 0 ${TW} 84" preserveAspectRatio="none"><defs><linearGradient id="g${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3cf42" stop-opacity="0.3"/><stop offset="1" stop-color="#a3cf42" stop-opacity="0"/></linearGradient></defs>` +
-    `<path d="${line} L${TW} 84 L0 84 Z" fill="url(#g${i})"/><path d="${line}" fill="none" stroke="#729e2c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
-    `<circle cx="${(last[0] - 3).toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.2" fill="#466a12"/></svg>`;
+    `<span class="t-pts${tile.pts > 0 ? "" : tile.pts < 0 ? " neg" : " zero"}">${tile.pts ? fmtPts(tile.pts) : "0"}</span>` +
+    `<svg class="t-spark" viewBox="0 0 ${TW} 84" preserveAspectRatio="none"><defs><linearGradient id="g${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tile.kind === "stress" ? "#e48a8a" : "#a3cf42"}" stop-opacity="0.3"/><stop offset="1" stop-color="${tile.kind === "stress" ? "#e48a8a" : "#a3cf42"}" stop-opacity="0"/></linearGradient></defs>` +
+    `<path d="${line} L${TW} 84 L0 84 Z" fill="url(#g${i})"/><path d="${line}" fill="none" stroke="${tile.kind === "stress" ? "#d66a6a" : "#729e2c"}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<circle cx="${(last[0] - 3).toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.2" fill="${tile.kind === "stress" ? "#b93a3a" : "#466a12"}"/></svg>`;
   $("#tiles").appendChild(el);
-  tileEls.push({ el, pts: el.querySelector(".t-pts"), spark: el.querySelector(".t-spark"), fire: tile.pts > 0 });
+  tileEls.push({ el, pts: el.querySelector(".t-pts"), spark: el.querySelector(".t-spark"), fire: tile.pts !== 0 });
   tilePos.push([x, y]);
 });
 const flyEls = [];
+function fmtPts(v) { return (v < 0 ? "−" : "+") + (Math.round(Math.abs(v) * 100) % 10 ? Math.abs(v).toFixed(2) : Math.abs(v).toFixed(1)); }
 tileEls.forEach((t, i) => {
   if (!t.fire) return;
   const f = document.createElement("div");
-  f.className = "fly";
-  f.textContent = "+" + D.tiles[i].pts.toFixed(1);
+  f.className = "fly" + (D.tiles[i].pts < 0 ? " neg" : "");
+  f.textContent = fmtPts(D.tiles[i].pts);
   $("#flys").appendChild(f);
   flyEls.push({ el: f, i, val: D.tiles[i].pts, depart: TL.cardIn + 0.45 + flyEls.length * 0.28 });
 });
@@ -536,9 +546,9 @@ const PAGES = ["market", "watchlist", "global", "news"];
 const pageEls = PAGES.map((name) => {
   const el = document.createElement("div");
   el.className = "ph-page";
-  el.innerHTML = `<img src="assets/${name}.png" alt=""><div class="ph-hdr" style="background-image:url(assets/${name}.png)"></div>`;
+  el.innerHTML = `<img src="assets/${name}.png" alt="">${name === "news" ? `<img class="pre" src="assets/news-pre.png" alt="">` : ""}<div class="ph-hdr" style="background-image:url(assets/${name}.png)"></div>`;
   $("#ph-pages").appendChild(el);
-  return { el, img: el.querySelector("img") };
+  return { el, img: el.querySelector("img"), pre: el.querySelector("img.pre") };
 });
 // Safari shows the News page exactly where the tour left it.
 S($("#sf-page img"), { transform: `translateY(${(-NEWS_S2).toFixed(2)}px)` });
@@ -580,8 +590,8 @@ function setTabs(tb, x) {
 }
 
 // Right-hand copy: page tour and install steps.
-const TOUR_COPY = [["Market", "Regime first, then the key numbers"], ["Watchlist", "<b>Special Focus</b> flags possible uptrends in your list"],
-  ["Global", "World indices at a glance"], ["News", "Crypto, futures and the news behind them"]];
+const TOUR_COPY = [["Market", "Regime first, then the key numbers"], ["Watchlist", "Every name gets a <b>stop</b> and a <b>+3R</b> target"],
+  ["Global", "World indices at a glance"], ["News", "Stocks, crypto and the news behind them"]];
 const tourEls = TOUR_COPY.map(([n, d], k) => {
   const el = document.createElement("div");
   el.className = "tour-item";
@@ -645,6 +655,7 @@ function measure() {
   const scr = $("#ph-screen");
   G.turnOn = centerIn($("#dlg-toggle"), scr);
   G.close = centerIn($("#dlg-x"), scr);
+  G.setups = centerIn($("#dlg-setups-cb"), scr);
   G.allow = centerIn($("#ios-allow"), scr);
   G.share = centerIn($("#sf-share"), scr);
   G.addHome = centerIn($("#sh-addhome"), scr);
@@ -652,7 +663,7 @@ function measure() {
   G.kiwi = [KIWI_SLOT.x + 31, KIWI_SLOT.y + 31];
   G.score = [$("#rc-score").offsetLeft, $("#rc-score").offsetTop];
   G.bandTop = $("#rc-band").offsetTop;
-  G.tilePts = tileEls.map((t, i) => [tilePos[i][0] + 300 - 16 - t.pts.offsetWidth / 2, tilePos[i][1] + 17 + 16]);
+  G.tilePts = tileEls.map((t, i) => [tilePos[i][0] + 300 - 16 - t.pts.offsetWidth / 2, tilePos[i][1] + 15 + 16]);
   G.bar = $("#rc-bar").offsetWidth;
   G.dlgH = $("#dlg").offsetHeight;
   G.introLetters = splitWord($("#intro-word"));
@@ -700,6 +711,7 @@ function mergeScore(t) {
   for (const f of flyEls) s += f.val * E.out(P(t, f.arrive - 0.05, f.arrive + 0.4));
   return s;
 }
+const GC = D.tiles.map((x) => (x.pts < 0 ? "220,68,68" : "163,207,66")); // glow: green for buy points, red for stress
 function renderIndicators(t) {
   const L = $("#s-inds");
   if (t < TL.indIn - 0.1 || t > TL.chart + 0.4) { O(L, 0); flyEls.forEach((f) => O(f.el, 0)); return; }
@@ -707,7 +719,7 @@ function renderIndicators(t) {
   title(t, $("#i-title"), TL.indIn, TL.indOut);
   title(t, $("#m-title"), TL.mergeIn, TL.mergeOut);
   tileEls.forEach((T_, i) => {
-    const a = TL.tilesIn + i * 0.06;
+    const a = TL.tilesIn + i * 0.04;
     const u = E.out(P(t, a, a + 0.5));
     const b = TL.badges + i * 0.05;
     const ub = P(t, b, b + 0.4);
@@ -719,13 +731,13 @@ function renderIndicators(t) {
     const c0 = TL.converge + i * 0.035;
     const uc = E.inOut(P(t, c0, c0 + 0.9));
     const [x0, y0] = tilePos[i];
-    const x = lerp(x0, 720 - 150, uc), y = lerp(y0, 520 - 75, uc) + lerp(28, 0, u);
+    const x = lerp(x0, 720 - 150, uc), y = lerp(y0, 630 - 62, uc) + lerp(28, 0, u);
     const sc = lerp(0.95, 1, u) * lerp(1, 0.3, uc);
     const fade = 1 - E.out(P(t, c0 + 0.15, c0 + 0.75));
     O(T_.el, u * dim * fade, {
       transform: tf(x, y, sc), filter: blur(lerp(8, 0, u) + uc * 3),
-      borderColor: glow > 0 ? `rgba(163,207,66,${(0.25 + 0.75 * glow).toFixed(3)})` : "#e5e5e5",
-      boxShadow: glow > 0 ? `0 0 0 ${(4 * glow).toFixed(2)}px rgba(163,207,66,0.22), 0 10px 28px rgba(0,0,0,0.055)` : "0 10px 28px rgba(0,0,0,0.055), 0 2px 6px rgba(0,0,0,0.03)",
+      borderColor: glow > 0 ? `rgba(${GC[i]},${(0.25 + 0.75 * glow).toFixed(3)})` : "#e5e5e5",
+      boxShadow: glow > 0 ? `0 0 0 ${(4 * glow).toFixed(2)}px rgba(${GC[i]},0.22), 0 10px 28px rgba(0,0,0,0.055)` : "0 10px 28px rgba(0,0,0,0.055), 0 2px 6px rgba(0,0,0,0.03)",
     });
   });
   // the points leave their tiles, line up, then drop into the score
@@ -734,7 +746,7 @@ function renderIndicators(t) {
     const u = P(t, f.depart, f.arrive);
     const [sx, sy] = G.tilePts[f.i];
     if (t < TL.converge || u >= 1) { O(f.el, 0); return; }
-    const rx = 720 + (k - 1.5) * 116, ry = 308;
+    const rx = 720 + (k - (flyEls.length - 1) / 2) * 120, ry = 362;
     if (u <= 0) {
       const m = E.inOut(P(t, TL.converge + 0.05 + k * 0.05, TL.converge + 0.8 + k * 0.05));
       O(f.el, 1, { transform: `translate(${(lerp(sx, rx, m) - f.el.offsetWidth / 2).toFixed(2)}px, ${(lerp(sy, ry, m) - 17).toFixed(2)}px) scale(${lerp(1, 1.12, m).toFixed(3)})` });
@@ -758,7 +770,7 @@ function renderIndicators(t) {
 }
 
 // ═════════════════════════ Regime card ═════════════════════════
-const MERGE_POS = { x: 720 - 1.1 * 320, y: 356, s: 1.1 }, READ_POS = { x: 1368 - 0.62 * 640, y: 30, s: 0.62 };
+const MERGE_POS = { x: 720 - 1.1 * 320, y: 440, s: 1.1 }, READ_POS = { x: 1368 - 0.62 * 640, y: 30, s: 0.62 };
 const PHONE_POS = { x: PH.x + APP_CARD.x, y: 0, s: 358 / 640 }; // y set in init: band labels line up
 const morphU = (t) => E.inOut(P(t, TL.chartEnd + 0.1, TL.chartEnd + 1.1));
 function cardState(t) {
@@ -793,10 +805,13 @@ function renderCard(t) {
   O($("#rc-head"), 1);
   if (tau < 0.5) {
     const s = mergeScore(t);
-    setCard(s, bandOf(s), "Nov 20, 2026");
+    const settled = flyEls.every((f) => t >= f.arrive + 0.4);
+    setCard(settled ? s : Math.round(s * 10) / 10, bandOf(s), "Nov 20, 2026"); // one decimal while it counts
     let pop = 0;
-    for (const f of flyEls) pop = Math.max(pop, bump(t, f.arrive + 0.08, 0.16));
-    S($("#rc-score"), { transform: `scale(${(1 + 0.07 * pop).toFixed(3)})`, color: pop > 0.05 ? `rgb(${Math.round(lerp(23, 22, pop))},${Math.round(lerp(23, 128, pop))},${Math.round(lerp(23, 61, pop))})` : "#171717" });
+    let neg = false;
+    for (const f of flyEls) { const b = bump(t, f.arrive + 0.08, 0.16); if (b > pop) { pop = b; neg = f.val < 0; } }
+    const to = neg ? [220, 68, 68] : [22, 128, 61];
+    S($("#rc-score"), { transform: `scale(${(1 + 0.07 * pop).toFixed(3)})`, color: pop > 0.05 ? `rgb(${to.map((c) => Math.round(lerp(23, c, pop))).join(",")})` : "#171717" });
   } else {
     const r = replay(t), k = r.k;
     const sInterp = lerp(C(k)[5], C(Math.min(N - 1, k + 1))[5], clamp(r.q - k));
@@ -812,7 +827,7 @@ function renderCard(t) {
 const N = D.candles.length;
 const C = (i) => D.candles[clamp(i, 0, N - 1)];
 const IDX = Object.fromEntries(D.candles.map((c, i) => [c[0], i]));
-const I_MAR = IDX["2026-03-30"], I_JUN = IDX["2026-06-15"], I_OCT = IDX["2026-10-06"], I_NOV = IDX["2026-11-20"];
+const I_MAR = IDX["2026-03-27"], I_LOW = IDX["2026-03-30"], I_JUN = IDX["2026-09-30"], I_OCT = IDX["2026-10-06"], I_NOV = IDX["2026-11-20"]; // I_JUN: the Risk top call
 function monotone(xs, ys) {
   const n = xs.length, d = [], m = new Array(n).fill(0);
   for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
@@ -833,7 +848,7 @@ function monotone(xs, ys) {
   };
 }
 // τ (seconds into the replay) → p (candles done). Slow into each low, pause on the calls.
-const KF = [[0, 0], [1.05, 0], [4.0, 38], [5.4, I_MAR + 1], [6.6, I_MAR + 1], [11.0, I_OCT + 1], [11.5, I_OCT + 1], [13.6, I_NOV - 1], [14.7, I_NOV + 1], [15.9, I_NOV + 1], [16.7, N], [40, N]];
+const KF = [[0, 0], [1.05, 0], [4.0, 38], [5.4, I_MAR + 1], [6.6, I_MAR + 1], [10.4, I_JUN + 1], [11.4, I_JUN + 1], [11.9, I_OCT + 1], [12.4, I_OCT + 1], [14.0, I_NOV - 1], [14.8, I_NOV + 1], [16.0, I_NOV + 1], [16.8, N], [40, N]];
 const playhead = monotone(KF.map((k) => k[0]), KF.map((k) => k[1]));
 function replay(t) {
   const p = clamp(Math.round(playhead(t - TL.chart) * 1e6) / 1e6, 0, N);
@@ -868,11 +883,10 @@ function geom(p) {
   return { vmin, vmax, X, Y, RY, sp: (CH.x1 - CH.x0) / (i1 - i0) };
 }
 const cv = $("#chart"), ctx = cv.getContext("2d");
-const TOASTS = [
-  { i: IDX["2026-03-13"], t: "Regime: Cautious Buy (+1.8)" },
-  { i: IDX["2026-03-27"], t: "Regime: Buy (+6.7)" },
-  { i: IDX["2026-10-22"], t: "Regime: Cautious Buy (+2.0)" },
-  { i: IDX["2026-11-19"], t: "Regime: Buy (+4.7)" },
+const TOASTS = [ // the pushes the alert rules send on these days (title only)
+  { i: IDX["2026-03-27"], t: "Regime: Buy (+4.5)" },
+  { i: IDX["2026-09-30"], t: "Regime: Risk (−6.2)" },
+  { i: IDX["2026-11-19"], t: "Regime: Buy (+5.0)" },
 ];
 TOASTS.forEach((x) => (x.at = timeAt(x.i + 1)));
 const CALL = { mar: timeAt(I_MAR + 1), jun: timeAt(I_JUN + 1), oct: timeAt(I_OCT + 1), nov: timeAt(I_NOV + 1) };
@@ -919,7 +933,7 @@ function drawChart(t, alpha) {
   const gainA = alpha * E.out(P(t, CALL.oct + 0.05, CALL.oct + 0.5));
   if (gainA > 0) {
     ctx.save(); ctx.globalAlpha = gainA;
-    const xa = X(I_MAR), ylo = Y(C(I_MAR)[3]) - 12, yhi = Y(C(I_OCT)[2]);
+    const xa = X(I_LOW), ylo = Y(C(I_LOW)[3]) - 12, yhi = Y(C(I_OCT)[2]);
     ctx.strokeStyle = "#16803d"; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
     ctx.beginPath(); ctx.moveTo(xa, yhi); ctx.lineTo(X(I_OCT) - 8, yhi); ctx.stroke();
     ctx.setLineDash([]); ctx.lineWidth = 2.5;
@@ -1003,7 +1017,7 @@ function renderChart(t) {
   const ring = (id, at, x, y) => { const u = P(t, at, at + 0.9); O($(id), (1 - u) * 0.9 * (u > 0 ? 1 : 0), { transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${lerp(0.6, 2.2, E.out(u)).toFixed(3)})` }); };
   { const x = X(I_MAR), y = Y(C(I_MAR)[3]); place($("#co-mar"), x - $("#co-mar").offsetWidth / 2 + 24, y + 22, show(CALL.mar)); ring("#ring-mar", CALL.mar, x, y); }
   { const x = X(I_JUN), y = RY(C(I_JUN)[5]); place($("#co-jun"), x - $("#co-jun").offsetWidth / 2, RY(9.6), show(CALL.jun)); ring("#ring-jun", CALL.jun, x, y); }
-  place($("#gain"), X(I_MAR) - $("#gain").offsetWidth - 18, Y(C(I_OCT)[2]) + 40, E.out(P(t, CALL.oct + 0.1, CALL.oct + 0.55)));
+  place($("#gain"), X(I_LOW) - $("#gain").offsetWidth - 18, Y(C(I_OCT)[2]) + 40, E.out(P(t, CALL.oct + 0.1, CALL.oct + 0.55)));
   { const x = X(I_NOV), y = Y(C(I_NOV)[3]); place($("#co-nov"), x - $("#co-nov").offsetWidth / 2 - 30, y + 22, show(CALL.nov)); ring("#ring-nov", CALL.nov, x, y); }
   // push-style toasts, one at a time
   let cur = null;
@@ -1036,16 +1050,20 @@ function renderTouch(t) {
 }
 function pageScroll(k, t) {
   if (k === 0) return t < TL.tour || t >= TL.launch ? 0 : lerp(0, 150, E.inOut(P(t, TOUR[0][1] + 0.3, TOUR[0][2] - 0.1))); // the launched app opens at the top
-  if (k === 1) return lerp(0, 150, E.inOut(P(t, TOUR[1][2] - 0.7, TOUR[1][2] - 0.05)));
+  if (k === 1) return lerp(0, WL_SCROLL, E.inOut(P(t, TOUR[1][1] + 0.3, TOUR[1][1] + 0.95)));
   if (k === 2) return lerp(0, 130, E.inOut(P(t, TOUR[2][1] + 0.25, TOUR[2][2] - 0.05)));
   const a = TOUR[3][1];
-  // Futures & Crypto → tap BTC → its chart (short hold) → the Bitcoin headlines under it
-  return lerp(lerp(NEWS_S0, NEWS_S1, E.inOut(P(t, a + 0.65, a + 1.25))), NEWS_S2, E.inOut(P(t, a + 1.75, a + 2.35)));
+  // Stocks → tap NVDA → one swipe down past its chart to its headlines
+  return lerp(NEWS_S0, NEWS_S2, E.inOut(P(t, a + 0.75, a + 2.35)));
 }
 function renderApp(t) {
   pageEls.forEach((p) => O(p.el, 0));
   const inTour = t >= TL.tour && t < TL.launch; // News stays up until the installed app opens
-  const showPage = (k, op) => { const p = pageEls[k]; O(p.el, op, { zIndex: String(1 + k) }); S(p.img, { transform: `translateY(${(-pageScroll(k, t)).toFixed(2)}px)` }); };
+  const showPage = (k, op) => {
+    const p = pageEls[k], ty = `translateY(${(-pageScroll(k, t)).toFixed(2)}px)`;
+    O(p.el, op, { zIndex: String(1 + k) }); S(p.img, { transform: ty });
+    if (p.pre) O(p.pre, t < TOUR[3][1] + 0.56 ? 1 : 0, { transform: ty }); // NVDA is tapped at +0.5
+  };
   showPage(0, 1);
   let x = 0;
   if (inTour) {
@@ -1055,13 +1073,13 @@ function renderApp(t) {
     }
   }
   setTabs(tabbar, x);
-  // Special Focus spotlight on the Watchlist page
+  // Watchlist: spotlight on the trade levels (price, stop, +3R target)
   const [, w0, w1] = TOUR[1];
-  const spot = inTour ? win(t, w0 + 0.35, w1 - 0.75, 0.35, 0.3) : 0;
+  const spot = inTour ? win(t, w0 + 1.0, w1 - 0.45, 0.35, 0.3) : 0;
   const sy = 54 + WL_FOCUS[1] - pageScroll(1, t);
   O($("#spot"), spot, { transform: `translate(${WL_FOCUS[0]}px, ${sy.toFixed(2)}px)`, width: WL_FOCUS[2] + "px", height: WL_FOCUS[3] + "px",
-    boxShadow: `0 0 0 ${(2.5 + 3 * bump(t, w0 + 1.0, 0.35)).toFixed(2)}px #f59e0b, 0 0 0 9999px rgba(20,20,20,0.46)` });
-  const lu = E.outBack(P(t, w0 + 0.55, w0 + 0.95)) * (1 - E.in(P(t, w1 - 1.0, w1 - 0.75)));
+    boxShadow: `0 0 0 ${(2.5 + 3 * bump(t, w0 + 1.65, 0.35)).toFixed(2)}px #f59e0b, 0 0 0 9999px rgba(20,20,20,0.46)` });
+  const lu = E.outBack(P(t, w0 + 1.2, w0 + 1.6)) * (1 - E.in(P(t, w1 - 0.75, w1 - 0.5)));
   O($("#lift"), spot > 0.02 ? 1 : 0, { transform: `translate(${WL_ITEM[0]}px, ${(54 + WL_ITEM[1] - pageScroll(1, t)).toFixed(2)}px) scale(${(1 + 0.06 * lu).toFixed(4)})`,
     boxShadow: `0 ${(10 * lu).toFixed(1)}px ${(26 * lu).toFixed(1)}px rgba(180,83,9,${(0.28 * lu).toFixed(3)})` });
   // settings dialog + iOS permission prompt
@@ -1073,6 +1091,8 @@ function renderApp(t) {
   O($("#dlg-b-off"), on ? 0 : 1); O($("#dlg-b-on"), on ? 1 : 0);
   S($("#dlg-toggle"), { background: on ? "#fff" : "#171717", borderColor: on ? "#d4d4d4" : "#171717", transform: `scale(${(1 - 0.06 * bump(t, TL.tapTurnOn, 0.12)).toFixed(3)})` });
   S($("#dlg-test"), { opacity: on ? "1" : "0.45" });
+  const su = t >= TL.tapSetups;
+  if ($("#dlg-setups-cb").__on !== su) { $("#dlg-setups-cb").__on = su; $("#dlg-setups-cb").classList.toggle("on", su); }
   const iosOp = win(t, TL.iosIn, TL.tapAllow + 0.3, 0.22, 0.2);
   O($("#ios-dim"), iosOp);
   O($("#ios-alert"), iosOp, { transform: `scale(${lerp(1.15, 1, E.out(P(t, TL.iosIn, TL.iosIn + 0.28))).toFixed(4)})` });
@@ -1186,13 +1206,13 @@ async function init() {
   measure();
   const dTop = (844 - G.dlgH) / 2 - 20;
   S($("#dlg"), { top: dTop.toFixed(1) + "px" });
-  G.turnOn = centerIn($("#dlg-toggle"), $("#ph-screen")); G.close = centerIn($("#dlg-x"), $("#ph-screen"));
+  G.turnOn = centerIn($("#dlg-toggle"), $("#ph-screen")); G.close = centerIn($("#dlg-x"), $("#ph-screen")); G.setups = centerIn($("#dlg-setups-cb"), $("#ph-screen"));
   // the card lands so its band label sits on the app's own band label
   PHONE_POS.y = PH.y + 54 + APP_CARD.band - PHONE_POS.s * G.bandTop;
   TAPS.push(
-    [TL.tapAlerts, 310.8, 54 + 221.6], [TL.tapTurnOn, ...G.turnOn], [TL.tapAllow, ...G.allow], [TL.tapClose, ...G.close],
+    [TL.tapAlerts, 310.8, 54 + 221.6], [TL.tapTurnOn, ...G.turnOn], [TL.tapAllow, ...G.allow], [TL.tapSetups, ...G.setups], [TL.tapClose, ...G.close],
     ...TOUR.slice(1).map(([k, a]) => [a - 0.15, 4 + 76.4 * k + 38.2, 844 - 92 + 29]),
-    [TOUR[3][1] + 0.5, 195, 54 + NEWS_BTC[1] + NEWS_BTC[3] / 2 - NEWS_S0],
+    [TOUR[3][1] + 0.5, 195, 54 + NEWS_TAP[1] + NEWS_TAP[3] / 2 - NEWS_S0],
     [TL.tapShare, ...G.share], [TL.tapAddHome, ...G.addHome], [TL.tapAdd, ...G.add], [TL.tapKiwi, ...G.kiwi]);
   TAPS.sort((a, b) => a[0] - b[0]);
   window.__render = (t) => { render(t); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); };
