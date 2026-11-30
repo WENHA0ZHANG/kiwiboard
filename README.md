@@ -9,7 +9,7 @@ your phone as an app. Formerly *Poor Trader Dashboard*.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/desktop-dark.png">
-  <img src="docs/screenshots/desktop-light.png" alt="kiwiboard on a desktop: the Market page with the key numbers, the Fear &amp; Greed trend and the market regime" width="100%">
+  <img src="docs/screenshots/desktop-light.png" alt="kiwiboard on a desktop: the Market page with the key numbers, the Market Regime history chart and card, Key Indicators with the stress series, and Regime Drivers" width="100%">
 </picture>
 
 ## On your phone
@@ -21,13 +21,13 @@ other app.
 <table>
   <tr>
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-market-dark.png"><img src="docs/screenshots/phone-market-light.png" alt="Market tab on a phone: the regime card first, then the key numbers" width="100%"></picture></td>
-    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-watchlist-dark.png"><img src="docs/screenshots/phone-watchlist-light.png" alt="Watchlist tab on a phone: key metrics, trade plan and price chart for one stock" width="100%"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-watchlist-dark.png"><img src="docs/screenshots/phone-watchlist-light.png" alt="Watchlist tab on a phone: Today's Special Focus, the Market Scan, and a stock's key metrics and trade plan" width="100%"></picture></td>
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-global-dark.png"><img src="docs/screenshots/phone-global-light.png" alt="Global tab on a phone: world map of major indices and an index chart" width="100%"></picture></td>
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-signals-dark.png"><img src="docs/screenshots/phone-signals-light.png" alt="Signals tab on a phone: which indicators are firing top or bottom signals" width="100%"></picture></td>
   </tr>
   <tr>
     <td align="center"><b>Market</b><br><sup>Regime first, then key numbers</sup></td>
-    <td align="center"><b>Watchlist</b><br><sup>Trade plan and chart per stock</sup></td>
+    <td align="center"><b>Watchlist</b><br><sup>Setups, scan and trade plans</sup></td>
     <td align="center"><b>Global</b><br><sup>World indices at a glance</sup></td>
     <td align="center"><b>Signals</b><br><sup>Which indicators are firing</sup></td>
   </tr>
