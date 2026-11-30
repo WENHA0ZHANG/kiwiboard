@@ -146,7 +146,7 @@ const INDICATOR_THRESHOLDS: Record<string, {
   cboe_skew:              { top: 150.0, bottom: 135.0 },
   yc_10y_2y:              { top_zone: [-0.05, 0.6] },
   move_index:             { top: 110.0 },
-  market_regime:          { top: -1.5, top_dir: "below", top_label: "Caution", bottom: 4.5, bottom_dir: "above", bottom_label: "Buy" },
+  market_regime:          { top: -4.5, top_dir: "below", top_label: "Risk", bottom: 4.5, bottom_dir: "above", bottom_label: "Buy" },
 };
 
 // Stress rules whose trigger moves with the series: the level a reading
