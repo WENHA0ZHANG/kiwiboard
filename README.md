@@ -57,34 +57,52 @@ Everything except a personal watchlist and alerts works without signing in.
 
 ## Signal track record
 
-Signals are logged as dated calls, so the model can be checked against what
-the market did next. Newest first.
+Calls are logged with their date, so the model can be checked against what
+the market did next. Newest first. The scores are the current model (v2,
+live since 2026-11-28). Dates before that are v2 replayed on the stored
+end-of-day readings, the same numbers the Market Regime chart shows.
 
-### 2026-11-20 · Bottom call · Score +8.60 · Regime Buy
+### 2026-11-20 · Bottom call · Score +7.85 · Regime Buy
 
-VIX 35.89 (+3.0) · F&G 9.67 (+3.0) · RSI 24.69 (+1.4) · S&P 500 PE 23.55 (+1.2)
+VIX 35.9 (+3.0) · F&G 19 (+2.0) · RSI 24.7 (+1.4) · S&P 500 PE 23.6× (+1.2) · NDX breadth 14% (+1.0) · HY widening +92 bp (−0.75)
 
-**Buy +8.60 / Risk 0.00 → +8.60**, 4 of 17 indicators triggered: fear at
-capitulation (F&G under 10), VIX above 30, RSI under 25 and valuation back
-under 25× at the same time.
+**Buy +8.60 / Risk −0.75 → +7.85.** Volatility, fear, momentum, breadth and
+valuation were all at buy levels. Credit stress counted half, because the
+buy side was above +4.5.
 
 So far: the S&P 500 closed at 6,910.39 that day, its lowest close since
-2026-04-13 and 11.6% below its 2026-10-06 high. It rose 4.7% the next session
-and was 3.9% above the signal-day close on 2026-11-25. Too early to grade.
+2026-04-13 and 11.6% below its 2026-10-06 high. On 2026-11-27 it was 5.6%
+above the signal-day close. Too early to grade.
 
-### 2026-03-30 · Bottom call · Score +6.40 · Regime Buy
+### 2026-09-30 · Top call · Score −6.20 · Regime Risk
 
-VIX 30.6 (+3.0) · F&G 13.7 (+2.0) · NDX breadth 18.8% (+1.0) · AAII −21.6% (+0.7) · RSI 27.7 (+0.7) · Yield curve +0.53% (−1.0)
+Real 10Y yield +0.47 pp in 20 days (−2.0) · HY +43 bp in 20 days (−1.5) · MOVE 110 (−1.0) · Narrow market: near the high with 21% of members above the 50-day MA (−1.0) · NDX 100 PE 30.1× (−0.7)
 
-**Buy +7.40 / Risk −1.00 → +6.40**: volatility, fear, breadth and momentum all
-near capitulation at the same time.
+**Buy 0.00 / Risk −6.20 → −6.20.** Rates, credit and bond volatility were
+all under stress while the index rose on a narrowing handful of stocks.
+The score stayed in Risk through 2026-10-06.
 
-Outcome: the S&P 500 closed at 6,343.72 that day, its lowest close of 2026
-through November. It was 13.6% higher a month later, 19.5% higher two months
-later, and 23.3% higher at its 2026-10-06 high.
+Outcome: the S&P 500 closed at 7,651.54 that day. It rose another 2.2% to
+its 2026 high of 7,818.93 on 2026-10-06, the last day of the Risk reading,
+then fell 11.6% to 6,910.39 by 2026-11-20.
 
-<sub>Outcomes use S&P 500 daily closes from Yahoo Finance. Top / risk calls
-will be logged the same way.</sub>
+### 2026-03-27 · Bottom call · Score +4.50 · Regime Buy
+
+F&G 8 (+3.0) · VIX 31.1 (+3.0) · NDX breadth 10% (+1.0) · RSI 28.7 (+0.7) · NDX 100 PE 30.0× (−0.7) · Yield curve +0.56% (−1.0) · Rate shock, MOVE, NFCI (−1.5)
+
+**Buy +7.70 / Risk −3.20 → +4.50.** Fear at capitulation, VIX above 30 and
+a broad selloff. Stress inputs counted half, because the buy side was above
++4.5.
+
+Outcome: the S&P 500 closed at 6,368.85 that day. The next session was its
+lowest close of 2026 (6,343.72, 0.4% lower). It was 12.1% higher a month
+later, 18.8% higher two months later, and 22.8% higher at its 2026-10-06
+high.
+
+<sub>Outcomes use S&P 500 daily closes from Yahoo Finance. The replays use the
+Nasdaq 100 breadth computed from member closes. The old score (v1) read
++8.60 on 2026-11-20, +6.40 on 2026-03-30 with the since-retired AAII input,
+and Neutral before the October top.</sub>
 
 ## Why kiwiboard
 
@@ -99,8 +117,8 @@ you can check:
   historical links to major US equity tops and bottoms, rather than every
   metric available.
 - **Every input is auditable.** Each point of the score is itemised on
-  screen, every indicator is plotted against its top and bottom thresholds,
-  and every threshold was calibrated against the major US equity tops and
+  screen, every indicator is plotted against the lines the score uses, and
+  every threshold was calibrated against the major US equity tops and
   bottoms since 2000.
 - **Context next to the score.** Watchlist, global indices, big-move markers
   and news sit beside the model, so you can see whether a signal matches what
@@ -116,11 +134,17 @@ you can check:
 ## The tabs
 
 ### Market
-The home page. The S&P 500, Nasdaq, VIX and Fear & Greed at a glance; the
-indicator trend chart (tap any reading to chart it, from one week to all
-history, against its top and bottom thresholds); the **Market Regime** card
-with the live score, its band and the buy and risk points; and the
-contribution of each indicator.
+The home page. It shows:
+- the S&P 500, Nasdaq, VIX and Fear & Greed at a glance;
+- the **Market Regime** card, with the live score, its band and the buy and
+  risk points;
+- **Key Indicators**, which lists the regime score first, then the ten scored
+  indicators and the six stress series, each with its current status;
+- the trend chart, which opens on the regime's daily history since May 2025.
+  Tap any row to chart it, from one week to all history, against the lines
+  the score uses. A rule that tracks a change gets a moving "Top trigger"
+  line;
+- **Regime Drivers**, the points each input adds right now, one line each.
 
 ### Watchlist
 - **Today's Special Focus** ranks the stocks with a daily setup or a base that
@@ -129,13 +153,18 @@ contribution of each indicator.
   quiet pullback to the rising 21-day EMA, and daily high tight flag, cup and
   cup-and-handle bases near their pivot. Volume surges, trend and relative
   strength show as tags but add no points (they only helped in hindsight).
+- **Market Scan** runs the same rules on every S&P 500 and Nasdaq 100 stock
+  (518 names) after each US close. It lists the ones with a buy point, or a
+  base within reach of its pivot, with the setup, buy price, stop, risk and
+  score. Tap a row to chart it. If a scan is missed, it shows "Scan stale".
 - **Trade Plan** lists the next session's setups with the buy price, the stop
   and a share count for the risk you set. Your account size stays in your
   browser. When two or more of the regime's stress inputs fire, pullback
   setups are paused (they lost money in stressed markets).
-- **Signal Record** logs every setup on the shared watchlist and grades it
-  after each close, with the backtest's two exits (+3R target, or a 21 EMA
-  trail): a live record with no survivorship bias.
+- **Signal Record** logs every setup on the shared watchlist and every
+  Special Focus name from the Market Scan (marked with a green dot). Each is
+  graded after the close with the backtest's two exits (+3R target, or a
+  21 EMA trail), so it is a live record with no survivorship bias.
 - **Stock detail:** day range, ADR, ATR, RSI, relative volume and dollar
   volume; a trade plan with the entry, a structural stop (the signal day's
   low, or the pivot less one ATR, at most 7–8% away), +2R / +3R / +5R levels
@@ -178,12 +207,20 @@ US equity top and bottom since 2000.
 | **CBOE SKEW** | Institutional tail-risk hedging. |
 | **10Y–2Y Treasury Yield Curve** | Late-cycle top window, armed only within two years of an inversion. |
 
+The six stress series feed the stress inputs below:
+
+| Series | Why it matters |
+|---|---|
+| **10Y Real Yield (TIPS) and 10Y Treasury Yield** | A fast rise in yields (a rate shock) has led drawdowns. |
+| **MOVE Index** | Bond-market volatility. |
+| **Chicago Fed NFCI** | Financial conditions tightening. |
+| **S&P 500 % Above 50-Day MA** and **S&P 500 vs 52-Week High** | A narrow market: the index near its high while most members lag. |
+
 All values come from public sources (FRED, Yahoo Finance, CNN dataviz,
 multpl, WorldPERatio). Nasdaq 100 and S&P 500 breadth are computed from the
-members' daily closes after each US close. The regime's stress inputs also
-read the real and nominal 10-year yields and the NFCI (FRED) and the MOVE
-index (Yahoo). Each reading is timestamped, stored in D1, and
-drawn on the front end with the top and bottom lines the score uses today.
+members' daily closes after each US close. Each reading is timestamped,
+stored in D1, and drawn on the front end with the top and bottom lines the
+score uses today.
 Rules that track a change rather than a level (HY widening, the yield rate
 shock, NFCI) get a moving "Top trigger" line, so a reading is a top exactly
 where it crosses that line. A reading that stops updating is marked stale
@@ -263,7 +300,10 @@ before the October top, where the old score read Neutral, and still read
 | Strong Risk | ≤ −9.0 |
 
 The regime card shows the active band, the buy and risk points, and which
-indicators drove each side.
+inputs drove each side. The score is also stored once a day (`market_regime`),
+so its history can be charted. Days before 2026-11-28 were filled by
+replaying this model on the stored readings
+(`research/backtest/regime_history.cjs`).
 
 ## Platform
 
@@ -281,6 +321,11 @@ indicators drove each side.
   (tight pullback, 21 EMA pullback, base breakout) whose trigger has been
   crossed, or an EP gap forming (buy near the close). Each one is sent once,
   only to users who turned "Buy points" on (`notification_prefs.setup_alerts`).
+- **Market scan.** A GitHub Actions job runs after each US close (21:40 UTC
+  on weekdays, with a retry at 23:50). It bundles the Worker's own rules with
+  esbuild, fetches two years of daily bars for 518 stocks, and writes the
+  candidates to D1 through the Cloudflare API. A scan that reaches less than
+  90% of the list is not saved.
 - **Optional accounts.** Google sign-in through Supabase. Personal watchlists
   and alert settings are stored in Supabase behind row-level security, and
   deleting your account in Settings deletes them too.
@@ -295,12 +340,17 @@ indicators drove each side.
   ┌──────────────┐ ───────────────▶ FRED · Yahoo · CNN · multpl · Finnhub …
   │  Cloudflare  │
   │    Worker    │ ── D1 (SQLite): observations, market_overview, watchlist,
-  │ (TypeScript) │    watchlist_metrics, news_cache, kv_store
-  └──────┬───────┘ ── Web Push (VAPID) ──▶ phones and browsers
+  │ (TypeScript) │    watchlist_metrics, signal_log, market_scan, news_cache,
+  └──────┬───────┘    kv_store
+         │         ── Web Push (VAPID) ──▶ phones and browsers
          │ /api/* JSON
          ▼
   ┌──────────────┐     Google sign-in, personal watchlists,
   │  Pages PWA   │ ──▶ alert subscriptions (Supabase, row-level security)
+  └──────────────┘
+
+  ┌──────────────┐     after each US close: the Worker's rules on 518 stocks,
+  │GitHub Actions│ ──▶ candidates written to D1 (market_scan, signal_log)
   └──────────────┘
 ```
 
@@ -310,6 +360,8 @@ indicators drove each side.
 * **Backend:** `cloudflare/worker/` (Cloudflare Worker + D1). Schema:
   `cloudflare/schema.sql`.
 * **Accounts and alerts:** `supabase/schema.sql`.
+* **Market scan:** `cloudflare/scan/market-scan.ts`, run by
+  `.github/workflows/market-scan.yml`.
 
 ## Running Locally
 
@@ -384,6 +436,10 @@ crons = ["*/30 * * * *", "10 21,22,23 * * 1-5"]
 - **After the US close (21:10, 22:10, 23:10 UTC, weekdays):** Nasdaq 100
   breadth at the first run and S&P 500 breadth at the second (each is heavy,
   so they run apart), with the third run retrying whichever failed.
+- **GitHub Actions (21:40 UTC on weekdays, retry at 23:50):** the market
+  scan. It can also be run by hand under Actions → Market scan. GitHub turns
+  scheduled workflows off after 60 days without commits; the page then says
+  "Scan stale".
 
 ## API
 
@@ -392,7 +448,8 @@ crons = ["*/30 * * * *", "10 21,22,23 * * 1-5"]
 | `GET /api/latest` | Latest value per indicator with top/bottom flags: the Market Regime row first, then the ten scored indicators and the six stress series. |
 | `GET /api/alerts` | Bull/bear rule result per indicator. |
 | `GET /api/regime` | Poor2Rich score, band, per-indicator contributions and the stress inputs. |
-| `GET /api/signal-log` | The last 20 setups logged from the shared watchlist, graded, with their record. |
+| `GET /api/signal-log` | The last 20 signals (shared watchlist and Market Scan), graded, with their record. |
+| `GET /api/market-scan` | The latest Market Scan: candidates with setup, buy, stop, risk and score, and `stale` once two sessions pass without a scan. |
 | `GET /api/indicator-history?indicator_id=…&days=…` | History of one indicator, the stress series, or `market_regime` (the daily score, kept since 2025-05-01). |
 | `GET /api/market-overview?symbols=AAPL,MSFT&assets=ETH-USD,CL=F` | Latest close plus 1W/1M/3M/1Y for indices, futures, crypto and stocks. |
 | `GET /api/market-news` | General market headlines (Finnhub, with Yahoo Finance as a fallback). |
@@ -422,8 +479,9 @@ Signed-in endpoints take the Supabase access token: `GET /api/me`,
 | `SUPABASE_SECRET_KEY` | secret | Lets the Worker read alert subscriptions and delete accounts. |
 | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | vars | Web Push identity. |
 | `VAPID_PRIVATE_KEY` | secret | Signs push messages. |
-| `PUSH_ENABLED` | var | `"true"` sends regime alerts; anything else only tracks them. |
+| `PUSH_ENABLED` | var | `"true"` sends regime and buy-point alerts; anything else only tracks them. |
 | `ADMIN_EMAILS` | secret | Accounts allowed to edit the shared watchlist. |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_TOKEN` | GitHub Actions secrets | The market scan's access to D1 (the token has only Account · D1 · Edit). |
 
 ## History
 
