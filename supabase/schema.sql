@@ -44,7 +44,7 @@ create policy "watchlist: delete own" on public.watchlist_items for delete to au
 
 -- Max 100 symbols per list per user (keeps the Worker's Yahoo fetches bounded).
 -- Rows that already exist don't count, so an upsert of existing symbols
--- (e.g. "copy the shared list" twice) never trips the cap.
+-- (e.g. "copy the default list" twice) never trips the cap.
 create or replace function public.enforce_watchlist_cap()
 returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -79,7 +79,7 @@ grant execute on function public.reorder_watchlist(text, text[]) to authenticate
 create table if not exists public.notification_prefs (
   user_id       uuid        primary key default auth.uid() references auth.users (id) on delete cascade,
   regime_alerts boolean     not null default true,
-  setup_alerts  boolean     not null default false,   -- buy points on the shared watchlist
+  setup_alerts  boolean     not null default false,   -- buy points on the default watchlist
   levels        text[]      not null default array['Strong Buy','Buy','Cautious Buy','Risk','Strong Risk'],
   updated_at    timestamptz not null default now(),
   constraint levels_valid check (

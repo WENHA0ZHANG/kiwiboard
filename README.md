@@ -45,11 +45,12 @@ other app.
 - **Regime alerts.** Turn on notifications and kiwiboard tells you when the
   market regime moves into a new band, for example "Regime: Buy (+4.7)". You
   choose the bands; Neutral and Caution are off by default. You can also opt
-  in to buy-point alerts: "NVDA: buy point hit" when a setup on the shared
+  in to buy-point alerts: "NVDA: buy point hit" when a setup on the default
   watchlist triggers during the session. On iPhone and iPad, notifications
   need iOS 16.4 or later and the home-screen app.
-- **Your own watchlist.** Sign in with Google to keep a personal watchlist that
-  follows you between phone and desktop. Add stocks by ticker or by company
+- **Your own watchlist.** Signed out, the Watchlist tab shows the default
+  watchlist (the site owner's list). Sign in with Google to keep your own list
+  that follows you between phone and desktop. Add stocks by ticker or by company
   name ("apple" finds AAPL).
 - **Light and dark.** Follows your system setting, or pick one in Settings.
 
@@ -154,14 +155,14 @@ The home page. It shows:
   cup-and-handle bases near their pivot. Volume surges, trend and relative
   strength show as tags but add no points (they only helped in hindsight).
 - **Market Scan** runs the same rules on every S&P 500 and Nasdaq 100 stock
-  (518 names) after each US close. It lists the ones with a buy point, or a
+  (518 names) after each US close; it is the same list for everyone. It lists the ones with a buy point, or a
   base within reach of its pivot, with the setup, buy price, stop, risk and
   score. Tap a row to chart it. If a scan is missed, it shows "Scan stale".
 - **Trade Plan** lists the next session's setups with the buy price, the stop
   and a share count for the risk you set. Your account size stays in your
   browser. When two or more of the regime's stress inputs fire, pullback
   setups are paused (they lost money in stressed markets).
-- **Signal Record** logs every setup on the shared watchlist and every
+- **Signal Record** logs every setup on the default watchlist and every
   Special Focus name from the Market Scan (marked with a green dot). Each is
   graded after the close with the backtest's two exits (+3R target, or a
   21 EMA trail), so it is a live record with no survivorship bias.
@@ -317,7 +318,7 @@ replaying this model on the stored readings
   for two refreshes in a row before it's announced, and the same band isn't
   announced twice within 12 hours.
 - **Buy-point alerts.** While the US market is open, each 30-minute refresh
-  of the shared watchlist checks today's forming bar: a logged buy-stop
+  of the default watchlist checks today's forming bar: a logged buy-stop
   (tight pullback, 21 EMA pullback, base breakout) whose trigger has been
   crossed, or an EP gap forming (buy near the close). Each one is sent once,
   only to users who turned "Buy points" on (`notification_prefs.setup_alerts`).
@@ -412,7 +413,7 @@ npx wrangler pages deploy ../pages --project-name <your-pages-project>
    ```bash
    npx wrangler secret put VAPID_PRIVATE_KEY
    npx wrangler secret put SUPABASE_SECRET_KEY
-   npx wrangler secret put ADMIN_EMAILS     # who may edit the shared watchlist
+   npx wrangler secret put ADMIN_EMAILS     # who may edit the default watchlist
    ```
 
 4. `PUSH_ENABLED = "true"` in `wrangler.toml` turns sending on. Run
@@ -430,7 +431,7 @@ crons = ["*/30 * * * *", "10 21,22,23 * * 1-5"]
 
 - **Every 30 minutes:** indicators (VIX, SKEW, RSI, MOVE and the S&P 500's
   distance from its high in one Yahoo request; FRED series at most every 6
-  hours), market rows, the shared watchlist and its signal log, then the
+  hours), market rows, the default watchlist and its signal log, then the
   regime score and its push alerts. Each run logs its outbound requests
   against the free plan's 50.
 - **After the US close (21:10, 22:10, 23:10 UTC, weekdays):** Nasdaq 100
@@ -448,7 +449,7 @@ crons = ["*/30 * * * *", "10 21,22,23 * * 1-5"]
 | `GET /api/latest` | Latest value per indicator with top/bottom flags: the Market Regime row first, then the ten scored indicators and the six stress series. |
 | `GET /api/alerts` | Bull/bear rule result per indicator. |
 | `GET /api/regime` | Poor2Rich score, band, per-indicator contributions and the stress inputs. |
-| `GET /api/signal-log` | The last 20 signals (shared watchlist and Market Scan), graded, with their record. |
+| `GET /api/signal-log` | The last 20 signals (default watchlist and Market Scan), graded, with their record. |
 | `GET /api/market-scan` | The latest Market Scan: candidates with setup, buy, stop, risk and score, and `stale` once two sessions pass without a scan. |
 | `GET /api/indicator-history?indicator_id=…&days=…` | History of one indicator, the stress series, or `market_regime` (the daily score, kept since 2025-05-01). |
 | `GET /api/market-overview?symbols=AAPL,MSFT&assets=ETH-USD,CL=F` | Latest close plus 1W/1M/3M/1Y for indices, futures, crypto and stocks. |
@@ -458,14 +459,14 @@ crons = ["*/30 * * * *", "10 21,22,23 * * 1-5"]
 | `GET /api/index-history?symbol=…&range=…` | Index history with significant moves. |
 | `GET /api/index-news?symbol=…&date=…` | News for an index on one day. |
 | `GET /api/market-timing` | SPY, QQQ and DIA against their 8/21/50-day EMAs. |
-| `GET /api/watchlist` | The shared watchlist with scores; `?symbols=…` scores any list. |
+| `GET /api/watchlist` | The default watchlist with scores; `?symbols=…` scores any list. |
 | `GET /api/stock-analysis?symbol=…&tf=d1y` | Bars, EMAs, volume and detected patterns for the stock chart. |
 | `GET /api/symbol-search?q=…` | Ticker and company-name lookup (US stocks and ETFs first); `&kind=assets` searches crypto and futures. |
 | `GET /api/status` | Heartbeat and which data keys are configured. |
 | `POST /api/refresh` | Out-of-cycle data refresh (rate-limited per IP). |
 
 Signed-in endpoints take the Supabase access token: `GET /api/me`,
-`POST /api/push/test` and `DELETE /api/account`. Editing the shared watchlist
+`POST /api/push/test` and `DELETE /api/account`. Editing the default watchlist
 (`POST` / `DELETE /api/watchlist`, `POST /api/watchlist/reorder`,
 `POST /api/watchlist/refresh`) is limited to `ADMIN_EMAILS`.
 
@@ -480,7 +481,7 @@ Signed-in endpoints take the Supabase access token: `GET /api/me`,
 | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | vars | Web Push identity. |
 | `VAPID_PRIVATE_KEY` | secret | Signs push messages. |
 | `PUSH_ENABLED` | var | `"true"` sends regime and buy-point alerts; anything else only tracks them. |
-| `ADMIN_EMAILS` | secret | Accounts allowed to edit the shared watchlist. |
+| `ADMIN_EMAILS` | secret | Accounts allowed to edit the default watchlist (the site owner's list that visitors see). |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_TOKEN` | GitHub Actions secrets | The market scan's access to D1 (the token has only Account · D1 · Edit). |
 
 ## History

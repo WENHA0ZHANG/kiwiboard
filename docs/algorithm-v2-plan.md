@@ -349,7 +349,7 @@
   - `/api/signal-log` 返回最近 20 个信号和战绩；Watchlist 页新增 **Signal Record** 卡片。
   - "明日计划"就是上面的 Trade Plan 卡片；盘中触发后显示"Triggered"。
   - **触发推送（2026-11-28 加上）**：开盘时段每 30 分钟刷新自选股时，看当天还没收完的日线：已记录的 buy-stop 信号（急跌回踩窄幅 K 线、21 EMA 回踩、底部形态突破）当天最高价越过触发价，或者当天出现 EP 跳空（收盘前买入），就推送一次。只发给在设置里打开 "Buy points" 的用户（Supabase `notification_prefs.setup_alerts`，`setup_alert_targets()` 取收件人）；同一个信号只发一次，记录在 D1 `kv_store` 的 `setup_alerts:sent`。
-  - 共享自选股只有 20 只，按回测频率每年大约只有十几个买点，再加上底部形态突破，所以"最近 20 个信号"要几个月才能攒满。想更快积累，需要第 4 步的大范围扫描。
+  - 默认自选股（站长自己的列表，未登录访客看到的就是它）只有 20 只，按回测频率每年大约只有十几个买点，再加上底部形态突破，所以"最近 20 个信号"要几个月才能攒满。想更快积累，需要第 4 步的大范围扫描。
 
 **第 4 步（可选）：更大范围的扫描**
 - 用 GitHub Actions 跑全市场扫描，或者把 cron 分片。
@@ -358,7 +358,7 @@
   - `cloudflare/scan/market-scan.ts`：用 esbuild 把 Worker 的 `computeMetrics`、`detectSetups`、`signalsFromMetrics`、`gradeSignal` 原样打包，规则只有一份。日线用 Worker 自己的 `fetchYahooOHLCV`（2 年），每次 4 个并发，间隔 150ms；遇到 429 全部暂停并加大间隔。本机实测 518 只用时 78 秒，没有遇到 429。
   - 市场压力和 SPY 半年涨幅从 D1 读，和 Worker 打分用的是同一份数据。
   - 结果写进 D1：新表 `market_scan`（每只股票每天一行，内容和 Trade Plan 的选法一样：有买点的，或者分数 ≥4、离枢轴价 10% 以内的底部形态），状态写在 `kv_store` 的 `market_scan:last`。超过 90 天的行会删掉。
-  - 分数 ≥4 的 Special Focus 写进 `signal_log`，`source = 'scan'`。共享自选股里的股票不写（Worker 自己记），每只股票同一时间只有一个未结束的信号（两种来源合起来算）。`scan` 的信号由扫描自己每天收盘后评分，Worker 的 `*/30` 只评 `list` 的。
+  - 分数 ≥4 的 Special Focus 写进 `signal_log`，`source = 'scan'`。默认自选股里的股票不写（Worker 自己记），每只股票同一时间只有一个未结束的信号（两种来源合起来算）。`scan` 的信号由扫描自己每天收盘后评分，Worker 的 `*/30` 只评 `list` 的。
   - 写 D1 用 Cloudflare 的 HTTP API（`/d1/database/{id}/query`，一次 batch）。SQL 里直接写值，不用参数（这个 API 的参数只接受字符串）。
   - 定时：`.github/workflows/market-scan.yml`，工作日 21:40 UTC（纽约冬令时 16:40、夏令时 17:40），23:50 UTC 再跑一次；第一次成功后第二次直接退出。也可以在 Actions 页面手动运行（可选 force、dry run）。
   - 覆盖率低于 90%（比如 Yahoo 限流）时不保存这次扫描，任务失败，GitHub 会发邮件。
@@ -377,7 +377,7 @@
     - Worker `a3ee59e3` 已上线（回滚 `15d3b791`）：新的 `/api/market-scan`，`*/30` 跳过 `scan` 的信号。
     - 第一次扫描在本机跑（11-27 收盘：518 只，0 个候选），结果用 wrangler 写进线上 D1。
     - Pages 先上了预览（`https://market-scan.poor-trader-dashboard.pages.dev`，部署 `87ad4845`）。
-    - Signal Record 空的时候改为一行字 "Buy points land here after each close."（原来那句在桌面上会折成两行，也只提到共享自选股）。
+    - Signal Record 空的时候改为一行字 "Buy points land here after each close."（原来那句在桌面上会折成两行，也只提到默认自选股）。
   - **之后（2026-11-28 约 15:45 UTC 起）**：
     - 你给 gh 加了 `workflow` 权限（没有这个权限，GitHub 不接受 workflow 文件），并在仓库里加了 `CLOUDFLARE_D1_TOKEN`（只有 D1 Edit 权限）和 `CLOUDFLARE_ACCOUNT_ID` 两个 secret。
     - 代码推到 GitHub main（576b680..abd0eb4）。

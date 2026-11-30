@@ -4,7 +4,7 @@ export interface Env {
   FRED_API_KEY?: string;
   ENVIRONMENT?: string;
   // Supabase (Google sign-in). URL + anon key are public; ADMIN_EMAILS is a
-  // secret listing who may edit the shared watchlist.
+  // secret listing who may edit the default watchlist.
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
   ADMIN_EMAILS?: string;

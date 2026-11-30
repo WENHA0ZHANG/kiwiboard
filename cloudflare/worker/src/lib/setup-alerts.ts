@@ -6,7 +6,7 @@ import { deliver, pushConfigured, type AlertTarget } from "./alerts";
 import { sbRpc } from "./supabase";
 
 // ── Buy-point push alerts ───────────────────────────────────────────────────
-// While the US session trades, every */30 refresh of the shared watchlist
+// While the US session trades, every */30 refresh of the default watchlist
 // looks at each refreshed symbol's still-forming daily bar for:
 //   • a logged buy-stop (tight pullback, 21 EMA pullback, base breakout)
 //     whose trigger today's high has crossed, inside its valid sessions;

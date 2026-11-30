@@ -401,13 +401,13 @@ async function loadWatchContext(env: Env): Promise<WatchContext> {
 }
 
 // ── Watchlist access control ────────────────────────────────────────────────
-// The shared watchlist is what every visitor sees, so writing to it requires
+// The default watchlist (the owner's list) is what every visitor sees, so writing to it requires
 // a signed-in Supabase user whose email is in the ADMIN_EMAILS secret.
 // (Previously POST/DELETE/reorder were open to anyone on the internet.)
 async function requireAdmin(request: Request, env: Env): Promise<Response | null> {
   const user = await getSupabaseUser(request, env);
   if (!user) return err("Sign in required", 401);
-  if (!isAdmin(user, env)) return err("Only the site admin can edit the shared watchlist", 403);
+  if (!isAdmin(user, env)) return err("Only the site admin can edit the default watchlist", 403);
   return null;
 }
 
@@ -515,7 +515,7 @@ async function scoreWatchlist(
   };
 }
 
-// Shared-watchlist pacing for the */30 cron. Each symbol costs one Yahoo
+// Default-watchlist pacing for the */30 cron. Each symbol costs one Yahoo
 // chart request (OHLCV has no batch endpoint), so a run refreshes at most
 // WATCHLIST_REFRESH_MAX symbols, stalest first, and a longer list simply
 // takes more than one run. Daily bars only move while the US market is open;
@@ -580,7 +580,7 @@ async function refreshWatchlistMetrics(
 
 // ── Signal log (Phase 3) ─────────────────────────────────────────────────────
 const ORPHAN_GRADES_PER_RUN = 3;
-// The cron's shared-watchlist refresh already has each symbol's daily bars,
+// The cron's default-watchlist refresh already has each symbol's daily bars,
 // so it logs new setups and re-grades the open ones from the same data: no
 // extra outbound requests. A symbol with a pending or open signal logs
 // nothing new until that one is done (one trade at a time, as tested).
@@ -789,7 +789,7 @@ export default {
     }
 
     // ── /api/signal-log ──────────────────────────────────────────────────────
-    // The last 20 setups logged from the shared watchlist and their record.
+    // The last 20 setups logged from the default watchlist and the market scan, with their record.
     if (pathname === "/api/signal-log" && request.method === "GET") {
       const rows = await recentSignals(env.DB, 20).catch(() => [] as SignalRow[]);
       const closed = rows.filter((r) => r.status === "closed");
@@ -1312,7 +1312,7 @@ export default {
 
     // ── /api/me ──────────────────────────────────────────────────────────────
     // Lets the page know whether the signed-in user is the site admin (and so
-    // edits the shared watchlist) or a regular user with a personal list.
+    // edits the default watchlist) or a regular user with a personal list.
     if (pathname === "/api/me" && request.method === "GET") {
       const user = await getSupabaseUser(request, env);
       if (!user) return err("Not signed in", 401);

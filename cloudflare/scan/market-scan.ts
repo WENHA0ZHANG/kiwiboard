@@ -5,7 +5,7 @@
 //   1. stores the names that would make the Trade Plan in D1 `market_scan`
 //      (served by /api/market-scan, shown in the Watchlist page's Market Scan);
 //   2. logs Special Focus names (score ≥ 4) to `signal_log` with source
-//      "scan": one open signal per symbol, names on the shared watchlist left
+//      "scan": one open signal per symbol, names on the default watchlist left
 //      to the Worker's own log;
 //   3. re-grades the open "scan" signals with the backtest's exits.
 //
@@ -208,7 +208,7 @@ async function main(): Promise<void> {
   }
 
   // 1) What the Worker's scoring reads (as loadWatchContext in index.ts),
-  //    the shared watchlist, the open signals and the last scan.
+  //    the default watchlist, the open signals and the last scan.
   let stress: number | null = STRESS_ARG != null ? Number(STRESS_ARG) : null;
   let spy6m: number | null = null;
   let watchlist = new Set<string>();

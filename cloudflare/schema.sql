@@ -63,11 +63,11 @@ CREATE TABLE IF NOT EXISTS watchlist_metrics (
 );
 
 -- ── Signal log (Watchlist v2) ────────────────────────────────────────────────
--- One row per setup or Special Focus base flagged on the shared watchlist,
+-- One row per setup or Special Focus base flagged on the default watchlist,
 -- graded by the cron from daily bars (worker/src/lib/signal-log.ts). R values
 -- are multiples of the entry-to-stop risk: r_plan uses the +3R / −1R / 30-day
 -- exit, r_trend the breakeven-at-+2R / close-below-21-EMA exit.
--- `source` is 'list' (the shared watchlist, logged and graded by the Worker)
+-- `source` is 'list' (the default watchlist, logged and graded by the Worker)
 -- or 'scan' (Special Focus names from the daily market scan, which grades its
 -- own rows). It was added on 2026-11-28; on a database created before that:
 --   ALTER TABLE signal_log ADD COLUMN source TEXT NOT NULL DEFAULT 'list';

@@ -2330,7 +2330,7 @@
                the full width, like Futures & Crypto. -->
           <div class="wl-head">
             <h2 id="wl-list-title">My Watchlist</h2>
-            <!-- Shown instead of the add row when signed out (shared list is read-only). -->
+            <!-- Shown instead of the add row when signed out (the default list is read-only). -->
             <div class="wl-signin-row" id="wl-signin-row" hidden>
               <span id="wl-signin-text">Sign in to keep your own watchlist.</span>
               <button type="button" id="wl-signin-btn">Sign in</button>
@@ -2382,7 +2382,7 @@
           </div>
 
           <div class="card wl-record-card" data-fold>
-            <h2 class="fold-head">Signal Record<span class="meta" id="sr-meta">Shared list</span></h2>
+            <h2 class="fold-head">Signal Record<span class="meta" id="sr-meta">Default list</span></h2>
             <div id="sr-body"><div class="tp-empty">Loading…</div></div>
           </div>
 
@@ -4752,8 +4752,8 @@
         let wlInited = false;
 
         // Which list this tab shows (see window.ptAuth in the sign-in script):
-        //   "public"   signed out → the shared list, read-only
-        //   "admin"    site owner → edits the shared list (Worker checks it)
+        //   "public"   signed out → the default list (the owner's), read-only
+        //   "admin"    site owner → edits the default list (Worker checks it)
         //   "personal" any other signed-in user → own list in Supabase
         function _wlMode() { return (window.ptAuth && window.ptAuth.listMode) || "public"; }
         let _wlShownMode = null;
@@ -4766,8 +4766,7 @@
           const signinRow = document.getElementById("wl-signin-row");
           const canSignIn = Boolean(window.ptAuth && window.ptAuth.client);
           if (title) {
-            title.textContent = mode === "admin" ? "Shared Watchlist · admin"
-              : mode === "personal" ? "My Watchlist" : "Watchlist";
+            title.textContent = mode === "public" ? "Watchlist" : "My Watchlist";
           }
           if (addRow) addRow.hidden = mode === "public";
           if (signinRow) signinRow.hidden = !(mode === "public" && canSignIn);
@@ -4801,7 +4800,7 @@
           return { rows, focus, computed_at: scored.computed_at, pending: scored.pending || [] };
         }
 
-        // Empty personal list → one click to start from the shared list.
+        // Empty personal list → one click to start from the default list.
         async function _wlCopyShared() {
           const status = document.getElementById("wl-add-status");
           status.classList.remove("err");
@@ -4824,7 +4823,7 @@
             status.textContent = "";
             loadWatchlist(false);
           } catch (e) {
-            status.textContent = "Could not copy the shared list.";
+            status.textContent = "Could not copy the default list.";
             status.classList.add("err");
           }
         }
@@ -4921,7 +4920,7 @@
           const tbody = document.getElementById("wl-tbody");
           if (!tbody) return;
           // Wait for the sign-in check so a signed-in user doesn't briefly
-          // see (and act on) the shared list.
+          // see (and act on) the default list.
           if (window.ptAuth) { try { await window.ptAuth.ready; } catch (e) {} }
           const mode = _wlMode();
           const seq = ++_wlLoadSeq;
@@ -5163,7 +5162,7 @@
           _wlSyncHeights();
         }
 
-        // ── Signal Record (shared list + market scan, graded after each close)
+        // ── Signal Record (default list + market scan, graded after each close)
         const SR_SETUP = { EP: "EP", TIGHT_PB: "Tight PB", PB21: "21 EMA PB", BASE: "Base" };
         async function loadSignalRecord() {
           const body = document.getElementById("sr-body");
@@ -5175,7 +5174,9 @@
             const rows = data.rows || [];
             const rec = data.record || {};
             const meta = document.getElementById("sr-meta");
-            if (meta) meta.innerHTML = rows.some(r => r.source === "scan") ? `List + <span class="sr-dot"></span>scan` : "Shared list";
+            // The owner's list for the admin, the default list for everyone else.
+            const listName = window.ptAuth && window.ptAuth.listMode === "admin" ? "My list" : "Default list";
+            if (meta) meta.innerHTML = rows.some(r => r.source === "scan") ? `${listName} + <span class="sr-dot"></span>scan` : listName;
             if (!rows.length) {
               body.innerHTML = `<div class="tp-empty">Buy points land here after each close.</div>`;
               _wlSyncHeights();
@@ -5332,13 +5333,13 @@
           const editable = mode !== "public";
           if (!rows.length) {
             tbody.innerHTML = mode === "personal"
-              ? `<tr><td colspan="9" class="meta">Your list is empty — add a ticker above, or <a href="#" id="wl-copy-shared">copy the shared list</a>.</td></tr>`
-              : `<tr><td colspan="9" class="meta">${editable ? "No tickers yet — add one above." : "The shared watchlist is empty."}</td></tr>`;
+              ? `<tr><td colspan="9" class="meta">Your list is empty — add a ticker above, or <a href="#" id="wl-copy-shared">copy the default list</a>.</td></tr>`
+              : `<tr><td colspan="9" class="meta">${editable ? "No tickers yet — add one above." : "This watchlist is empty."}</td></tr>`;
             const copy = document.getElementById("wl-copy-shared");
             if (copy) copy.addEventListener("click", (ev) => { ev.preventDefault(); _wlCopyShared(); });
             return;
           }
-          // Render in the persisted (drag) order. Signed out, the shared list
+          // Render in the persisted (drag) order. Signed out, the default list
           // is read-only: no drag handle, no remove button.
           const pendingSyms = new Set(wlData.pending || []);
           tbody.innerHTML = rows.map(r => {
@@ -5525,7 +5526,7 @@
           if (!sym) return;
           const mode = _wlMode();
           if (mode === "public") return;
-          if (!confirm(`Remove ${sym} from ${mode === "admin" ? "the shared watchlist" : "your watchlist"}?`)) return;
+          if (!confirm(`Remove ${sym} from your watchlist?`)) return;
           const status = document.getElementById("wl-add-status");
           try {
             if (mode === "personal") {
@@ -6785,8 +6786,8 @@
         get client() { return st.client; },
         get user() { return st.session ? st.session.user : null; },
         get isAdmin() { return st.admin; },
-        // Watchlist data source: "public" (signed out → shared list, read-only),
-        // "admin" (site owner → edits the shared list), "personal" (own list).
+        // Watchlist data source: "public" (signed out → the default list, read-only),
+        // "admin" (site owner → edits the default list), "personal" (own list).
         get listMode() { return !st.session ? "public" : (st.admin ? "admin" : "personal"); },
         async authHeaders() {
           if (!st.client) return {};
@@ -7043,7 +7044,7 @@
       </section>
       <section class="st-sec" id="st-alerts" aria-labelledby="alerts-title">
         <h4 class="st-h" id="alerts-title">Alerts</h4>
-        <p class="ad-lead">Get a push notification when the Poor2Rich market regime moves into a band you pick, or when a buy point on the shared watchlist triggers.</p>
+        <p class="ad-lead">Get a push notification when the Poor2Rich market regime moves into a band you pick, or when a watchlist buy point triggers.</p>
         <div id="alerts-body"></div>
         <p class="ad-note">A new band has to hold for two checks in a row (about 30–60 min) before an alert goes out, and the same band isn't announced twice within 12 hours. Buy points are checked about every 30 minutes while the US market is open, and each one is sent once. Alerts are an early-warning gauge, not trading advice.</p>
       </section>
@@ -7173,7 +7174,7 @@
           </fieldset>
           ${setupCol ? `<fieldset class="ad-bands ad-one">
             <legend>Also alert me about</legend>
-            <label><input type="checkbox" id="ad-setups" ${prefs.setup_alerts ? "checked" : ""} /> Buy points on the shared watchlist</label>
+            <label><input type="checkbox" id="ad-setups" ${prefs.setup_alerts ? "checked" : ""} /> ${auth().listMode === "admin" ? "Buy points on my watchlist" : "Buy points on the default watchlist"}</label>
           </fieldset>` : ""}
           <div class="ad-row">
             <button type="button" class="ad-btn" id="ad-test" ${on ? "" : "disabled"}>Send test notification</button>
@@ -7315,11 +7316,11 @@
         if (mode === "personal") {
           const n = (typeof wlData !== "undefined" && wlData && Array.isArray(wlData.rows)) ? wlData.rows.length : null;
           rows.push(`<div class="ad-row">
-            <div><b>My watchlist</b><div class="ad-sub">${n == null ? "" : `${n} ticker${n === 1 ? "" : "s"}. `}Removes every ticker you added; you can start again from the shared list.</div></div>
+            <div><b>My watchlist</b><div class="ad-sub">${n == null ? "" : `${n} ticker${n === 1 ? "" : "s"}. `}Removes every ticker you added; you can start again from the default list.</div></div>
             <button type="button" class="ad-btn" id="st-reset-wl"${n === 0 ? " disabled" : ""}>Reset</button>
           </div>`);
         } else if (mode === "admin") {
-          rows.push(`<div class="ad-row"><div><b>Watchlist</b><div class="ad-sub">Your Watchlist tab is the shared list everyone sees. Edit it on that tab.</div></div></div>`);
+          rows.push(`<div class="ad-row"><div><b>Watchlist</b><div class="ad-sub">Your watchlist is also the default list visitors see. Edit it on the Watchlist tab.</div></div></div>`);
         }
         const added = readList("market.customStocks").length;
         const removed = readList("market.hiddenStocks").length;

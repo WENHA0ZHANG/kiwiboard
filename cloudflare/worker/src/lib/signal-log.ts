@@ -5,7 +5,7 @@ import { FOCUS_MIN } from "./analysis";
 import { ema, r2 } from "./indicators";
 
 // ── Signal log (Watchlist v2, Phase 3) ──────────────────────────────────────
-// Every setup and Special Focus base on the shared watchlist is written to
+// Every setup and Special Focus base on the default watchlist is written to
 // D1 once, then graded from the daily bars each time the cron refreshes the
 // symbol, with the same two exits as the backtest (research/backtest/
 // bt_common.py `simulate`):
@@ -14,7 +14,7 @@ import { ema, r2 } from "./indicators";
 //          21 EMA, at most 60 sessions
 // Unlike the backtest this has no survivorship bias: it is the live record.
 //
-// Two sources write here. "list": the shared watchlist, logged and graded by
+// Two sources write here. "list": the default watchlist, logged and graded by
 // the Worker's */30 cron. "scan": Special Focus names (score ≥ 4) from the
 // daily market scan of ~520 stocks (cloudflare/scan), which logs and grades
 // its own rows after each close. A symbol has at most one pending or open
