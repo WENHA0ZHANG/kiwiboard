@@ -348,7 +348,9 @@
   - 评分规则和回测的 `simulate` 一致（计划型：+3R / −1R / 30 天；趋势型：+2R 后保本，收盘跌破 EMA21 离场，最多 60 天）。抽 24 笔回测交易对比，22 笔完全一致，另 2 笔是测试配对和四舍五入造成的小差异。
   - `/api/signal-log` 返回最近 20 个信号和战绩；Watchlist 页新增 **Signal Record** 卡片。
   - "明日计划"就是上面的 Trade Plan 卡片；盘中触发后显示"Triggered"。
-  - **触发推送（2026-11-28 加上）**：开盘时段每 30 分钟刷新自选股时，看当天还没收完的日线：已记录的 buy-stop 信号（急跌回踩窄幅 K 线、21 EMA 回踩、底部形态突破）当天最高价越过触发价，或者当天出现 EP 跳空（收盘前买入），就推送一次。只发给在设置里打开 "Buy points" 的用户（Supabase `notification_prefs.setup_alerts`，`setup_alert_targets()` 取收件人）；同一个信号只发一次，记录在 D1 `kv_store` 的 `setup_alerts:sent`。
+  - **触发推送（2026-11-28 加上）**：开盘时段每 30 分钟刷新自选股时，看当天还没收完的日线：已记录的 buy-stop 信号（急跌回踩窄幅 K 线、21 EMA 回踩、底部形态突破）当天最高价越过触发价，或者当天出现 EP 跳空（收盘前买入），就推送一次。只发给在设置里打开 "Buy points" 的用户（Supabase `notification_prefs.setup_alerts`，`setup_alert_targets()` 取收件人）；同一个信号只发一次，记录在 D1 `kv_store` 的 `setup_alerts:sent`；每次最多发 3 个，多出来的留到下一次。
+    - 2026-11-28 约 14:24 UTC 上线：Worker `15d3b791`，Pages `78aed2d4`；回滚 Worker `bfb8bab0`，Pages `0a5e0344`；备份 `backup/pre-buy-point-alerts-2026-11-28`；提交 fc75fc3。Supabase 的 SQL（加列和 `setup_alert_targets()`）由你在 Supabase 控制台执行。
+    - 设置页这一节改名为 "Alerts"。勾选项的文字：站长看到 "Buy points on my watchlist"，其他人看到 "Buy points on the default watchlist"。Supabase 还没有这一列时，勾选项不显示。
   - 默认自选股（站长自己的列表，未登录访客看到的就是它）只有 20 只，按回测频率每年大约只有十几个买点，再加上底部形态突破，所以"最近 20 个信号"要几个月才能攒满。想更快积累，需要第 4 步的大范围扫描。
 
 **第 4 步（可选）：更大范围的扫描**
@@ -386,6 +388,37 @@
     - 2026-11-29 改布局并修 `patterns.ts`（见下）：Worker `0f4a65f0`（回滚 `a3ee59e3`），Pages `b8fe0ebc`（回滚 `f15557d0`），部署前的工作区备份在 `backup/pre-scan-layout-2026-11-29`。
   - **注意**：公开仓库 60 天没有提交，GitHub 会自动停用定时任务，页面会显示 "Scan stale"，到 Actions → Market scan 里点 Enable workflow 即可。GitHub 的共享 IP 也可能被 Yahoo 限流，第一次运行后要看一下日志。
   - 顺带发现：`patterns.ts` 的 `detectAscTriangle` 在一只股票正好有 100 根日线（周线 40 根）时会报错（`n < span` 应为 `n <= span`，此时从下标 −1 开始取数）。新上市的股票（如 FDXF、SPCX、HONA）会在第 100 个交易日碰到。2026-11-29 已修复并部署到 Worker；随机数据测了 30–320 根日线各 40 组，旧代码报错 320 次，新代码 0 次。GitHub Actions 的扫描要等这次提交推到 main 才会用上新代码（之前扫描已经对每只股票单独捕获错误）。
+
+**上线后的调整（2026-11-28 到 11-30）**
+
+每次都按同样的流程：先建备份分支，部署后在线上检查，再提交。
+
+- **Key Indicators 里的 Market Regime 历史（2026-11-28 约 13:20 UTC）**
+  - 每天的分数存成 D1 observations 里的 `market_regime` 序列，每次重算市场状态时写入（`refreshRegimeSnapshot`，日期取 VIX、SKEW 最新的收盘日）。
+  - 2025-05-01 以来的历史用线上代码回放补齐（`research/backtest/regime_history.cjs`）。回放出的 2026-11-27 为 −0.8，和线上一致。6 项压力输入的历史也一起补上了。
+  - Key Indicators 第一行是 Market Regime，图表默认显示它；接着是 10 个指标，最后是 6 项压力输入。指标名缩短；宽度小于 1440px 时不显示 Source 列。
+  - Regime Drivers 每项只有一行短文字（`StressInput.short`），不折行；左右两张卡片底部对齐。
+  - Worker `3e339756`，Pages `99dba213`；回滚 Worker `2c0e9aa8`，Pages `7416364a`；备份 `backup/pre-regime-history-2026-11-28`；提交 c5ef167。
+- **图上只画打分在用的线（2026-11-28 约 13:55 UTC）**
+  - 起因：HY 3.77% 显示 Top，图上却落在 Top 2.7 和 Bottom 4.0 之间。数据没有错：现在 HY 的顶部信号是"利差走阔"（当时比 60 天低点高 112bp），2.7 是旧算法停用的线。
+  - `INDICATOR_THRESHOLDS` 只保留打分用的规则：去掉 VIX、RSI、NDX 广度和 HY 的水平顶部线，SKEW 顶部为 150；`top_dir` / `bottom_dir` 标明从哪一边触发。
+  - 会随时间变化的触发线逐点画出（图例 "Top trigger"）：HY 取"20 行前 +0.40"和"60 行最低 +0.60"中较小的；10 年实际利率 +0.25；10 年国债 +0.40；NFCI 为 4 行前 +0.05。
+  - 10Y-2Y 和市场状态的算法一致：只在 `yc_recently_inverted` 时才画顶部区间，没有底部规则。两行利率各用自己的规则（`StressInput.sub`）。
+  - Market Regime 图的绿线是 Buy +4.5。
+  - Worker `bfb8bab0`，Pages `0a5e0344`；回滚 Worker `3e339756`，Pages `99dba213`；备份 `backup/pre-chart-lines-2026-11-28`；提交 576b680。
+- **README（2026-11-30）**：按现在的算法重写。战绩用回放分数：2026-11-20 +7.85 Buy，09-30 −6.20 Risk，03-27 +4.50 Buy；旧算法的读数放在脚注。截图换成线上的新页面。提交 ee30261、5110b92。
+- **History 表加压力列（2026-11-30）**
+  - Signals 页的 History 表新增 Stress(T/B)：每次高点和低点当天，市场状态的压力输入扣了多少分，用回测的规则计算。2024 年以前信用利差用 Baa 代替；MOVE 从 2002 年底才有，成分股广度从 2016 年才有。鼠标悬停显示是哪几项触发，以及高点前一个月内的最高值（2008 年：2007-09-10 为 −6.0）。
+  - 每格都在一行内：事件名缩短，不固定列宽；1100–1279px 时格子稍紧；手机上左右滑动，事件列固定。
+  - Pages `aa8273d3`（回滚 `b8fe0ebc`），Worker 没变；备份 `backup/pre-history-stress-2026-11-30`；提交 8231772。
+- **改名（2026-11-30）**
+  - 原来叫 "shared watchlist"，但它其实是每个人自己的列表。D1 里的那一份改叫"默认自选股"（default watchlist）：站长自己的列表，未登录访客看到的就是它。所有人看到的都一样的是 Market Scan。
+  - 站长看到的标题是 "My Watchlist"，Signal Record 写 "My list"；其他登录用户看到 "Default list"；未登录时标题是 "Watchlist"。
+  - Worker `5e4d7e9b`，Pages `0e317057`；回滚 Worker `0f4a65f0`，Pages `aa8273d3`；备份 `backup/pre-naming-2026-11-30`；提交 d830bc2。
+- **Market Regime 图的红线改到 Risk（2026-11-30）**
+  - 红线从 Caution −1.5 移到 Risk −4.5，和绿线 Buy +4.5 上下对称；分数跌到 −4.5 以下才算碰线。
+  - Key Indicators 里这一行的颜色仍然按档位：Caution 及以下为红色，Cautious Buy 及以上为绿色。
+  - Worker `1a1436d8`（回滚 `5e4d7e9b`），Pages 没变；备份 `backup/pre-regime-risk-line-2026-11-30`；提交 2f508ce。
 
 **回测工具进仓库**：把这次的脚本整理到 `research/`，以后每次改规则都重跑。规则用 2018–2022 年调参，用 2023–2026 年验证，避免过拟合。
 
