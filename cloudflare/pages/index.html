@@ -1131,6 +1131,12 @@
       /* Market Scan: under Today's Special Focus, one row per stock in the
          watchlist's style. */
       .wl-scan-card > h2 > .meta.is-stale { color: var(--bear); }
+      /* One line at every width: the date gives way before the Reload link. */
+      .wl-scan-card > h2 { flex-wrap: nowrap; white-space: nowrap; }
+      .wl-scan-card > h2 > .meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .wl-scan-card > h2 > #ms-reload { flex: none; margin-left: 0; white-space: nowrap; }
+      .wl-scan-card > h2 > #ms-reload.is-busy { pointer-events: none; }
+      @media (max-width: 720px) { .wl-scan-card .ms-count { display: none; } }
       .wl-scan-card table { margin-bottom: 8px; }
       .wl-scan-card :is(td, th) { padding: 10px 12px; font-size: 14.5px; text-align: right; white-space: nowrap; }
       .wl-scan-card th { font-size: 12.5px; }
@@ -2282,7 +2288,7 @@
         <!-- Setups and Special Focus bases among every S&P 500 and Nasdaq
              100 stock, from the scan that runs after each US close. -->
         <div class="card wl-scan-card">
-          <h2>Market Scan<span class="meta" id="ms-meta">S&amp;P 500 + Nasdaq 100</span></h2>
+          <h2>Market Scan<span class="meta" id="ms-meta">S&amp;P 500 + Nasdaq 100</span><a href="#" id="ms-reload" title="Load the latest scan, and run one if the last close hasn't been scanned yet">Reload</a></h2>
           <div id="ms-body"><div class="tp-empty">Loading…</div></div>
         </div>
         </div>
@@ -5231,6 +5237,43 @@
           }
           renderMarketScan();
         }
+        // Reload: fetch the stored scan again. If the last close hasn't been
+        // scanned (GitHub's schedule can skip a run), the Worker starts the
+        // scan (at most once per 15 min) and the card waits for it.
+        let _msReloading = false;
+        async function reloadMarketScan() {
+          if (_msReloading) return;
+          const link = document.getElementById("ms-reload");
+          const label = (t) => { if (link) link.textContent = t; };
+          _msReloading = true;
+          if (link) link.classList.add("is-busy");
+          label("Loading…");
+          try {
+            const before = _msData && _msData.status ? _msData.status.finished_at : null;
+            let run = null;
+            try {
+              const resp = await fetch(`${window.API_BASE||""}/api/market-scan/run`, { method: "POST" });
+              if (resp.ok) run = await resp.json();
+            } catch (e) { run = null; }
+            await loadMarketScan();
+            if (run && run.running) {
+              label("Scanning…");
+              // A scan takes about two minutes once GitHub starts it.
+              for (let i = 0; i < 24; i++) {
+                await new Promise(r => setTimeout(r, 20000));
+                await loadMarketScan();
+                const now = _msData && _msData.status ? _msData.status.finished_at : null;
+                if (now && now !== before) break;
+              }
+            }
+          } finally {
+            _msReloading = false;
+            if (link) link.classList.remove("is-busy");
+            label("Reload");
+          }
+        }
+        document.getElementById("ms-reload")?.addEventListener("click", (ev) => { ev.preventDefault(); reloadMarketScan(); });
+
         function renderMarketScan() {
           const card = document.querySelector(".wl-scan-card");
           const body = document.getElementById("ms-body");
@@ -5239,7 +5282,10 @@
           if (!card || !body || !d) return;
           const st = d.status || null;
           if (meta) {
-            meta.textContent = st && d.stale ? "Scan stale" : st ? `${_msDay(st.scan_date)} · ${st.scanned} stocks` : "S&P 500 + Nasdaq 100";
+            // Phones show only the date (the count hides), so the header stays one line.
+            meta.innerHTML = st && d.stale ? "Scan stale"
+              : st ? `${_escHtml(_msDay(st.scan_date))}<span class="ms-count"> · ${Number(st.scanned) || 0} stocks</span>`
+              : "S&amp;P 500 + Nasdaq 100";
             meta.classList.toggle("is-stale", Boolean(st && d.stale));
             meta.title = st ? `${st.scanned} of ${st.universe} stocks scanned after the ${st.scan_date} close` : "";
           }

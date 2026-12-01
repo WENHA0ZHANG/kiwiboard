@@ -121,13 +121,22 @@ export interface MarketScanResponse {
   rows: ScanCandidate[];
 }
 
-/** The latest stored scan: one kv row plus that day's candidates (a few dozen rows). */
-export async function getMarketScan(db: D1Database, now = new Date()): Promise<MarketScanResponse> {
+/** The status row of the latest stored scan, or null. */
+export async function readScanStatus(db: D1Database): Promise<ScanStatus | null> {
   const kv = await db.prepare("SELECT value FROM kv_store WHERE key = ?").bind(SCAN_STATUS_KEY)
     .first<{ value: string }>();
-  let status: ScanStatus | null = null;
-  try { status = kv ? JSON.parse(kv.value) as ScanStatus : null; } catch { status = null; }
-  if (!status?.scan_date) return { status: null, stale: true, sessions_behind: null, rows: [] };
+  try {
+    const status = kv ? JSON.parse(kv.value) as ScanStatus : null;
+    return status?.scan_date ? status : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The latest stored scan: one kv row plus that day's candidates (a few dozen rows). */
+export async function getMarketScan(db: D1Database, now = new Date()): Promise<MarketScanResponse> {
+  const status = await readScanStatus(db);
+  if (!status) return { status: null, stale: true, sessions_behind: null, rows: [] };
 
   const res = await db.prepare("SELECT payload_json FROM market_scan WHERE scan_date = ?")
     .bind(status.scan_date).all<{ payload_json: string }>();

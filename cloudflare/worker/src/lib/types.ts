@@ -15,6 +15,9 @@ export interface Env {
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
   PUSH_ENABLED?: string;
+  // Fine-grained GitHub token (this repository, Actions read and write) that
+  // lets the Worker start the market scan workflow (lib/scan-dispatch.ts).
+  GH_DISPATCH_TOKEN?: string;
 }
 
 export interface Observation {

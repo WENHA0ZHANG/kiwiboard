@@ -38,7 +38,8 @@ import type { SignalRow } from "./lib/signal-log";
 import { findBuyPoints, pushBuyPoints } from "./lib/setup-alerts";
 import type { BuyPointAlert } from "./lib/setup-alerts";
 import { lastBarComplete, nyClock } from "./lib/market-clock";
-import { getMarketScan } from "./lib/market-scan";
+import { getMarketScan, readScanStatus } from "./lib/market-scan";
+import { startScanIfBehind } from "./lib/scan-dispatch";
 import { fetchStooqDailyCloses, fetchStooqQuote } from "./lib/stooq";
 import { fetchCompanyNews, fetchGeneralNews, newsTickerForYahooSymbol } from "./lib/finnhub";
 import { DAILY_SOURCES, fetchAllProviders } from "./lib/fetchers";
@@ -698,6 +699,15 @@ async function runAfterCloseJobs(env: Env): Promise<void> {
   } catch (e) {
     console.error("after-close: regime snapshot failed", e);
   }
+
+  // GitHub's own schedule for the market scan can be dropped; start it from
+  // here when the stored scan misses today's close (lib/scan-dispatch.ts).
+  try {
+    const r = await startScanIfBehind(env, await readScanStatus(env.DB), "after-close cron");
+    console.log(`after-close: market scan started=${r.started} running=${r.running} (${r.reason})`);
+  } catch (e) {
+    console.error("after-close: market scan start failed", e);
+  }
 }
 
 // ── Main fetch handler ────────────────────────────────────────────────────────
@@ -819,6 +829,21 @@ export default {
       } catch (e) {
         console.error("/api/market-scan failed", e);
         return json({ status: null, stale: true, sessions_behind: null, rows: [], error: "unavailable" });
+      }
+    }
+
+    // ── POST /api/market-scan/run ────────────────────────────────────────────
+    // The Market Scan card's reload button. Starts the GitHub scan only when
+    // the stored scan misses the latest closed session, at most once per 15
+    // minutes (lib/scan-dispatch.ts), so anyone may press it.
+    if (pathname === "/api/market-scan/run" && request.method === "POST") {
+      try {
+        const r = await startScanIfBehind(env, await readScanStatus(env.DB), "reload button");
+        console.log(`market-scan/run: started=${r.started} running=${r.running} (${r.reason})`);
+        return json(r);
+      } catch (e) {
+        console.error("/api/market-scan/run failed", e);
+        return json({ started: false, running: false, reason: "error" });
       }
     }
 
