@@ -419,6 +419,13 @@
   - 红线从 Caution −1.5 移到 Risk −4.5，和绿线 Buy +4.5 上下对称；分数跌到 −4.5 以下才算碰线。
   - Key Indicators 里这一行的颜色仍然按档位：Caution 及以下为红色，Cautious Buy 及以上为绿色。
   - Worker `1a1436d8`（回滚 `5e4d7e9b`），Pages 没变；备份 `backup/pre-regime-risk-line-2026-11-30`；提交 2f508ce。
+- **Market Scan 停在 11-27（2026-12-01 修）**
+  - 原因：GitHub 没有启动 11-30 的两次定时扫描（21:40、23:50 UTC）。workflow 是启用状态，运行记录里只有 11-28 的手动那次。GitHub 的文档也写明，定时任务在高峰时可能延迟或被丢掉。
+  - 0 个候选是真实结果：用同一套规则回放最近 60 个交易日，每天 0–16 个；11-24 到 11-30 每天都是 0（反弹之后，很少有股票回踩到上升中的 21 日均线）。
+  - 当时手动跑了一次 workflow，11-30 的扫描已存好（518 只，0 个候选）。
+  - 修复：新文件 `lib/scan-dispatch.ts`。收盘后的 cron（21:10 / 22:10 / 23:10 UTC）检查最近一个收盘日（纽约 16:20 以后算当天）有没有扫描；没有，就用 GitHub API（workflow_dispatch）启动 workflow。最多 15 分钟启动一次；扫完仍落后（比如节假日）时，6 小时后才再试。需要 Worker secret `GH_DISPATCH_TOKEN`：只给 kiwiboard 仓库、只有 Actions 读写权限的 fine-grained token，由你自己创建；没有它就不启动。
+  - 页面：Market Scan 标题右边加了 "Reload"。点了会重新读取；如果最近一个收盘日还没扫，就通过 `POST /api/market-scan/run` 启动扫描，显示 "Scanning…"，等新结果出来。只有缺扫描时才会真的启动，所以谁都可以点。标题保持一行：手机上只显示日期。
+  - Worker `7c9d512d`（回滚 `1a1436d8`），Pages `76b6b488`（回滚 `0e317057`）；备份 `backup/pre-scan-autostart-2026-12-01`；提交 cd13c70。
 
 **回测工具进仓库**：把这次的脚本整理到 `research/`，以后每次改规则都重跑。规则用 2018–2022 年调参，用 2023–2026 年验证，避免过拟合。
 
