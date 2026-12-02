@@ -389,7 +389,7 @@
   - **注意**：公开仓库 60 天没有提交，GitHub 会自动停用定时任务，页面会显示 "Scan stale"，到 Actions → Market scan 里点 Enable workflow 即可。GitHub 的共享 IP 也可能被 Yahoo 限流，第一次运行后要看一下日志。
   - 顺带发现：`patterns.ts` 的 `detectAscTriangle` 在一只股票正好有 100 根日线（周线 40 根）时会报错（`n < span` 应为 `n <= span`，此时从下标 −1 开始取数）。新上市的股票（如 FDXF、SPCX、HONA）会在第 100 个交易日碰到。2026-11-29 已修复并部署到 Worker；随机数据测了 30–320 根日线各 40 组，旧代码报错 320 次，新代码 0 次。GitHub Actions 的扫描要等这次提交推到 main 才会用上新代码（之前扫描已经对每只股票单独捕获错误）。
 
-**上线后的调整（2026-11-28 到 11-30）**
+**上线后的调整（2026-11-28 到 12-02）**
 
 每次都按同样的流程：先建备份分支，部署后在线上检查，再提交。
 
@@ -420,12 +420,19 @@
   - Key Indicators 里这一行的颜色仍然按档位：Caution 及以下为红色，Cautious Buy 及以上为绿色。
   - Worker `1a1436d8`（回滚 `5e4d7e9b`），Pages 没变；备份 `backup/pre-regime-risk-line-2026-11-30`；提交 2f508ce。
 - **Market Scan 停在 11-27（2026-12-01 修）**
-  - 原因：GitHub 没有启动 11-30 的两次定时扫描（21:40、23:50 UTC）。workflow 是启用状态，运行记录里只有 11-28 的手动那次。GitHub 的文档也写明，定时任务在高峰时可能延迟或被丢掉。
+  - 原因：GitHub 的定时扫描晚了很久。11-30 的两次（21:40、23:50 UTC）到 12-01 10:08 和 12:19 UTC 才启动，晚了约 12.5 小时；那时手动扫描已经存好，所以它们直接退出。GitHub 的文档也写明，定时任务在高峰时可能延迟或被丢掉。
   - 0 个候选是真实结果：用同一套规则回放最近 60 个交易日，每天 0–16 个；11-24 到 11-30 每天都是 0（反弹之后，很少有股票回踩到上升中的 21 日均线）。
   - 当时手动跑了一次 workflow，11-30 的扫描已存好（518 只，0 个候选）。
   - 修复：新文件 `lib/scan-dispatch.ts`。收盘后的 cron（21:10 / 22:10 / 23:10 UTC）检查最近一个收盘日（纽约 16:20 以后算当天）有没有扫描；没有，就用 GitHub API（workflow_dispatch）启动 workflow。最多 15 分钟启动一次；扫完仍落后（比如节假日）时，6 小时后才再试。需要 Worker secret `GH_DISPATCH_TOKEN`：只给 kiwiboard 仓库、只有 Actions 读写权限的 fine-grained token，由你自己创建；没有它就不启动。
   - 页面：Market Scan 标题右边加了 "Reload"。点了会重新读取；如果最近一个收盘日还没扫，就通过 `POST /api/market-scan/run` 启动扫描，显示 "Scanning…"，等新结果出来。只有缺扫描时才会真的启动，所以谁都可以点。标题保持一行：手机上只显示日期。
   - Worker `7c9d512d`（回滚 `1a1436d8`），Pages `76b6b488`（回滚 `0e317057`）；备份 `backup/pre-scan-autostart-2026-12-01`；提交 cd13c70。
+- **12-01 的扫描、token 和周五的 cron（2026-12-02）**
+  - 12-01 的扫描到纽约晚上 9 点还没出来：GitHub 当天的两次定时任务又没按时启动，`GH_DISPATCH_TOKEN` 也还没设。手动跑了一次（run 46792533064）：518 只，7 个候选，都是压力下的 21 EMA 回踩（ALL、BAX、BIIB、BDX、ACGL、CINF、WRB）。
+  - 用和 Worker 完全一样的请求（API 版本 2022-11-28）测试启动 workflow，GitHub 返回 204，和 `scan-dispatch.ts` 的判断一致。这个 API 版本 2028-03-10 停用；新版本成功时返回 200 并带运行信息，到时要改那行判断。
+  - 你设好了 `GH_DISPATCH_TOKEN`（Worker 版本 `fce59dfc`，来源 Secret Change，代码和 `7c9d512d` 一样）。
+  - 顺带发现：Cloudflare 的 cron 星期编号是 1 = 周日 … 7 = 周六（标准 cron 是 0 = 周日），所以收盘后任务的 `1-5` 实际是周日到周四。周五收盘后的 NDX / S&P 宽度、市场状态快照和扫描补跑都拖到周日 21:10 UTC，整个周末 regime 用的是周四的宽度。GitHub workflow 里的 `1-5` 没问题（GitHub 用标准编号）。
+  - 修复：`wrangler.toml` 和 `AFTER_CLOSE_CRON` 改成 `10 21,22,23 * * MON-FRI`；定时任务入口只比对分钟和小时两段，星期那段怎么写都不会走错到 30 分钟的任务。README 也注明了。
+  - Worker `f632fec5`（回滚 `fce59dfc`，要回滚到带 token 的这个版本）；备份 `backup/pre-friday-cron-2026-12-02`；提交 f66acdc。
 
 **回测工具进仓库**：把这次的脚本整理到 `research/`，以后每次改规则都重跑。规则用 2018–2022 年调参，用 2023–2026 年验证，避免过拟合。
 
