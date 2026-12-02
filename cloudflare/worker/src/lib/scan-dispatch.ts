@@ -4,8 +4,8 @@ import type { ScanStatus } from "./market-scan";
 
 // ── Starting the market scan from the Worker ────────────────────────────────
 // The scan runs on GitHub Actions (.github/workflows/market-scan.yml), whose
-// own schedule can start late or not at all: on 2026-11-30 neither of its two
-// runs started, and the page kept the 11-27 scan. So the after-close cron
+// own schedule can start many hours late: the two runs for 2026-11-30 started
+// about 12.5 h late, and the page kept the 11-27 scan. So the after-close cron
 // (21:10 / 22:10 / 23:10 UTC) also starts the workflow through the GitHub API
 // whenever the stored scan is behind, and the Market Scan card's reload button
 // asks for the same. The workflow exits at once when the scan is already

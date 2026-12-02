@@ -426,8 +426,11 @@ Defined in `cloudflare/worker/wrangler.toml`:
 
 ```toml
 [triggers]
-crons = ["*/30 * * * *", "10 21,22,23 * * 1-5"]
+crons = ["*/30 * * * *", "10 21,22,23 * * MON-FRI"]
 ```
+
+Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
+(`1-5` would run Sunday to Thursday).
 
 - **Every 30 minutes:** indicators (VIX, SKEW, RSI, MOVE and the S&P 500's
   distance from its high in one Yahoo request; FRED series at most every 6
@@ -436,7 +439,9 @@ crons = ["*/30 * * * *", "10 21,22,23 * * 1-5"]
   against the free plan's 50.
 - **After the US close (21:10, 22:10, 23:10 UTC, weekdays):** Nasdaq 100
   breadth at the first run and S&P 500 breadth at the second (each is heavy,
-  so they run apart), with the third run retrying whichever failed.
+  so they run apart), with the third run retrying whichever failed. Each run
+  also starts the market scan on GitHub if that close isn't scanned yet
+  (needs the Worker secret `GH_DISPATCH_TOKEN`).
 - **GitHub Actions (21:40 UTC on weekdays, retry at 23:50):** the market
   scan. It can also be run by hand under Actions → Market scan. GitHub turns
   scheduled workflows off after 60 days without commits; the page then says

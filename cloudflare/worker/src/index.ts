@@ -656,8 +656,15 @@ async function writeJsonKv(env: Env, key: string, value: unknown): Promise<void>
 // (The other regime inputs come with the */30 run: MOVE and the S&P 500's
 // distance from its high ride on its Yahoo request, the FRED series are
 // daily sources.)
-const AFTER_CLOSE_CRON = "10 21,22,23 * * 1-5";
+// Cloudflare numbers weekdays 1 = Sunday … 7 = Saturday (standard cron uses
+// 0 = Sunday), so the old "1-5" ran Sunday to Thursday and Friday's close was
+// only handled on Sunday. MON-FRI can't be misread.
+const AFTER_CLOSE_CRON = "10 21,22,23 * * MON-FRI";
 const AFTER_CLOSE_KEY = "afterclose:last_ok";
+// The minute and hour fields of a cron string. The scheduled handler matches
+// the after-close trigger on these, so the way the weekday field is written
+// can't send an after-close run down the 30-minute path.
+const cronTime = (cron: string) => cron.trim().split(/\s+/).slice(0, 2).join(" ");
 
 /** Today's date in New York (YYYY-MM-DD). */
 function nyDate(now = new Date()): string {
@@ -1543,7 +1550,7 @@ export default {
     // Each run logs its outbound requests against the free plan's 50.
     const logRequests = (label: string) => ({ requests }: { requests: number | null }) =>
       console.log(`${label}: outbound requests=${requests ?? "n/a"}/50`);
-    if (controller.cron === AFTER_CLOSE_CRON) {
+    if (cronTime(controller.cron) === cronTime(AFTER_CLOSE_CRON)) {
       ctx.waitUntil(countSubrequests(() => runAfterCloseJobs(env)).then(logRequests("after-close")));
       return;
     }
