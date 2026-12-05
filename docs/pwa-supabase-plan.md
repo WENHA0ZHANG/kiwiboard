@@ -368,9 +368,45 @@ cd cloudflare/worker && npx wrangler pages deploy ../pages --project-name poor-t
 - 验证：本地预览里确认了位置、层级、不挡点击、不画任何东西（改成品红色也看不到）；线上和本地文件逐字节一致。用户在 iPhone 上确认顶栏已经清晰（2026-11-27，从后台划掉 App 再打开，没有重新添加）。这台 Mac 没装 Xcode，没有 iOS 模拟器，iOS 专有的效果只能在真机上看。如果以后又糊了，备选方案是让顶栏 sticky。
 - 参考：FreshRSS PR #9382、Magpie issue #3515、ovis issue #164、zenn.dev/uakihir0/articles/260920-ios27-pwa-blur、WebKit bug 301756 / 301994 / 317153。
 
+### 第十二轮：电脑端 Watchlist 成交量图（2026-11-28 已部署：Pages `98960fc1`，Worker 没变）
+
+只改了 `cloudflare/pages/index.html`（成交量图的 ECharts 设置和 `#wl-detail-vol` 的高度）：
+- 现象：电脑端成交量图的 y 轴太密（86px 高的区域里挤了 6–7 个标签，比如 100M…700M）；下面的拖动条只有 16px 高，而且压在日期文字上。
+- y 轴：和手机一样从 0 开始、`splitNumber: 2`，只剩两三个标签（比如 100M、200M），间隔约 46px。柱子也从 0 开始画了（以前电脑端是 `scale: true`）。
+- 拖动条：高度 16 → 28px，用手机上的圆角把手（白底、绿边），离底部 10px。
+- 间距：`#wl-detail-vol` 高度 132 → 176px，grid 改成 top 12 / bottom 72。日期文字底部到拖动条顶部留出 16px，柱子区域 86 → 92px。
+- 1100px 左右图表会切到手机设置（宽度小于 560px），容器变高后那里的柱子区域也从约 50px 变成 94px。手机（≤720px）没变。
+- 实测：本地 1440、1280、1100px 和手机；线上 1440px 读 canvas 像素确认：日期文字到 121px，拖动条 138–166px。
+- 没改：图下面的提示文字（"EMA 8 / 21 / 50 shown by default · …"）在电脑上仍然折成两行（969px 的字，一行只有 713px），要改得重写成短句。
+
+### 第十三轮：打开设置时后面的页面不再滑动（2026-12-05 已部署：Pages `2616bdb0`，Worker 没变）
+
+只改了 `cloudflare/pages/index.html`：
+- 现象：手机上打开 Settings 后，手指在两边的灰色背景上一拖，后面的页面就跟着滑动，容易误操作。
+- 原因：Settings 是原生 `<dialog>`，自己可以滚动，但后面的页面没有锁住；从灰色背景开始的拖动会滚到页面上。
+- 改法：
+  - `html:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; scrollbar-gutter: stable; }`：弹窗打开时页面不能滚；关掉后回到原来的位置。`scrollbar-gutter` 让有滚动条的电脑不会左右跳。
+  - `.alerts-dialog` 加 `overscroll-behavior: contain`：面板滚到头不会带着页面滚。
+  - iPhone 保险：在 dialog 上监听 `touchstart`（记下是否从面板外的灰色背景开始）和 `touchmove`（`passive: false`，是就 `preventDefault`）。点一下灰色背景仍然会关掉弹窗。
+- 实测：本地手机尺寸（页面停在 600px）：在灰色背景上滚动页面不动；面板自己能滚；从背景开始的拖动被取消，面板里的拖动不受影响；点背景能关；关掉后页面能正常滚。电脑 1440px：背景上滚轮不动，页面宽度不变。线上手机尺寸：打开时锁住、背景拖动被取消、关掉后回到 500px。用户确认 iPhone 的 Safari 里已经好了，但主屏幕 App 里后面还能动（见第十四轮）。
+
+### 第十四轮：主屏幕 App 里也锁住；设置面板不再超出屏幕（2026-12-05 已部署：Pages `4582391c`，Worker 没变）
+
+只改了 `cloudflare/pages/index.html`。第十二到十四轮的页面改动已经提交：成交量图 `2d079bf`，设置弹窗 `a7e5f9b`（第十三、十四轮合在一起）。
+- 现象：Safari 里打开 Settings 后面不动了，但加到主屏幕的 App 里还能拖动后面的页面。另外 App 里的 Settings 面板底部超出屏幕（用户截图里最后一段字被切掉）。
+- 原因：
+  - 主屏幕 App 里 WebKit 不认页面上的 `overflow: hidden`（WebKit bug 220908），Safari 标签页里认。
+  - 主屏幕 App 里 `100vh` 把状态栏也算进去了（WebKit bug 316008），所以 `max-height: calc(100vh - 40px)` 比能看到的区域高。
+  - 另外，App 在后台时会留着旧页面，只是切回来不会重新加载；更新后要从多任务里划掉再打开。
+- 改法：
+  - 只在 iOS 主屏幕 App 里（`isIOS && installed()`），打开 Settings 时把 `body` 固定住（`position: fixed; top: -scrollY; left/right: 0`），关掉时（dialog 的 `close` 事件）恢复，并滚回原来的位置。Safari 标签页不用这个，那里固定 body 可能让工具栏跳动。
+  - 弹窗的 `max-height` 改成 `calc(100% - 40px)`：fixed 元素的 100% 是实际可见的高度。
+- 实测：这里没法模拟主屏幕 App，所以临时把判断强制打开测了一次：打开时页面位置完全不变（-19px 前后一样），背景上滚动不动，关掉后回到 600px，再开再关也正常；测完已经改回去，确认没有残留。普通模式下手机和电脑都正常，面板在 812px 高的屏幕里是 20–792px。主屏幕 App 里的真机效果要用户确认。
+
 ## 平台限制
 
 - **iOS / iPadOS**：需要 16.4 以上，并且必须先「添加到主屏幕」，在主屏幕打开的 App 里才能开启推送。
+- **iOS 主屏幕 App 里锁页面和高度**：页面上的 `overflow: hidden` 不起作用（WebKit bug 220908），要锁住就得固定 `body`；`100vh` 也会把状态栏算进去（WebKit bug 316008），弹窗和全屏层的高度用 `100%`（见第十四轮）。
 - **iOS 26+ 主屏幕 App 顶部模糊**：页面顶端没有 fixed 或 sticky 的盒子时，系统会模糊状态栏下面约 40pt。现在靠 `div.ios-top-edge` 去掉（见第十一轮）；以后改顶栏或加顶部浮层时，别挡住或删掉它。
 - **Supabase free**：项目 7 天没有活动会被暂停。可以让 Worker cron 每天对 Supabase 做一次轻量查询，保持活跃。
 - **D1 Free**：每天最多读 500 万行、写 10 万行，UTC 0 点重置。超了以后所有读数据的查询都会失败，直到重置或升级 Workers Paid（$5/月）。D1 按扫描的行数计费，新查询要避免全表扫描（见第五轮）。
@@ -381,6 +417,8 @@ cd cloudflare/worker && npx wrangler pages deploy ../pages --project-name poor-t
 ## 回滚
 
 - **代码**：
+  - 第十三、十四轮之前（设置弹窗）：`git revert a7e5f9b`，或者 `git checkout 2d079bf -- cloudflare/pages/index.html`。
+  - 第十二轮之前（成交量图）：`git revert 2d079bf`。不要再用 08ee9ac：它之后别的会话又提交了很多页面改动，用它会一起退掉。
   - 第十一轮之前：`git checkout c34bf5a -- cloudflare/pages/index.html`
   - 第十轮之前：`git checkout 151e288 -- cloudflare/pages/index.html`
   - 第九轮之前：`git checkout 08ad130 -- cloudflare/pages/index.html`
@@ -392,6 +430,9 @@ cd cloudflare/worker && npx wrangler pages deploy ../pages --project-name poor-t
   - 改版前：`git checkout backup/pre-kiwiboard-2026-11-26 -- cloudflare/pages cloudflare/worker/src`
   - PWA 之前：`git checkout backup/pre-pwa-2026-11-26 -- cloudflare/pages`
 - **线上版本**：
+  - 第十四轮之前：Pages `2616bdb0`。
+  - 第十三轮之前：Pages `76b6b488`（已含第十二轮和之后的其他改动）。
+  - 第十二轮之前：Pages `b69c6bd7`（只改了页面）。
   - 第十一轮之前：Pages `5a8026f6`（只改了页面）。
   - 第十轮之前：Pages `5f57bc9d`（只改了 CSS）。
   - 第九轮之前：Pages `da6474c1`（只改了 CSS）。
