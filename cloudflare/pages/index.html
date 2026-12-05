@@ -1178,7 +1178,7 @@
       .wl-detail-controls { display: flex; padding: 14px 22px 0; }
       .wl-detail-chart-wrap { padding: 8px 16px 6px; }
       #wl-detail-chart { width: 100%; height: 390px; }
-      #wl-detail-vol { width: 100%; height: 132px; margin-top: -8px; }
+      #wl-detail-vol { width: 100%; height: 176px; margin-top: -8px; }
       .wl-legend { display: flex; gap: 14px; padding: 4px 26px 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
       .wl-legend .lg-dot { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 4px; }
       .wl-legend .lg-dot.e8 { background: var(--blue); }
@@ -6009,21 +6009,19 @@
                 return html;
               },
             }),
-            grid: narrow ? { left: 44, right: 12, top: 12, bottom: 70 } : { left: 55, right: 52, top: 6, bottom: 40 },
+            // The zoom bar sits a clear 12px below the dates, not on them.
+            grid: narrow ? { left: 44, right: 12, top: 12, bottom: 70 } : { left: 55, right: 52, top: 12, bottom: 72 },
             dataZoom: [
               { id: "wl-zoom-inside", type: "inside", xAxisIndex: [0], filterMode: "filter", moveOnMouseMove: !touch },
-              { id: "wl-zoom-slider", type: "slider", xAxisIndex: [0], height: narrow ? 32 : 16, bottom: narrow ? 4 : 6,
+              { id: "wl-zoom-slider", type: "slider", xAxisIndex: [0], height: narrow ? 32 : 28, bottom: narrow ? 4 : 10,
                 brushSelect: false, borderColor: T.border,
                 fillerColor: _alpha(T.brand, 0.18),
-                handleStyle: { color: T.brandInk, borderColor: T.brandInk },
+                // Wide rounded grips, easy to catch with a thumb or a mouse.
+                handleIcon: "path://M4,0h8a4,4,0,0,1,4,4v24a4,4,0,0,1-4,4h-8a4,4,0,0,1-4-4v-24a4,4,0,0,1,4-4z",
+                handleSize: "100%",
+                handleStyle: { color: T.bg, borderColor: T.brandInk, borderWidth: 1.5 },
                 moveHandleStyle: { color: T.brandInk },
-                // Phones: wide rounded grips a thumb can catch.
-                ...(narrow ? {
-                  handleIcon: "path://M4,0h8a4,4,0,0,1,4,4v24a4,4,0,0,1-4,4h-8a4,4,0,0,1-4-4v-24a4,4,0,0,1,4-4z",
-                  handleSize: "100%",
-                  handleStyle: { color: T.bg, borderColor: T.brandInk, borderWidth: 1.5 },
-                  moveHandleSize: 10,
-                } : {}),
+                ...(narrow ? { moveHandleSize: 10 } : {}),
                 dataBackground: { lineStyle: { color: T.axis }, areaStyle: { color: T.surface } },
                 selectedDataBackground: { lineStyle: { color: T.chart }, areaStyle: { color: _alpha(T.chart, 0.14) } },
                 textStyle: { color: T.muted, fontSize: 10 } },
@@ -6037,8 +6035,9 @@
               axisTick: { show: false },
             },
             yAxis: {
-              // Phones: two labels from zero ("300M", "600M"), not six.
-              type: "value", scale: !narrow, ...(narrow ? { splitNumber: 2 } : {}),
+              // Two or three labels from zero ("300M", "600M"), not six or
+              // seven crammed into the short pane.
+              type: "value", scale: false, splitNumber: 2,
               axisLine: { show: false },
               axisLabel: { color: T.muted, fontSize: narrow ? 10.5 : 11,
                 formatter: volAxisFmt },
