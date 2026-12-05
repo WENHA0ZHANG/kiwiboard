@@ -1264,11 +1264,18 @@
 
       /* Regime alerts dialog. */
       .alerts-dialog {
-        width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow: auto;
+        /* 100%, not 100vh: in the iOS Home Screen app 100vh counts the status
+           bar, so the panel ran off the bottom of the screen. */
+        width: min(440px, calc(100vw - 24px)); max-height: calc(100% - 40px); overflow: auto;
+        overscroll-behavior: contain;
         padding: 20px 20px 16px; border: 1px solid var(--border); border-radius: 12px;
         background: var(--bg); color: var(--text); box-shadow: var(--shadow-md);
       }
       .alerts-dialog::backdrop { background: var(--overlay); }
+      /* While a dialog is open the page behind it stays put. A drag on the
+         dimmed backdrop used to scroll it on phones. The stable gutter keeps
+         the page from shifting where scrollbars take up room. */
+      html:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; scrollbar-gutter: stable; }
       .alerts-dialog .ad-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; }
       .alerts-dialog h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-strong); }
       .alerts-dialog .ad-x { border: 0; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
@@ -7489,6 +7496,7 @@
         statusErr = false;
         if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); }
         else dlg.setAttribute("open", "");
+        pinPage();
         body.innerHTML = `<p class="ad-msg">Loading…</p>`;
         if (auth()) { try { await auth().ready; } catch (e) {} }
         renderAll();
@@ -7502,6 +7510,34 @@
         if (t) { e.preventDefault(); open(t.hasAttribute("data-open-alerts") ? "alerts" : null); }
       });
       dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });   // backdrop
+      // iPhone: a drag that starts on the dimmed backdrop must not move the
+      // page behind (the CSS lock above should already stop it). A tap there
+      // still closes the dialog.
+      let dragFromBackdrop = false;
+      dlg.addEventListener("touchstart", (e) => {
+        const t = e.touches[0], r = dlg.getBoundingClientRect();
+        dragFromBackdrop = e.target === dlg && !!t &&
+          (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom);
+      }, { passive: true });
+      dlg.addEventListener("touchmove", (e) => { if (dragFromBackdrop && e.cancelable) e.preventDefault(); }, { passive: false });
+      // In the iOS Home Screen app WebKit ignores overflow: hidden on the page
+      // (WebKit bug 220908), so the page still moved there. Pin it in place
+      // while the dialog is open and put it back where it was afterwards.
+      // Safari tabs honour the CSS lock; pinning there can make the toolbars
+      // jump, so it's only done in the installed app.
+      let pinnedY = null;
+      function pinPage() {
+        if (!isIOS || !installed() || pinnedY !== null) return;
+        pinnedY = window.scrollY;
+        Object.assign(document.body.style, { position: "fixed", top: `-${pinnedY}px`, left: "0", right: "0" });
+      }
+      function unpinPage() {
+        if (pinnedY === null) return;
+        Object.assign(document.body.style, { position: "", top: "", left: "", right: "" });
+        window.scrollTo(0, pinnedY);
+        pinnedY = null;
+      }
+      dlg.addEventListener("close", unpinPage);
 
       // Keep Supabase in sync with this device's subscription (the browser can
       // rotate it, or another account may have signed in here).
