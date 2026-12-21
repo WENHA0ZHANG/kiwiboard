@@ -3,6 +3,7 @@ import type { YahooBar } from "./yahoo";
 import type { WatchMetrics } from "./analysis";
 import { FOCUS_MIN } from "./analysis";
 import { ema, r2 } from "./indicators";
+import { IPO_WINDOW } from "./setups";
 
 // ── Signal log (Watchlist v2, Phase 3) ──────────────────────────────────────
 // Every setup and Special Focus base on the default watchlist is written to
@@ -20,7 +21,7 @@ import { ema, r2 } from "./indicators";
 // its own rows after each close. A symbol has at most one pending or open
 // signal across both.
 
-export type SignalSetup = "EP" | "TIGHT_PB" | "PB21" | "BASE";
+export type SignalSetup = "EP" | "TIGHT_PB" | "PB21" | "IPO" | "BASE";
 export type SignalStatus = "pending" | "missed" | "open" | "closed";
 export type SignalSource = "list" | "scan";
 
@@ -71,9 +72,10 @@ export function signalsFromMetrics(
         trigger: r2(bar.close), stop: r2(Math.max(bar.low, bar.close * 0.92)), window: 0,
       }));
     } else {
+      // An IPO base is a buy-stop at the IPO high for five sessions, like a base.
       out.push(base({
         setup: x.code, label: x.label, signal_date: x.signal_date, entry_type: "stop",
-        trigger: x.trigger, stop: x.stop, window: 1,
+        trigger: x.trigger, stop: x.stop, window: x.code === "IPO" ? IPO_WINDOW : 1,
       }));
     }
   }
@@ -110,8 +112,9 @@ export function gradeSignal(sig: SignalRow, allBars: YahooBar[], lastBarComplete
   if (sig.entry_type === "close") {
     j = t; entry = c[t];
   } else {
-    // Bases fill at the pivot itself; setups need a trade above the signal high.
-    const hit = (h: number) => (sig.setup === "BASE" ? h >= sig.trigger : h > sig.trigger);
+    // Bases and IPO bases fill at the pivot itself; setups need a trade above the signal high.
+    const atPivot = sig.setup === "BASE" || sig.setup === "IPO";
+    const hit = (h: number) => (atPivot ? h >= sig.trigger : h > sig.trigger);
     for (let k = t + 1; k <= Math.min(n - 1, t + sig.window); k++) {
       if (hit(bars[k].high)) { j = k; entry = Math.max(sig.trigger, bars[k].open); break; }
     }

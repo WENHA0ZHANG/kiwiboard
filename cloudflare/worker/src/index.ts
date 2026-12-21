@@ -30,6 +30,7 @@ import type { YahooBar, YahooChartPoint } from "./lib/yahoo";
 import { ASSET_RE, assetLabel, resolveSymbol, searchSymbols, verifySymbol } from "./lib/symbols";
 import type { SymbolKind, SymbolMatch } from "./lib/symbols";
 import { computeMetrics, ema } from "./lib/analysis";
+import type { MetricsContext, ScreenMeta } from "./lib/analysis";
 import type { WatchMetrics } from "./lib/analysis";
 import {
   getActiveSignals, gradeSignal, insertSignals, recentSignals, signalChanged, signalsFromMetrics, updateSignals,
@@ -38,7 +39,7 @@ import type { SignalRow } from "./lib/signal-log";
 import { findBuyPoints, pushBuyPoints } from "./lib/setup-alerts";
 import type { BuyPointAlert } from "./lib/setup-alerts";
 import { lastBarComplete, nyClock } from "./lib/market-clock";
-import { getMarketScan, readScanStatus } from "./lib/market-scan";
+import { getMarketScan, readScanMeta, readScanStatus } from "./lib/market-scan";
 import { startScanIfBehind } from "./lib/scan-dispatch";
 import { fetchStooqDailyCloses, fetchStooqQuote } from "./lib/stooq";
 import { fetchCompanyNews, fetchGeneralNews, newsTickerForYahooSymbol } from "./lib/finnhub";
@@ -374,7 +375,7 @@ async function scoreSymbol(symbol: string, name: string | null, wctx: WatchConte
   const bars = await fetchYahooOHLCV(yahooSym, "2y", "1d");
   if (!bars.length) return null;
   const complete = lastBarComplete(bars);
-  const m = computeMetrics(symbol, bars, { ...wctx, lastBarComplete: complete });
+  const m = computeMetrics(symbol, bars, metricsContext(wctx, symbol, complete));
   return { metrics: { ...m, name: name ?? symbol }, bars, complete };
 }
 
@@ -383,22 +384,29 @@ async function buildWatchMetrics(symbol: string, name: string | null, wctx: Watc
 }
 
 // What the watchlist scoring needs besides the stock's own bars: the regime
-// stress count (pullback setups don't score at 2 or more) and SPY's
-// 6-month change for the relative-strength tag. Two one-row reads.
-type WatchContext = { stress: number | null; spy6m: number | null };
+// stress count (pullback setups don't score at 2 or more), SPY's 6-month
+// change for the relative-strength tag, and the market caps the last market
+// scan stored (for the Leaders / Momentum screens; cached per isolate).
+// Two one-row reads plus, at most every 15 minutes, a third.
+type WatchContext = { stress: number | null; spy6m: number | null; caps: Map<string, ScreenMeta> };
 
 async function loadWatchContext(env: Env): Promise<WatchContext> {
-  const [v2, spx] = await Promise.all([
+  const [v2, spx, caps] = await Promise.all([
     readRegimeSnapshot(env).catch(() => null),
     env.DB.prepare("SELECT meta_json FROM observations WHERE indicator_id = 'sp500_off_high' ORDER BY as_of DESC LIMIT 1")
       .first<{ meta_json: string | null }>().catch(() => null),
+    readScanMeta(env.DB).catch(() => new Map<string, ScreenMeta>()),
   ]);
   let spy6m: number | null = null;
   try {
     const meta = spx?.meta_json ? JSON.parse(spx.meta_json) as { chg_6m_pct?: number } : null;
     if (typeof meta?.chg_6m_pct === "number") spy6m = meta.chg_6m_pct;
   } catch { /* keep null */ }
-  return { stress: v2?.stress_count ?? null, spy6m };
+  return { stress: v2?.stress_count ?? null, spy6m, caps };
+}
+
+function metricsContext(wctx: WatchContext, symbol: string, complete: boolean): MetricsContext {
+  return { stress: wctx.stress, spy6m: wctx.spy6m, meta: wctx.caps.get(symbol) ?? null, lastBarComplete: complete };
 }
 
 // ── Watchlist access control ────────────────────────────────────────────────
@@ -1453,7 +1461,7 @@ export default {
       // stays consistent when the user flips to weekly / intraday views.
       const [dailyBars, wctx] = await Promise.all([fetchYahooOHLCV(symbol, "2y", "1d"), loadWatchContext(env)]);
       const scored = dailyBars.length ? dailyBars : bars;
-      const metrics = computeMetrics(symbol, scored, { ...wctx, lastBarComplete: lastBarComplete(scored) });
+      const metrics = computeMetrics(symbol, scored, metricsContext(wctx, symbol, lastBarComplete(scored)));
 
       return json({
         symbol, tf, interval: preset.interval,

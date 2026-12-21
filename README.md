@@ -151,13 +151,32 @@ The home page. It shows:
 - **Today's Special Focus** ranks the stocks with a daily setup or a base that
   held an edge in a 2018–2026 backtest of ~600 liquid US stocks: an EP gap
   (8%+ gap on 3× volume that holds), a tight pullback after a fast run, a
-  quiet pullback to the rising 21-day EMA, and daily high tight flag, cup and
-  cup-and-handle bases near their pivot. Volume surges, trend and relative
-  strength show as tags but add no points (they only helped in hindsight).
-- **Market Scan** runs the same rules on every S&P 500 and Nasdaq 100 stock
-  (518 names) after each US close; it is the same list for everyone. It lists the ones with a buy point, or a
-  base within reach of its pivot, with the setup, buy price, stop, risk and
-  score. Tap a row to chart it. If a scan is missed, it shows "Scan stale".
+  quiet pullback to the rising 21-day EMA, an IPO base (a young stock
+  pausing on light volume just under the high of its first week), and daily
+  high tight flag, cup and cup-and-handle bases near their pivot. A name that
+  makes the list ranks higher if it also passes the Leaders (+2) or Momentum
+  (+1) screen below. Volume surges, trend and relative strength show as tags
+  but add no points (they only helped in hindsight).
+- **Market Scan** runs the same rules after each US close on every S&P 500
+  and Nasdaq 100 stock plus every US stock with a $500M market cap trading
+  $20M a day (about 2,100 names); it is the same for everyone. Four lists:
+  - *Setups*: the ones with a buy point, or a base within reach of its pivot,
+    with the setup, buy price, stop, risk and score. Outside the two indexes
+    only IPO bases count: other setups there had no edge in the backtest.
+  - *Leaders*: $10B+ stocks trading $500M and 3M shares a day, up 20%+ in
+    three months, RSI(12) above 55 and above the 21-day EMA.
+  - *Momentum*: $500M+ stocks at $2+ trading $50M and 1M shares a day
+    (0.5% of their shares), RSI(12) above 60, above the 50-day SMA and the
+    21-day EMA.
+  - *Themes*: industries where four or more stocks, and a quarter of the
+    industry's liquid names, pass Momentum at once, with the change over 10
+    sessions; tap one for its names. Above it, the momentum breadth: the
+    share of liquid stocks in a momentum uptrend, now and 10 sessions ago.
+
+  The screens show which stocks are in play; the buy point still comes from
+  a setup. Leaders and Momentum list each stock's industry, 3-month change,
+  RSI, ADR and dollar volume (a higher ADR moves faster, for better and
+  worse). Tap a row to chart it. If a scan is missed, it shows "Scan stale".
 - **Trade Plan** lists the next session's setups with the buy price, the stop
   and a share count for the risk you set. Your account size stays in your
   browser. When two or more of the regime's stress inputs fire, pullback
@@ -324,9 +343,12 @@ replaying this model on the stored readings
   only to users who turned "Buy points" on (`notification_prefs.setup_alerts`).
 - **Market scan.** A GitHub Actions job runs after each US close (21:40 UTC
   on weekdays, with a retry at 23:50). It bundles the Worker's own rules with
-  esbuild, fetches two years of daily bars for 518 stocks, and writes the
-  candidates to D1 through the Cloudflare API. A scan that reaches less than
-  90% of the list is not saved.
+  esbuild, takes the stocks from Yahoo's screener (market cap, shares and
+  average volume for every US listing), fetches two years of daily bars for
+  about 2,100 of them, and writes the setups, screens, themes and market
+  caps to D1 through the Cloudflare API (the Worker reads the caps to run
+  the screens on watchlist names). A scan that reaches less than 90% of the
+  list is not saved; if the screener fails, it rescans the last list.
 - **Optional accounts.** Google sign-in through Supabase. Personal watchlists
   and alert settings are stored in Supabase behind row-level security, and
   deleting your account in Settings deletes them too.
@@ -350,9 +372,9 @@ replaying this model on the stored readings
   │  Pages PWA   │ ──▶ alert subscriptions (Supabase, row-level security)
   └──────────────┘
 
-  ┌──────────────┐     after each US close: the Worker's rules on 518 stocks,
-  │GitHub Actions│ ──▶ candidates written to D1 (market_scan, signal_log)
-  └──────────────┘
+  ┌──────────────┐     after each US close: the Worker's rules on ~2,100 stocks,
+  │GitHub Actions│ ──▶ setups, screens and themes written to D1 (market_scan,
+  └──────────────┘    signal_log, kv_store)
 ```
 
 * **Frontend:** `cloudflare/pages/` — a single `index.html` (Chart.js for
@@ -455,7 +477,7 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
 | `GET /api/alerts` | Bull/bear rule result per indicator. |
 | `GET /api/regime` | Poor2Rich score, band, per-indicator contributions and the stress inputs. |
 | `GET /api/signal-log` | The last 20 signals (default watchlist and Market Scan), graded, with their record. |
-| `GET /api/market-scan` | The latest Market Scan: candidates with setup, buy, stop, risk and score, and `stale` once two sessions pass without a scan. |
+| `GET /api/market-scan` | The latest Market Scan: `rows` (setups with buy, stop, risk and score), `screens` (Leaders and Momentum names with industry, 3-month change, RSI, ADR and dollar volume), `themes` (industries and the momentum breadth), and `stale` once two sessions pass without a scan. |
 | `GET /api/indicator-history?indicator_id=…&days=…` | History of one indicator, the stress series, or `market_regime` (the daily score, kept since 2025-05-01). |
 | `GET /api/market-overview?symbols=AAPL,MSFT&assets=ETH-USD,CL=F` | Latest close plus 1W/1M/3M/1Y for indices, futures, crypto and stocks. |
 | `GET /api/market-news` | General market headlines (Finnhub, with Yahoo Finance as a fallback). |

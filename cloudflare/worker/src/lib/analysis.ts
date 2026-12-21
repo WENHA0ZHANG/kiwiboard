@@ -4,11 +4,14 @@ import { EMPTY_PATTERN, PATTERN_CODES, detectPatterns } from "./patterns";
 import type { PatternResult } from "./patterns";
 import { detectSetups } from "./setups";
 import type { Setup } from "./setups";
+import { screenAt } from "./screens";
+import type { ScreenMeta, ScreenResult } from "./screens";
 
 export { ema };
 export { toWeekly } from "./patterns";
 export type { PatternResult } from "./patterns";
 export type { Setup } from "./setups";
+export type { ScreenMeta, ScreenResult } from "./screens";
 
 // ── Generic indicator helpers ────────────────────────────────────────────────
 
@@ -111,6 +114,7 @@ export interface WatchMetrics {
   hold_hints: string[];   // if you already hold it: TRIM_8, EXIT_21, NO_ADD
   rs_6m: number | null;   // 6-month change minus SPY's, in points
   stress: number | null;  // regime v2 stress count used for this score
+  screen: ScreenResult | null;   // Leaders / Momentum screens on the last finished bar
   focus_score: number;
   focus_reasons: string[];
   pattern: PatternResult;
@@ -124,6 +128,8 @@ export interface MetricsContext {
   stress?: number | null;
   /** SPY's 6-month change in %, for the relative-strength tag. */
   spy6m?: number | null;
+  /** Market cap and shares from the market scan, for the Leaders / Momentum screens. */
+  meta?: ScreenMeta | null;
 }
 
 // Special Focus weights, from the 2018–2026 backtest on ~600 liquid stocks
@@ -131,7 +137,21 @@ export interface MetricsContext {
 // an edge score; everything else is shown as a tag but adds nothing.
 // Volume surges are tags only: they helped only in hindsight (the day's full
 // volume isn't known when the pivot trades).
-const SETUP_POINTS: Record<string, number> = { EP: 5, TIGHT_PB: 4, PB21: 3 };
+// Scan v3 (2026-12): the IPO base scores like the tight pullback, and a name
+// that already makes Special Focus gains 2 points as a Leader or 1 for
+// Momentum (screens.ts), so those rank first.
+const SETUP_POINTS: Record<string, number> = { EP: 5, TIGHT_PB: 4, IPO: 4, PB21: 3 };
+
+/**
+ * The setup a trade plan follows: the one worth the most points; a 21 EMA
+ * pullback paused by market stress leads only when it is the only one. The
+ * watchlist and the market scan both pick with this.
+ */
+export function leadSetup(setups: Setup[]): Setup | undefined {
+  const live = setups.filter((x) => !(x.code === "PB21" && x.stress_warning));
+  return [...live, ...setups].sort((x, y) => (SETUP_POINTS[y.code] ?? 0) - (SETUP_POINTS[x.code] ?? 0))[0];
+}
+const SCREEN_POINTS = { leader: 2, momentum: 1 } as const;
 const BASE_POINTS: Record<string, number> = {
   HTF: 4, CUP: 3, CUP_HANDLE: 3, BULL_FLAG: 1, BULL_FLAG_W: 2, PENNANT_W: 2,
 };
@@ -149,7 +169,7 @@ export function computeMetrics(symbol: string, bars: YahooBar[], ctx: MetricsCon
     pattern_label: null, pattern_labels: [], pattern_tf: null, pattern_matches: [], pivot: null,
     plan_kind: null, plan_label: null, entry: null,
     stop: null, stop_pct: null, risk: null, tp_2r: null, tp1: null, tp2: null,
-    setups: [], hold_hints: [], rs_6m: null, stress: ctx.stress ?? null,
+    setups: [], hold_hints: [], rs_6m: null, stress: ctx.stress ?? null, screen: null,
     focus_score: 0, focus_reasons: [],
     pattern: { ...EMPTY_PATTERN },
     ok: false,
@@ -211,13 +231,13 @@ export function computeMetrics(symbol: string, bars: YahooBar[], ctx: MetricsCon
   base.pivot = pat.pivot;
 
   if (ctx.spy6m != null && base.chg_6m_pct != null) base.rs_6m = r2(base.chg_6m_pct - ctx.spy6m);
+  // Screens on the last finished bar, like the setups.
+  base.screen = screenAt(bars, (ctx.lastBarComplete ?? true) ? n - 1 : n - 2, ctx.meta);
 
   // ── Setups and the trade plan ─────────────────────────────────────────────
   const lastBarComplete = ctx.lastBarComplete ?? true;
   base.setups = detectSetups(bars, { lastBarComplete, stress: ctx.stress });
-  const scoringSetups = base.setups.filter((x) => !(x.code === "PB21" && x.stress_warning));
-  const lead = [...scoringSetups, ...base.setups]
-    .sort((x, y) => (SETUP_POINTS[y.code] ?? 0) - (SETUP_POINTS[x.code] ?? 0))[0];
+  const lead = leadSetup(base.setups);
 
   // A base still to break out: price under the pivot, pivot within 10%.
   const inReach = (p: PatternResult) => p.pivot != null && price < p.pivot && p.pivot <= price * 1.10;
@@ -282,6 +302,11 @@ export function computeMetrics(symbol: string, bars: YahooBar[], ctx: MetricsCon
     if (code && !reasons.includes(code)) reasons.push(code);
   }
   if (score > 0 && (base.adr_pct ?? 0) >= 4) { score += 1; reasons.push("ADR4"); }
+  // Screens rank Special Focus names; they never make one on their own.
+  const scr = base.screen;
+  if (scr?.leader) reasons.push("LEADER");
+  else if (scr?.momentum) reasons.push("MOMENTUM");
+  if (score >= FOCUS_MIN) score += scr?.leader ? SCREEN_POINTS.leader : scr?.momentum ? SCREEN_POINTS.momentum : 0;
   // Tags only (no points): volume, trend, relative strength, extension.
   if (base.vol_doubled) reasons.push("VOL_DOUBLED");
   else if ((base.vol_ratio ?? 0) >= 1.5) reasons.push("VOL_SURGE");

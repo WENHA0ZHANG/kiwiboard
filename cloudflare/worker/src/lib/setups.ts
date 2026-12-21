@@ -16,9 +16,15 @@ import { ema, r2 } from "./indicators";
 //    days into its rising 8/21-day EMAs and prints a narrow-range day.
 //  • 21 EMA pullback: an uptrending stock eases back to its rising 21-day
 //    EMA on light volume. Lost money when market stress was 2 or more.
+//  • IPO base: in its first year a stock pauses on light volume just under
+//    the high of its first five sessions, which it hasn't closed above yet.
+//    Nobody bought above that high, so a breakout meets no old sellers.
+//    Buy-stop at the high, valid for five sessions; stop under the pause's
+//    low. Breakouts to later all-time highs had no edge (scan v3 study,
+//    docs/algorithm-v2-plan.md).
 
-export type SetupKind = "ep" | "ep_day2" | "tight_pullback" | "ema21_pullback";
-export type SetupCode = "EP" | "TIGHT_PB" | "PB21";
+export type SetupKind = "ep" | "ep_day2" | "tight_pullback" | "ema21_pullback" | "ipo_base";
+export type SetupCode = "EP" | "TIGHT_PB" | "PB21" | "IPO";
 
 export interface Setup {
   kind: SetupKind;
@@ -48,6 +54,18 @@ export interface SetupContext {
 const MAX_RISK = 0.08;
 const MIN_DOLLAR_VOL = 2e7;   // the backtest only traded names with ≥ $20M a day
 const MIN_PRICE = 10;
+
+// IPO base. The 2-year daily window the Worker fetches (≈ 502 sessions)
+// starts at the listing day while it holds fewer than IPO_MAX_BARS bars.
+export const IPO_MAX_BARS = 480;
+const IPO_RANGE = 5;           // the listing's first sessions set the IPO high
+const IPO_MIN_AGE = 12;        // sessions since listing before a base can count
+const IPO_MAX_AGE = 250;       // about a year
+const IPO_NEAR = 0.90;         // close within 10% under the IPO high
+const IPO_MAX_DEPTH = 0.65;    // never more than 35% under it since
+const IPO_MIN_RISK = 0.01;     // the study traded stops 1–8% away
+/** Buy-stop window in sessions, as for bases. */
+export const IPO_WINDOW = 5;
 
 function mean(xs: number[]): number {
   return xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : NaN;
@@ -88,13 +106,43 @@ function plan(
 }
 
 /**
+ * IPO base on bar t, or null: 12 to 250 sessions since listing, no close yet
+ * above the high of the first five sessions, today's close within 10% under
+ * it and above the 21 EMA, never more than 35% under it since, on lighter
+ * volume than the listing's average. Trigger: that high. Stop: the low of
+ * the last five sessions, 1–8% under the trigger.
+ */
+function ipoBase(bars: YahooBar[], t: number, e21: number[]): ReturnType<typeof plan> {
+  if (bars.length >= IPO_MAX_BARS || t < IPO_MIN_AGE || t > IPO_MAX_AGE) return null;
+  let a = 0;
+  for (let i = 1; i < IPO_RANGE; i++) if (bars[i].high > bars[a].high) a = i;
+  const top = bars[a].high;
+  for (let i = IPO_RANGE; i < t; i++) if (bars[i].close > top) return null;   // already broke out once
+  const b = bars[t];
+  if (!(b.close < top) || b.close < top * IPO_NEAR || b.close < e21[t]) return null;
+  let low = Infinity;
+  for (let i = a + 1; i <= t; i++) low = Math.min(low, bars[i].low);
+  if (low < top * IPO_MAX_DEPTH) return null;
+  const vol = (from: number, to: number) => mean(bars.slice(from, to + 1).map((x) => x.volume || 0));
+  if (!(vol(t - 4, t) < vol(2, t))) return null;   // quieter than the listing's average (first days left out)
+  const dv = mean(bars.slice(Math.max(0, t - 19), t + 1).map((x) => (x.volume || 0) * x.close));
+  if (dv < MIN_DOLLAR_VOL || b.close < MIN_PRICE) return null;
+  let pauseLow = Infinity;
+  for (let i = t - 4; i <= t; i++) pauseLow = Math.min(pauseLow, bars[i].low);
+  const stop = Math.max(pauseLow, top * (1 - MAX_RISK));
+  if ((top - stop) / top < IPO_MIN_RISK) return null;   // as tested: a stop under 1% away is noise
+  return plan("ipo_base", "IPO", "IPO base", bars, t, "stop", top, stop,
+    `Listed ${t + 1} sessions ago; first test of the IPO high ${r2(top)} on light volume`);
+}
+
+/**
  * Setups on the last finished bar. While today's session is still trading,
  * that is yesterday's bar and today's bar shows whether the trigger traded;
  * an EP gap is also flagged on today's bar as it forms.
  */
 export function detectSetups(bars: YahooBar[], ctx: SetupContext): Setup[] {
   const n = bars.length;
-  if (n < 140) return [];
+  if (n < IPO_MIN_AGE + 2) return [];
   const t = ctx.lastBarComplete ? n - 1 : n - 2;
   const today = ctx.lastBarComplete ? null : bars[n - 1];
   const closes = bars.map((b) => b.close);
@@ -108,12 +156,20 @@ export function detectSetups(bars: YahooBar[], ctx: SetupContext): Setup[] {
     if (!p) return;
     let state: Setup["state"] = "ready";
     let entry: number | null = null;
-    if (today && p.entry_type === "stop" && today.high > p.trigger) {
+    // Setups need a trade above the signal day's high; an IPO base fills at the high itself.
+    const hit = today && (p.code === "IPO" ? today.high >= p.trigger : today.high > p.trigger);
+    if (hit && p.entry_type === "stop") {
       state = "triggered";
       entry = r2(Math.max(p.trigger, today.open));
     }
     out.push({ ...p, state, entry, stress_warning: warn });
   };
+
+  // A young stock can only have an IPO base. For older ones the list runs
+  // from the most points down (analysis.ts): EP, tight pullback, IPO base,
+  // 21 EMA pullback.
+  const ipo = ipoBase(bars, t, e21);
+  if (n < 140) { finish(ipo); return out; }
 
   const f = featuresAt(bars, t);
   const b = bars[t];
@@ -137,7 +193,11 @@ export function detectSetups(bars: YahooBar[], ctx: SetupContext): Setup[] {
         `Ran ${runUp.toFixed(0)}% in a month, fell ${Math.abs(sharp * 100).toFixed(0)}% into the 8/21 EMAs, then a narrow day`),
         stressed);
     }
+  }
 
+  finish(ipo);
+
+  if (liquid) {
     // Light-volume pullback to a rising 21 EMA.
     const up = e8[t] > e21[t] && e21[t] > e50[t] && e50[t] > e50[t - 10] && closes[t] > e50[t];
     const drop = closes[t] / Math.max(...closes.slice(t - 5, t)) - 1;

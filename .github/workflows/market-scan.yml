@@ -1,10 +1,14 @@
 name: Market scan
 
-# Phase 4 of docs/algorithm-v2-plan.md. After each US close, runs the
-# Worker's own watchlist rules (bundled from cloudflare/worker/src by
-# esbuild) on every S&P 500 and Nasdaq 100 stock, stores the candidates in
-# D1 (Watchlist page → Market Scan) and logs Special Focus names to the
-# Signal Record. See cloudflare/scan/market-scan.ts.
+# Phase 4 of docs/algorithm-v2-plan.md (scan v3 since 2026-12). After each
+# US close, runs the Worker's own watchlist rules (bundled from
+# cloudflare/worker/src by esbuild) on every S&P 500 and Nasdaq 100 stock
+# plus every US stock with a $500M market cap trading $20M a day (~2,100,
+# from Yahoo's screener), stores the setups, the Leaders / Momentum screens
+# and the industry themes in D1 (Watchlist page → Market Scan) and logs
+# Special Focus names to the Signal Record. About 7 minutes; the first run
+# also looks up ~2,100 industries (about 10 more). See
+# cloudflare/scan/market-scan.ts.
 #
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account that owns the D1 database

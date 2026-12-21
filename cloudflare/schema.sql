@@ -100,10 +100,14 @@ CREATE INDEX IF NOT EXISTS idx_signal_log_signal_date ON signal_log(signal_date)
 
 -- ── Market scan (Watchlist v2, Phase 4) ──────────────────────────────────────
 -- After each US close, .github/workflows/market-scan.yml runs the Worker's
--- watchlist rules on ~520 stocks (cloudflare/scan/market-scan.ts) and stores
--- the names that would make the Trade Plan: one row per stock and scan date,
--- `payload_json` holding a ScanCandidate (worker/src/lib/market-scan.ts).
--- kv_store `market_scan:last` holds the latest scan's date and counts.
+-- watchlist rules on ~2,100 US stocks (cloudflare/scan/market-scan.ts) and
+-- stores one row per stock and scan date for each name with a buy point or
+-- a Leaders / Momentum screen pass: `payload_json` is {v: 3, c, s}, c a
+-- ScanCandidate or null, s a ScreenRow or null (worker/src/lib/market-scan.ts).
+-- Rows from before scan v3 hold a bare ScanCandidate.
+-- kv_store `market_scan:last` holds the latest scan's date and counts,
+-- `market_scan:themes` the industry themes, `market_scan:meta` market caps
+-- and share counts, `market_scan:industries` the Yahoo industry of each name.
 -- Rows older than 90 days are deleted when a new scan is stored.
 CREATE TABLE IF NOT EXISTS market_scan (
   scan_date TEXT NOT NULL,      -- the finished session scanned

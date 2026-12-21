@@ -8,8 +8,8 @@ import { sbRpc } from "./supabase";
 // ── Buy-point push alerts ───────────────────────────────────────────────────
 // While the US session trades, every */30 refresh of the default watchlist
 // looks at each refreshed symbol's still-forming daily bar for:
-//   • a logged buy-stop (tight pullback, 21 EMA pullback, base breakout)
-//     whose trigger today's high has crossed, inside its valid sessions;
+//   • a logged buy-stop (tight pullback, 21 EMA pullback, IPO base, base
+//     breakout) whose trigger today's high has crossed, inside its valid sessions;
 //   • an EP gap forming today (the tested trade buys it near the close).
 // Each one goes out once, to users who turned "Buy points" on in Settings
 // (notification_prefs.setup_alerts → setup_alert_targets() in Supabase).
@@ -49,8 +49,9 @@ export function findBuyPoints(
       const t = bars.findIndex((b) => b.date === sig.signal_date);
       const k = n - 1 - t;                          // sessions since the signal bar
       if (t < 0 || k < 1 || k > sig.window) continue;
-      // Same fill rule as gradeSignal: bases fill at the pivot, setups above the high.
-      const hit = sig.setup === "BASE" ? today.high >= sig.trigger : today.high > sig.trigger;
+      // Same fill rule as gradeSignal: bases and IPO bases fill at the pivot, setups above the high.
+      const atPivot = sig.setup === "BASE" || sig.setup === "IPO";
+      const hit = atPivot ? today.high >= sig.trigger : today.high > sig.trigger;
       if (!hit) continue;
       out.push({
         key: `sig:${sig.id}`,

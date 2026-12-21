@@ -391,7 +391,8 @@
       .indicator-chart-controls button,
       .stock-detail-controls button,
       .index-detail-controls button,
-      .wl-detail-controls button {
+      .wl-detail-controls button,
+      .ms-tabs button {
         margin: 0; padding: 6px 11px; border: 1px solid transparent; border-radius: var(--radius);
         background: transparent; color: var(--muted);
         font-size: 15px; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none;
@@ -400,11 +401,13 @@
       .indicator-chart-controls button:hover,
       .stock-detail-controls button:hover,
       .index-detail-controls button:hover,
-      .wl-detail-controls button:hover { color: var(--text-strong); background: var(--surface-hover); }
+      .wl-detail-controls button:hover,
+      .ms-tabs button:hover { color: var(--text-strong); background: var(--surface-hover); }
       .indicator-chart-controls button.active,
       .stock-detail-controls button.active,
       .index-detail-controls button.active,
-      .wl-detail-controls button.active { color: var(--text-strong); background: var(--surface); border-color: var(--border); }
+      .wl-detail-controls button.active,
+      .ms-tabs button.active { color: var(--text-strong); background: var(--surface); border-color: var(--border); }
 
       /* ═══════════════════ Tables ═══════════════════ */
       table { width: 100%; border-collapse: collapse; }
@@ -1137,6 +1140,7 @@
       .wl-scan-card > h2 > #ms-reload { flex: none; margin-left: 0; white-space: nowrap; }
       .wl-scan-card > h2 > #ms-reload.is-busy { pointer-events: none; }
       @media (max-width: 720px) { .wl-scan-card .ms-count { display: none; } }
+      @media (max-width: 369px) { .ms-tabs .ms-tn { display: none; } }
       .wl-scan-card table { margin-bottom: 8px; }
       .wl-scan-card :is(td, th) { padding: 10px 12px; font-size: 14.5px; text-align: right; white-space: nowrap; }
       .wl-scan-card th { font-size: 12.5px; }
@@ -1162,6 +1166,53 @@
         .wl-scan-card th { font-size: 12px; }
         .wl-scan-card :is(td, th):first-child { padding-left: 16px; }
         .wl-scan-card :is(th:last-child, td.ms-score) { padding-right: 16px; }
+        .wl-scan-card .ms-stable td:nth-last-child(2) { padding-right: 16px; }
+      }
+      /* The four lists: a row of buttons like the chart's timeframes, each
+         with its count. */
+      .ms-tabs { display: flex; gap: 4px; padding: 0 22px 10px; flex: 0 0 auto; }
+      .ms-tabs button { white-space: nowrap; }
+      .ms-tabs .ms-tn { margin-left: 6px; font-size: 0.85em; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .ms-tabs .ms-tn:empty { display: none; }
+      /* Leaders / Momentum: the setup's short name after the symbol, the
+         industry takes the room that's left. */
+      .wl-scan-card .ms-flag {
+        display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; vertical-align: 1px;
+        font-size: 11px; font-weight: 600; line-height: 1.35; color: var(--brand-ink); background: var(--brand-soft);
+      }
+      .wl-scan-card td.ms-ind { color: var(--muted); }
+      .wl-scan-card td.ms-chg.up { color: var(--bull); }
+      .wl-scan-card td.ms-chg.down { color: var(--bear); }
+      .wl-scan-card .ms-stable td:nth-last-child(2) { padding-right: 22px; }
+      .wl-scan-card .ms-stable td, .wl-scan-card .ms-stable th { font-variant-numeric: tabular-nums; }
+      .ms-filter, .ms-breadth {
+        display: flex; align-items: baseline; gap: 12px; padding: 0 22px 10px; font-size: 14px; color: var(--muted);
+        white-space: nowrap; overflow: hidden;
+      }
+      .ms-filter span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-strong); }
+      .ms-filter a { flex: none; margin-left: auto; color: var(--muted); font-weight: 500; text-decoration: none; }
+      .ms-filter a:hover { color: var(--text-strong); }
+      .ms-breadth b { color: var(--text-strong); font-weight: 600; }
+      .ms-breadth span { margin-left: auto; }
+      /* Themes: industry and count, its strongest names under it. */
+      .ms-themes { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+      .ms-theme {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: baseline;
+        padding: 11px 22px; border-top: 1px solid var(--border); cursor: pointer;
+      }
+      .ms-theme:hover { background: var(--surface-hover); }
+      .ms-theme > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ms-th-ind { font-weight: 600; color: var(--text-strong); font-size: 14.5px; }
+      .ms-th-n { font-size: 13.5px; color: var(--muted); text-align: right; }
+      .ms-th-n b { color: var(--text-strong); font-weight: 600; }
+      .ms-th-names { font-size: 13px; color: var(--muted); word-spacing: 2px; }
+      .ms-th-d { font-size: 12.5px; color: var(--muted); text-align: right; }
+      @media (min-width: 1025px) and (max-width: 1279px) {
+        .ms-tabs, .ms-filter, .ms-breadth { padding-left: 16px; padding-right: 16px; }
+        .ms-tabs { gap: 2px; }
+        .ms-tabs button { padding: 6px 6px; font-size: 13px; }
+        .ms-tabs .ms-tn { margin-left: 4px; font-size: 11px; }
+        .ms-theme { padding: 10px 16px; }
       }
 
       /* Regime algorithm: stress inputs under the two columns. */
@@ -1575,7 +1626,24 @@
         .wl-scan-card td.ms-score::before { content: "Score "; font-weight: 400; color: var(--muted); }
         .wl-scan-card tr.ms-row td.ms-lv { display: flex; grid-area: lv; gap: 14px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; }
         .wl-scan-card td.ms-lv b { color: var(--text-strong); font-weight: 600; }
-        .wl-scan-card:not(.ms-all) tr.ms-extra { display: none; }
+        .wl-scan-card:not(.ms-all) :is(tr.ms-extra, .ms-theme.ms-extra) { display: none; }
+        /* Leaders / Momentum: symbol, industry and 3-month change, then RSI,
+           ADR and dollar volume on the second line. */
+        .wl-scan-card tr.ms-srow { grid-template-areas: "sym setup score" "lv lv lv"; }
+        .wl-scan-card tr.ms-srow td:is(:nth-child(3), :nth-child(4), :nth-child(5)) { display: revert; }
+        .wl-scan-card tr.ms-srow td.ms-n { display: none; }
+        .wl-scan-card tr.ms-srow td.ms-ind { grid-area: setup; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
+        .wl-scan-card tr.ms-srow td.ms-chg { grid-area: score; text-align: right; font-size: 13.5px; font-weight: 600; }
+        /* Phones: one tint for the whole two-line row, not a box per cell. */
+        .wl-scan-card tr.ms-row:hover td { background: none; }
+        .wl-scan-card tr.ms-row:hover { background: var(--surface-hover); }
+        /* Four buttons in one row at 375px (measured: 308 of 317px), and
+           without the counts below 370px. */
+        .ms-tabs { padding: 0 12px 10px; gap: 0; justify-content: space-between; }
+        .ms-tabs button { flex: 0 1 auto; padding: 6px 3px; font-size: 13px; }
+        .ms-tabs .ms-tn { margin-left: 3px; font-size: 11px; }
+        .ms-filter, .ms-breadth { padding: 0 16px 10px; font-size: 13.5px; }
+        .ms-theme { padding: 11px 16px; }
         /* Row tints are opaque tokens, so the pinned cell can reuse them. */
         .table-scroll.sticky-first tr:hover td:first-child,
         .stocks-table-wrap tr:hover td:first-child,
@@ -2292,10 +2360,18 @@
           <div id="wl-focus-list" class="wl-focus-list" style="display:none;"></div>
         </div>
 
-        <!-- Setups and Special Focus bases among every S&P 500 and Nasdaq
-             100 stock, from the scan that runs after each US close. -->
+        <!-- The scan that runs after each US close: setups and Special Focus
+             bases (S&P 500 and Nasdaq 100, IPO bases anywhere), the Leaders
+             and Momentum screens and industry themes across ~2,000 liquid
+             US stocks. -->
         <div class="card wl-scan-card">
-          <h2>Market Scan<span class="meta" id="ms-meta">S&amp;P 500 + Nasdaq 100</span><a href="#" id="ms-reload" title="Load the latest scan, and run one if the last close hasn't been scanned yet">Reload</a></h2>
+          <h2>Market Scan<span class="meta" id="ms-meta">US stocks</span><a href="#" id="ms-reload" title="Load the latest scan, and run one if the last close hasn't been scanned yet">Reload</a></h2>
+          <div class="ms-tabs" id="ms-tabs" role="tablist" aria-label="Market Scan lists">
+            <button type="button" role="tab" data-ms="setups" class="active" aria-selected="true">Setups<span class="ms-tn"></span></button>
+            <button type="button" role="tab" data-ms="leaders" aria-selected="false">Leaders<span class="ms-tn"></span></button>
+            <button type="button" role="tab" data-ms="momentum" aria-selected="false">Momentum<span class="ms-tn"></span></button>
+            <button type="button" role="tab" data-ms="themes" aria-selected="false">Themes<span class="ms-tn"></span></button>
+          </div>
           <div id="ms-body"><div class="tp-empty">Loading…</div></div>
         </div>
         </div>
@@ -2415,6 +2491,11 @@
                 <div class="gl-item"><code>EP</code><span>Gap of 8%+ on 3× volume that holds</span></div>
                 <div class="gl-item"><code>Tight PB</code><span>Narrow day after a sharp pullback</span></div>
                 <div class="gl-item"><code>21 EMA PB</code><span>Quiet pullback to the rising 21 EMA</span></div>
+                <div class="gl-item"><code>IPO base</code><span>Quiet pause under the first-week high</span></div>
+                <div class="gl-item"><code>Leader</code><span>$10B+, $500M a day, up 20%+ in 3M</span></div>
+                <div class="gl-item"><code>Momentum</code><span>$500M+, $50M a day, RSI 12 over 60</span></div>
+                <div class="gl-item"><code>Theme</code><span>Industry with 4+ Momentum names</span></div>
+                <div class="gl-item"><code>Breadth</code><span>Liquid stocks in a momentum uptrend</span></div>
                 <div class="gl-item"><code>Entry</code><span>Setup trigger or base pivot</span></div>
                 <div class="gl-item"><code>Stop</code><span>Signal-day low or pivot − 1 ATR</span></div>
                 <div class="gl-item"><code>TP1 / TP2</code><span>Profit targets at +3R / +5R</span></div>
@@ -4850,6 +4931,9 @@
           EP:          { label: "EP gap", cls: "t-vol2" },
           TIGHT_PB:    { label: "Tight PB", cls: "t-htf" },
           PB21:        { label: "21 EMA PB", cls: "t-htf" },
+          IPO:         { label: "IPO base", cls: "t-htf" },
+          LEADER:      { label: "Leader", cls: "t-trend" },
+          MOMENTUM:    { label: "Momentum", cls: "t-trend" },
           STRESS:      { label: "Stress", cls: "t-ext" },
           ADR4:        { label: "ADR 4%+", cls: "t-trend" },
           RS_LEAD:     { label: "RS +10", cls: "t-trend" },
@@ -5176,7 +5260,7 @@
         }
 
         // ── Signal Record (default list + market scan, graded after each close)
-        const SR_SETUP = { EP: "EP", TIGHT_PB: "Tight PB", PB21: "21 EMA PB", BASE: "Base" };
+        const SR_SETUP = { EP: "EP", TIGHT_PB: "Tight PB", PB21: "21 EMA PB", IPO: "IPO base", BASE: "Base" };
         async function loadSignalRecord() {
           const body = document.getElementById("sr-body");
           if (!body) return;
@@ -5214,14 +5298,24 @@
           _wlSyncHeights();
         }
 
-        // ── Market Scan (every S&P 500 + Nasdaq 100 stock) ─────────────────
-        // A GitHub Actions job runs the Worker's rules on ~520 stocks after
-        // each US close and stores the names that would make the Trade Plan
-        // (a setup, or a Special Focus base near its pivot): one row each.
+        // ── Market Scan (S&P 500 + Nasdaq 100, and liquid US stocks) ───────
+        // A GitHub Actions job runs the Worker's rules after each US close on
+        // every S&P 500 and Nasdaq 100 stock plus every US stock with a $500M
+        // market cap trading $20M a day (~2,000). Four lists:
+        //   Setups    the names that would make the Trade Plan (a setup, or a
+        //             Special Focus base near its pivot; outside the two
+        //             indexes only IPO bases, the one setup with an edge there)
+        //   Leaders   $10B+ stocks trading $500M a day, up 20%+ in 3 months
+        //   Momentum  $500M+ stocks trading $50M a day in a strong uptrend
+        //   Themes    industries where 4+ stocks pass Momentum at once
         let _msData = null;
         let _msAll = false;
+        let _msTab = (() => { try { return localStorage.getItem("kb:ms-tab") || "setups"; } catch (e) { return "setups"; } })();
+        let _msIndustry = null;   // Momentum list narrowed to one theme
+        const MS_TABS = ["setups", "leaders", "momentum", "themes"];
+        if (!MS_TABS.includes(_msTab)) _msTab = "setups";
         const MS_PHONE_FIRST = 3;   // phones: the first few rows, then "Show N more"
-        const MS_SETUP = { EP: "EP", TIGHT_PB: "Tight PB", PB21: "21 EMA PB" };
+        const MS_SETUP = { EP: "EP", TIGHT_PB: "Tight PB", PB21: "21 EMA PB", IPO: "IPO base" };
         const MS_BASE = [["High Tight Flag", "HTF"], ["Cup & Handle", "Cup&H"], ["Cup (No Handle)", "Cup"]];
         // Short setup names, as in the glossary; bases keep "(W)" for weekly.
         function _msSetup(c) {
@@ -5233,6 +5327,18 @@
         function _msDay(d) {
           const t = Date.parse(String(d) + "T12:00:00Z");
           return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : String(d || "—");
+        }
+        function _msPct(v, digits = 0) {
+          if (v == null || !Number.isFinite(Number(v))) return "—";
+          const n = Number(v);
+          return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(digits) + "%";
+        }
+        function _msMoney(v) {
+          if (!v) return "—";
+          const n = Number(v);
+          if (n >= 1e12) return "$" + (n / 1e12).toFixed(1) + "T";
+          if (n >= 1e9) return "$" + (n / 1e9).toFixed(n >= 1e11 ? 0 : 1) + "B";
+          return "$" + Math.round(n / 1e6) + "M";
         }
         async function loadMarketScan() {
           try {
@@ -5265,8 +5371,8 @@
             await loadMarketScan();
             if (run && run.running) {
               label("Scanning…");
-              // A scan takes about two minutes once GitHub starts it.
-              for (let i = 0; i < 24; i++) {
+              // A scan of ~2,000 stocks takes about six minutes once GitHub starts it.
+              for (let i = 0; i < 45; i++) {
                 await new Promise(r => setTimeout(r, 20000));
                 await loadMarketScan();
                 const now = _msData && _msData.status ? _msData.status.finished_at : null;
@@ -5280,6 +5386,109 @@
           }
         }
         document.getElementById("ms-reload")?.addEventListener("click", (ev) => { ev.preventDefault(); reloadMarketScan(); });
+        document.querySelectorAll("#ms-tabs button").forEach(btn => btn.addEventListener("click", () => {
+          if (btn.dataset.ms === _msTab) return;
+          _msTab = btn.dataset.ms;
+          _msAll = false;
+          if (_msTab !== "momentum") _msIndustry = null;
+          try { localStorage.setItem("kb:ms-tab", _msTab); } catch (e) { /* private mode */ }
+          renderMarketScan();
+        }));
+
+        function _msOpen(sym, ev) {
+          loadWatchlistDetail(sym);
+          // Phones: the chart sits far above, so bring it into view.
+          if (ev && ev.isTrusted && _isPhone()) {
+            const detail = document.getElementById("wl-detail-card");
+            if (detail) detail.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }
+        function _msMore(n) {
+          return n > 0 ? `<button type="button" class="m-more" id="ms-more" aria-expanded="${_msAll}">${_msAll ? "Show less" : `Show ${n} more`}</button>` : "";
+        }
+
+        function _msSetupsHtml(d, st) {
+          if (!d.rows.length) return `<div class="tp-empty">No setups or bases among ${(Number(st.scanned) || 0).toLocaleString()} stocks.</div>`;
+          const tr = d.rows.map((c, i) => {
+            const muted = c.stress ? " is-muted" : "";
+            const extra = i >= MS_PHONE_FIRST ? " ms-extra" : "";
+            const why = c.stress ? "Market stress 2+: this pullback doesn't score"
+              : `${c.label}${c.entry_type === "close" ? ", bought at the close" : ""}`;
+            const focus = c.score >= 4 ? " is-focus" : "";
+            const risk = c.risk_pct != null ? Number(c.risk_pct).toFixed(1) + "%" : "—";
+            const buy = c.entry_type === "close" ? `At close <b>${_wlFmt(c.buy)}</b>` : `Buy <b>&gt; ${_wlFmt(c.buy)}</b>`;
+            return `<tr class="ms-row${muted}${extra}" data-sym="${_escHtml(c.symbol)}">
+              <td class="ms-sym">${_escHtml(c.symbol)}</td>
+              <td class="ms-setup" title="${_escHtml(why)}">${_escHtml(_msSetup(c))}</td>
+              <td>${_wlFmt(c.buy)}</td>
+              <td>${_wlFmt(c.stop)}</td>
+              <td>${risk}</td>
+              <td class="ms-score${focus}" title="${c.score >= 4 ? "Special Focus (4+)" : "Focus score"}">${_escHtml(String(c.score))}</td>
+              <td class="ms-lv"><span>${buy}</span><span>Stop <b>${_wlFmt(c.stop)}</b> −${risk}</span></td>
+            </tr>`;
+          }).join("");
+          return `<div class="table-scroll"><table><thead><tr><th>Symbol</th><th>Setup</th><th>Buy</th><th>Stop</th><th>Risk</th><th>Score</th></tr></thead><tbody>${tr}</tbody></table></div>` +
+            _msMore(d.rows.length - MS_PHONE_FIRST);
+        }
+
+        // Leaders / Momentum: strongest 3-month change first. A stock with a
+        // setup or base today carries its short name after the symbol.
+        function _msScreenHtml(d, kind) {
+          if (!Array.isArray(d.screens)) return `<div class="tp-empty">The lists show after the next scan.</div>`;
+          let rows = d.screens.filter(r => kind === "leaders" ? r.leader : r.momentum);
+          let filter = "";
+          if (kind === "momentum" && _msIndustry) {
+            rows = rows.filter(r => r.industry === _msIndustry);
+            filter = `<div class="ms-filter"><span>${_escHtml(_msIndustry)}</span><a href="#" id="ms-clear">All industries</a></div>`;
+          }
+          rows = [...rows].sort((a, b) => (b.chg_3m_pct ?? -1e9) - (a.chg_3m_pct ?? -1e9));
+          if (!rows.length) {
+            return filter + `<div class="tp-empty">${kind === "leaders" ? "No stock passes the Leaders screen." : "No stock passes the Momentum screen."}</div>`;
+          }
+          const tr = rows.map((r, i) => {
+            const extra = i >= MS_PHONE_FIRST ? " ms-extra" : "";
+            const flag = r.setup ? `<span class="ms-flag" title="Setup or base today">${_escHtml(MS_SETUP[r.setup] || "Base")}</span>` : "";
+            const chg = _msPct(r.chg_3m_pct);
+            const adr = r.adr_pct != null ? Number(r.adr_pct).toFixed(1) + "%" : "—";
+            const rsi = r.rsi12 != null ? Math.round(r.rsi12) : "—";
+            const cap = r.market_cap ? `Market cap ${_msMoney(r.market_cap)}` : "";
+            return `<tr class="ms-row ms-srow${extra}" data-sym="${_escHtml(r.symbol)}">
+              <td class="ms-sym">${_escHtml(r.symbol)}${flag}</td>
+              <td class="ms-ind" title="${_escHtml([r.industry, cap].filter(Boolean).join(" · "))}">${_escHtml(r.industry || "—")}</td>
+              <td class="ms-chg ${_wlChgClass(r.chg_3m_pct)}">${chg}</td>
+              <td class="ms-n">${rsi}</td>
+              <td class="ms-n">${adr}</td>
+              <td class="ms-n">${_msMoney(r.dollar_vol20)}</td>
+              <td class="ms-lv"><span>RSI <b>${rsi}</b></span><span>ADR <b>${adr}</b></span><span>Vol <b>${_msMoney(r.dollar_vol20)}</b></span></td>
+            </tr>`;
+          }).join("");
+          return filter +
+            `<div class="table-scroll"><table class="ms-stable"><thead><tr><th>Symbol</th><th>Industry</th><th title="Change over 3 months (63 sessions)">3M</th><th title="RSI (12)">RSI</th><th title="Average daily range (20 days)">ADR</th><th title="Average daily dollar volume (20 days)">$Vol</th></tr></thead><tbody>${tr}</tbody></table></div>` +
+            _msMore(rows.length - MS_PHONE_FIRST);
+        }
+
+        // Themes: one row per industry, its strongest names under it; a tap
+        // opens the Momentum list narrowed to that industry.
+        function _msThemesHtml(d) {
+          const th = d.themes;
+          if (!th) return `<div class="tp-empty">Themes show after the next scan.</div>`;
+          const b = th.breadth != null ? `${Number(th.breadth).toFixed(0)}%` : "—";
+          const bp = th.breadth_prev != null ? `${Number(th.breadth_prev).toFixed(0)}%` : "—";
+          const note = `<div class="ms-breadth" title="Share of liquid US stocks ($20M a day, $5+) with RSI 12 at 60+, above the 50-day SMA and 21 EMA">Momentum breadth <b>${b}</b><span>10d ago ${bp}</span></div>`;
+          if (!th.themes.length) return note + `<div class="tp-empty">No industry has 4 or more momentum names.</div>`;
+          const rows = th.themes.map((t, i) => {
+            const extra = i >= MS_PHONE_FIRST ? " ms-extra" : "";
+            const delta = t.prev == null ? "" : t.count > t.prev ? `+${t.count - t.prev} in 10d` : t.count < t.prev ? `−${t.prev - t.count} in 10d` : "Same as 10d ago";
+            const share = t.liquid ? `${Math.round((t.count / t.liquid) * 100)}% of ${t.liquid}` : "";
+            return `<div class="ms-theme${extra}" data-ind="${_escHtml(t.industry)}" role="button" tabindex="0" title="${_escHtml([t.sector, share ? share + " liquid names" : ""].filter(Boolean).join(" · "))}">
+              <span class="ms-th-ind">${_escHtml(t.industry)}</span>
+              <span class="ms-th-n"><b>${t.count}</b> names</span>
+              <span class="ms-th-names">${_escHtml(t.names.join("  "))}</span>
+              <span class="ms-th-d">${_escHtml(delta)}</span>
+            </div>`;
+          }).join("");
+          return note + `<div class="ms-themes">${rows}</div>` + _msMore(th.themes.length - MS_PHONE_FIRST);
+        }
 
         function renderMarketScan() {
           const card = document.querySelector(".wl-scan-card");
@@ -5291,54 +5500,42 @@
           if (meta) {
             // Phones show only the date (the count hides), so the header stays one line.
             meta.innerHTML = st && d.stale ? "Scan stale"
-              : st ? `${_escHtml(_msDay(st.scan_date))}<span class="ms-count"> · ${Number(st.scanned) || 0} stocks</span>`
-              : "S&amp;P 500 + Nasdaq 100";
+              : st ? `${_escHtml(_msDay(st.scan_date))}<span class="ms-count"> · ${(Number(st.scanned) || 0).toLocaleString()} stocks</span>`
+              : "US stocks";
             meta.classList.toggle("is-stale", Boolean(st && d.stale));
             meta.title = st ? `${st.scanned} of ${st.universe} stocks scanned after the ${st.scan_date} close` : "";
           }
           card.classList.toggle("ms-all", _msAll);
+          const counts = {
+            setups: Array.isArray(d.rows) ? d.rows.length : null,
+            leaders: Array.isArray(d.screens) ? d.screens.filter(r => r.leader).length : null,
+            momentum: Array.isArray(d.screens) ? d.screens.filter(r => r.momentum).length : null,
+            themes: d.themes ? d.themes.themes.length : null,
+          };
+          document.querySelectorAll("#ms-tabs button").forEach(btn => {
+            const on = btn.dataset.ms === _msTab;
+            btn.classList.toggle("active", on);
+            btn.setAttribute("aria-selected", String(on));
+            const n = btn.querySelector(".ms-tn");
+            if (n) n.textContent = st && counts[btn.dataset.ms] != null ? String(counts[btn.dataset.ms]) : "";
+          });
           if (d.error || !Array.isArray(d.rows)) {
             body.innerHTML = `<div class="tp-empty">Market scan unavailable.</div>`;
           } else if (!st) {
             body.innerHTML = `<div class="tp-empty">No scan yet. It runs after each US close.</div>`;
           } else {
             const stale = d.stale ? `<div class="tp-note warn">Last scan ${_escHtml(_msDay(st.scan_date))}; it hasn't run since.</div>` : "";
-            if (!d.rows.length) {
-              body.innerHTML = stale + `<div class="tp-empty">No setups or bases among ${st.scanned} stocks.</div>`;
-            } else {
-              const tr = d.rows.map((c, i) => {
-                const muted = c.stress ? " is-muted" : "";
-                const extra = i >= MS_PHONE_FIRST ? " ms-extra" : "";
-                const why = c.stress ? "Market stress 2+: this pullback doesn't score"
-                  : `${c.label}${c.entry_type === "close" ? ", bought at the close" : ""}`;
-                const focus = c.score >= 4 ? " is-focus" : "";
-                const risk = c.risk_pct != null ? Number(c.risk_pct).toFixed(1) + "%" : "—";
-                const buy = c.entry_type === "close" ? `At close <b>${_wlFmt(c.buy)}</b>` : `Buy <b>&gt; ${_wlFmt(c.buy)}</b>`;
-                return `<tr class="ms-row${muted}${extra}" data-sym="${_escHtml(c.symbol)}">
-                  <td class="ms-sym">${_escHtml(c.symbol)}</td>
-                  <td class="ms-setup" title="${_escHtml(why)}">${_escHtml(_msSetup(c))}</td>
-                  <td>${_wlFmt(c.buy)}</td>
-                  <td>${_wlFmt(c.stop)}</td>
-                  <td>${risk}</td>
-                  <td class="ms-score${focus}" title="${c.score >= 4 ? "Special Focus (4+)" : "Focus score"}">${_escHtml(String(c.score))}</td>
-                  <td class="ms-lv"><span>${buy}</span><span>Stop <b>${_wlFmt(c.stop)}</b> −${risk}</span></td>
-                </tr>`;
-              }).join("");
-              const more = d.rows.length - MS_PHONE_FIRST;
-              body.innerHTML = stale +
-                `<div class="table-scroll"><table><thead><tr><th>Symbol</th><th>Setup</th><th>Buy</th><th>Stop</th><th>Risk</th><th>Score</th></tr></thead><tbody>${tr}</tbody></table></div>` +
-                (more > 0 ? `<button type="button" class="m-more" id="ms-more" aria-expanded="${_msAll}">${_msAll ? "Show less" : `Show ${more} more`}</button>` : "");
-              body.querySelectorAll("tr.ms-row").forEach(row => row.addEventListener("click", (ev) => {
-                loadWatchlistDetail(row.dataset.sym);
-                // Phones: the chart sits far above, so bring it into view.
-                if (ev.isTrusted && _isPhone()) {
-                  const detail = document.getElementById("wl-detail-card");
-                  if (detail) detail.scrollIntoView({ behavior: "smooth", block: "start" });
-                }
-              }));
-              const btn = document.getElementById("ms-more");
-              if (btn) btn.addEventListener("click", () => { _msAll = !_msAll; renderMarketScan(); });
-            }
+            body.innerHTML = stale + (_msTab === "setups" ? _msSetupsHtml(d, st)
+              : _msTab === "themes" ? _msThemesHtml(d) : _msScreenHtml(d, _msTab));
+            body.querySelectorAll("tr.ms-row").forEach(row => row.addEventListener("click", (ev) => _msOpen(row.dataset.sym, ev)));
+            body.querySelectorAll(".ms-theme").forEach(el => {
+              const go = () => { _msIndustry = el.dataset.ind; _msTab = "momentum"; _msAll = false; renderMarketScan(); };
+              el.addEventListener("click", go);
+              el.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
+            });
+            document.getElementById("ms-clear")?.addEventListener("click", (ev) => { ev.preventDefault(); _msIndustry = null; renderMarketScan(); });
+            const btn = document.getElementById("ms-more");
+            if (btn) btn.addEventListener("click", () => { _msAll = !_msAll; renderMarketScan(); });
           }
           _wlSyncHeights();
         }
