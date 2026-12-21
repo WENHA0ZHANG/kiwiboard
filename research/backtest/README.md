@@ -80,8 +80,42 @@ python3 research/backtest/bt_focus_v2.py
 
 `bt_focus_v2.py` 按门槛 3、4、5 分别汇总：每天的名单数和交易数、计划型和趋势型的平均 R、两个年段和每年的结果。
 
+## 4. 扫描 v3：筛选器、行业主题、IPO 底部
+
+计划文档"第 5 步"的数字。股票池扩大到 1,941 只：S&P 500 + Nasdaq 100、S&P 400、S&P 600，再加 Yahoo 筛选器里市值 ≥ $5 亿、股价 ≥ $2、3 个月日均成交额 ≥ $5,000 万的股票。先把 `https://en.wikipedia.org/wiki/List_of_S%26P_400_companies` 和 `https://en.wikipedia.org/wiki/List_of_S%26P_600_companies` 存成 `work/data/wiki/sp400.html`、`sp600.html`，然后：
+
+```bash
+python3 research/backtest/universe.py        # Yahoo 筛选器、名单、市值和股本、行业（约 10 分钟）
+python3 research/backtest/yahoo_dl.py research/backtest/work/data/stocks 2016-01-01 \
+  "$(python3 -c 'import json; print(",".join(json.load(open("research/backtest/work/data/meta/universe.json"))["all"]))')"
+python3 research/backtest/screens.py         # work/screens.pkl：每只股票每天的两个筛选器、20/60 天收益、行业
+python3 research/backtest/bt_screens.py      # 筛选器和行业主题之后的超额收益
+```
+
+Special Focus 交易按筛选器、主题、市场阶段分组。先用改动前的线上规则把 1,941 只逐日回放（分 10 片），再汇总：
+
+```bash
+cloudflare/worker/node_modules/.bin/esbuild cloudflare/worker/src/lib/analysis.ts --bundle --platform=node --format=cjs --outfile=research/backtest/work/bt/analysis_v2.cjs
+mkdir -p research/backtest/work/bt/v2
+for k in 0 1 2 3 4 5 6 7 8 9; do KB_ANALYSIS=research/backtest/work/bt/analysis_v2.cjs node research/backtest/walk.cjs research/backtest/work/data/stocks research/backtest/work/bt/v2/sig_$k.jsonl $k 10 & done; wait
+python3 research/backtest/bt_focus_v3.py
+```
+
+IPO 底部：`bt_ipo.py` 比较几种定义（哪个高点、上市多久、离高点多近）；`walk_young.cjs` 用线上代码从上市第一天起逐日回放 2016 年以后上市的股票（`walk.cjs` 会跳过不到 260 根的窗口），再用 `bt_focus_v3.py` 汇总线上 IPO 规则的交易（entry type 为 IPO 的那一行）：
+
+```bash
+python3 research/backtest/bt_ipo.py
+cloudflare/worker/node_modules/.bin/esbuild cloudflare/worker/src/lib/analysis.ts --bundle --platform=node --format=cjs --outfile=research/backtest/work/bt/analysis_v3.cjs
+mkdir -p research/backtest/work/bt/young
+KB_ANALYSIS=research/backtest/work/bt/analysis_v3.cjs node research/backtest/walk_young.cjs research/backtest/work/data/stocks research/backtest/work/bt/young/sig_0.jsonl
+python3 research/backtest/bt_focus_v3.py research/backtest/work/bt/young
+```
+
+这次 FRED 下载不到（HTTP 403），没有压力历史，回放时 `KB_STRESS` 不设，压力为空。
+
 ## 注意
 
 - 股票池是现在的成分股，有幸存者偏差，所以绝对胜率偏高，只能用来比较不同规则。
 - 没有计入交易成本和滑点。
 - 调参用 2018–2022 年，验证用 2023–2026 年，避免过拟合。
+- 扫描 v3 的市值和股本只有今天的值，往回按股价推算，增发和回购没算进去。
