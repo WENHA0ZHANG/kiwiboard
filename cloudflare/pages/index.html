@@ -1185,8 +1185,11 @@
       .wl-scan-card td.ms-chg.down { color: var(--bear); }
       .wl-scan-card .ms-stable td:nth-last-child(2) { padding-right: 22px; }
       .wl-scan-card .ms-stable td, .wl-scan-card .ms-stable th { font-variant-numeric: tabular-nums; }
+      /* flex: none: two-column desktops give the card a fixed height, and a
+         long list would otherwise squeeze these rows (overflow: hidden lets
+         a flex item shrink below its text), eating the gap under them. */
       .ms-filter, .ms-breadth {
-        display: flex; align-items: baseline; gap: 12px; padding: 0 22px 10px; font-size: 14px; color: var(--muted);
+        display: flex; flex: none; align-items: baseline; gap: 12px; padding: 0 22px 10px; font-size: 14px; color: var(--muted);
         white-space: nowrap; overflow: hidden;
       }
       .ms-filter span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-strong); }
@@ -5324,6 +5327,30 @@
           for (const [k, v] of MS_BASE) s = s.replace(k, v);
           return s;
         }
+        // Yahoo's industry names join a group and a kind with a dash
+        // ("Software—Infrastructure"); show them as plain names ("Infrastructure
+        // Software", "Regional Banks", "Retail REITs"). Only the label changes:
+        // the theme filter still matches Yahoo's name.
+        const MS_IND_NAMES = {
+          "Beverages—Brewers": "Brewers",
+          "Beverages—Wineries & Distilleries": "Wineries & Distilleries",
+          "Drug Manufacturers—General": "Drug Manufacturers",
+          "Drug Manufacturers—Specialty & Generic": "Specialty & Generic Drugs",
+          "Insurance—Reinsurance": "Reinsurance",
+          "Real Estate—Development": "Real Estate Development",
+          "Utilities—Independent Power Producers": "Independent Power Producers",
+          "Utilities—Regulated Electric": "Electric Utilities",
+          "Utilities—Regulated Gas": "Gas Utilities",
+          "Utilities—Regulated Water": "Water Utilities",
+        };
+        function _msInd(raw) {
+          const s = String(raw || "").trim().replace(/\s*[—–]\s*|\s+-\s+/, "—");
+          if (MS_IND_NAMES[s]) return MS_IND_NAMES[s];
+          const i = s.indexOf("—");
+          if (i < 0) return s;
+          const group = s.slice(0, i), kind = s.slice(i + 1);
+          return `${kind} ${group === "REIT" ? "REITs" : group}`;
+        }
         function _msDay(d) {
           const t = Date.parse(String(d) + "T12:00:00Z");
           return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : String(d || "—");
@@ -5439,7 +5466,7 @@
           let filter = "";
           if (kind === "momentum" && _msIndustry) {
             rows = rows.filter(r => r.industry === _msIndustry);
-            filter = `<div class="ms-filter"><span>${_escHtml(_msIndustry)}</span><a href="#" id="ms-clear">All industries</a></div>`;
+            filter = `<div class="ms-filter"><span>${_escHtml(_msInd(_msIndustry))}</span><a href="#" id="ms-clear">All industries</a></div>`;
           }
           rows = [...rows].sort((a, b) => (b.chg_3m_pct ?? -1e9) - (a.chg_3m_pct ?? -1e9));
           if (!rows.length) {
@@ -5452,9 +5479,10 @@
             const adr = r.adr_pct != null ? Number(r.adr_pct).toFixed(1) + "%" : "—";
             const rsi = r.rsi12 != null ? Math.round(r.rsi12) : "—";
             const cap = r.market_cap ? `Market cap ${_msMoney(r.market_cap)}` : "";
+            const ind = _msInd(r.industry);
             return `<tr class="ms-row ms-srow${extra}" data-sym="${_escHtml(r.symbol)}">
               <td class="ms-sym">${_escHtml(r.symbol)}${flag}</td>
-              <td class="ms-ind" title="${_escHtml([r.industry, cap].filter(Boolean).join(" · "))}">${_escHtml(r.industry || "—")}</td>
+              <td class="ms-ind" title="${_escHtml([ind, cap].filter(Boolean).join(" · "))}">${_escHtml(ind || "—")}</td>
               <td class="ms-chg ${_wlChgClass(r.chg_3m_pct)}">${chg}</td>
               <td class="ms-n">${rsi}</td>
               <td class="ms-n">${adr}</td>
@@ -5481,7 +5509,7 @@
             const delta = t.prev == null ? "" : t.count > t.prev ? `+${t.count - t.prev} in 10d` : t.count < t.prev ? `−${t.prev - t.count} in 10d` : "Same as 10d ago";
             const share = t.liquid ? `${Math.round((t.count / t.liquid) * 100)}% of ${t.liquid}` : "";
             return `<div class="ms-theme${extra}" data-ind="${_escHtml(t.industry)}" role="button" tabindex="0" title="${_escHtml([t.sector, share ? share + " liquid names" : ""].filter(Boolean).join(" · "))}">
-              <span class="ms-th-ind">${_escHtml(t.industry)}</span>
+              <span class="ms-th-ind">${_escHtml(_msInd(t.industry))}</span>
               <span class="ms-th-n"><b>${t.count}</b> names</span>
               <span class="ms-th-names">${_escHtml(t.names.join("  "))}</span>
               <span class="ms-th-d">${_escHtml(delta)}</span>
