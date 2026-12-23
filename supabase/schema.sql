@@ -1,7 +1,8 @@
 -- ═════════════════════════════════════════════════════════════════════════════
 -- Poor Trader — Supabase schema (per-user data only).
 -- Market data (indicators, regime, quotes) stays in Cloudflare D1; Supabase only
--- holds who the user is and what they chose: watchlists, alert prefs, devices.
+-- holds who the user is and what they chose: watchlists, alert prefs, devices,
+-- and the lines they draw on the charts.
 --
 -- How to run: Supabase Dashboard → SQL Editor → paste this file → Run.
 -- Safe to re-run (idempotent).
@@ -201,3 +202,53 @@ grant select, delete                 on public.push_subscriptions to authenticat
 grant select                         on public.notification_log   to authenticated;
 grant all on public.watchlist_items, public.notification_prefs,
              public.push_subscriptions, public.notification_log to service_role;
+
+
+-- ── 7. Chart drawings (added 2026-12-23) ─────────────────────────────────────
+-- One row per drawing on the chart page (#chart/NVDA): trend lines, levels,
+-- text … data = { t: tool, p: [[time, price], …], s: [color, width, dashed],
+-- x: text }. The browser reads and writes it directly; the Worker never does.
+create table if not exists public.chart_drawings (
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  id         text        not null check (id ~ '^[a-z0-9]{6,20}$'),
+  symbol     text        not null check (symbol ~ '^[A-Z0-9^][A-Z0-9.=^-]{0,14}$'),
+  data       jsonb       not null check (jsonb_typeof(data) = 'object' and octet_length(data::text) <= 2000),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+create index if not exists chart_drawings_user_symbol_idx
+  on public.chart_drawings (user_id, symbol);
+alter table public.chart_drawings enable row level security;
+
+drop policy if exists "drawings: read own"   on public.chart_drawings;
+drop policy if exists "drawings: insert own" on public.chart_drawings;
+drop policy if exists "drawings: update own" on public.chart_drawings;
+drop policy if exists "drawings: delete own" on public.chart_drawings;
+create policy "drawings: read own"   on public.chart_drawings for select to authenticated
+  using ((select auth.uid()) = user_id);
+create policy "drawings: insert own" on public.chart_drawings for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+create policy "drawings: update own" on public.chart_drawings for update to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "drawings: delete own" on public.chart_drawings for delete to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- Max 1000 drawings per user (about 0.3 MB; the free plan has 500 MB). Saving
+-- one again doesn't count as another.
+create or replace function public.enforce_drawings_cap()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if not exists (select 1 from public.chart_drawings d
+                 where d.user_id = new.user_id and d.id = new.id)
+     and (select count(*) from public.chart_drawings d
+          where d.user_id = new.user_id) >= 1000 then
+    raise exception 'drawing limit reached (1000 per account)';
+  end if;
+  return new;
+end $$;
+drop trigger if exists drawings_cap on public.chart_drawings;
+create trigger drawings_cap before insert on public.chart_drawings
+  for each row execute function public.enforce_drawings_cap();
+
+grant select, insert, update, delete on public.chart_drawings to authenticated;
+grant all on public.chart_drawings to service_role;

@@ -215,6 +215,20 @@ How the regime score is built, the bull / bear rule for every indicator and
 stress input and whether it is firing now, and the readings at every major
 US equity top and bottom since 2000.
 
+### The chart page
+Any stock, ETF, index, crypto or futures contract has a full-screen chart with
+its own link, such as [poortrader.com/#chart/NVDA](https://poortrader.com/#chart/NVDA).
+Open one from the search box in the header (press `/`, then type a ticker or a
+name), or with *Full chart* on the Watchlist, Global and News charts.
+- Candles from 30 minutes to a month each, with EMA 8/21/50, volume and a
+  logarithmic scale. The arrows step through your watchlist.
+- Eight drawing tools: trend line, ray, horizontal line, channel, Fibonacci
+  retracement, rectangle, price range and text. Points snap to a candle's
+  open, high, low or close, and a drawing stays on its dates and prices when
+  you change the timeframe.
+- Drawings are saved as you make them: on your device, or in your account when
+  you're signed in, so they follow you between phone and desktop.
+
 ## Tracked Indicators
 
 | Indicator | Why it matters |
@@ -353,9 +367,13 @@ replaying this model on the stored readings
   caps to D1 through the Cloudflare API (the Worker reads the caps to run
   the screens on watchlist names). A scan that reaches less than 90% of the
   list is not saved; if the screener fails, it rescans the last list.
-- **Optional accounts.** Google sign-in through Supabase. Personal watchlists
-  and alert settings are stored in Supabase behind row-level security, and
-  deleting your account in Settings deletes them too.
+- **Optional accounts.** Google sign-in through Supabase. Personal watchlists,
+  chart drawings and alert settings are stored in Supabase behind row-level
+  security, and deleting your account in Settings deletes them too.
+- **No missing days.** For hours at a time Yahoo's daily prices can lack the
+  previous session, which turns a 1-day change into a 2-day one. The Worker
+  notices the gap and rebuilds that session from 30-minute bars and the
+  official daily change (its volume is an estimate until Yahoo has it).
 - **Open JSON API.** The public screens are backed by no-auth endpoints, so
   you can build your own bots, alerts or dashboards on top (see API).
 - **Free tiers.** Cloudflare Workers, Pages and D1, plus Supabase.
@@ -372,7 +390,7 @@ replaying this model on the stored readings
          │         ── Web Push (VAPID) ──▶ phones and browsers
          │ /api/* JSON
          ▼
-  ┌──────────────┐     Google sign-in, personal watchlists,
+  ┌──────────────┐     Google sign-in, personal watchlists, chart drawings,
   │  Pages PWA   │ ──▶ alert subscriptions (Supabase, row-level security)
   └──────────────┘
 
@@ -382,8 +400,9 @@ replaying this model on the stored readings
 ```
 
 * **Frontend:** `cloudflare/pages/` — a single `index.html` (Chart.js for
-  indicator history, ECharts for the map and stock / index charts), the
-  service worker `sw.js`, web app manifests and icons.
+  indicator history, ECharts for the map and stock / index charts,
+  [KLineChart](https://github.com/klinecharts/KLineChart) for the chart page),
+  the service worker `sw.js`, web app manifests and icons.
 * **Backend:** `cloudflare/worker/` (Cloudflare Worker + D1). Schema:
   `cloudflare/schema.sql`.
 * **Accounts and alerts:** `supabase/schema.sql`.
@@ -444,7 +463,8 @@ npx wrangler pages deploy ../pages --project-name <your-pages-project>
 
 4. `PUSH_ENABLED = "true"` in `wrangler.toml` turns sending on. Run
    `supabase/schema.sql` again after updates (it is idempotent); buy-point
-   alerts need its `setup_alerts` column and `setup_alert_targets()`.
+   alerts need its `setup_alerts` column and `setup_alert_targets()`, and
+   drawings its `chart_drawings` table (without it they stay on the device).
 
 ### Cron Schedule
 
@@ -492,7 +512,8 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
 | `GET /api/market-timing` | SPY, QQQ and DIA against their 8/21/50-day EMAs. |
 | `GET /api/watchlist` | The default watchlist with scores; `?symbols=…` scores any list. |
 | `GET /api/stock-analysis?symbol=…&tf=d1y` | Bars, EMAs, volume and detected patterns for the stock chart. |
-| `GET /api/symbol-search?q=…` | Ticker and company-name lookup (US stocks and ETFs first); `&kind=assets` searches crypto and futures. |
+| `GET /api/bars?symbol=…&tf=1d` | Candles for the chart page: any Yahoo symbol, `tf` = `30m`, `1h`, `1d`, `1w` or `1m`. |
+| `GET /api/symbol-search?q=…` | Ticker and company-name lookup (US stocks and ETFs first); `&kind=assets` searches crypto and futures, `&kind=all` everything with a chart. |
 | `GET /api/status` | Heartbeat and which data keys are configured. |
 | `POST /api/refresh` | Out-of-cycle data refresh (rate-limited per IP). |
 

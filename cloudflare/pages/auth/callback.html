@@ -31,7 +31,7 @@
       var tab = "prediction";
       try {
         var pending = JSON.parse(localStorage.getItem("kb.gsi") || "null");
-        if (pending && /^[a-z]+$/.test(pending.tab || "")) tab = pending.tab;
+        if (pending && /^[a-z]+(\/[A-Za-z0-9.=^%-]{1,20})?$/.test(pending.tab || "")) tab = pending.tab;
         if (p.get("id_token") || p.get("error")) {
           localStorage.setItem("kb.gsi.result", JSON.stringify({
             idToken: p.get("id_token") || "",

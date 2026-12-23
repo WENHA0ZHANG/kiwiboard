@@ -406,6 +406,7 @@
       .stock-detail-controls,
       .index-detail-controls,
       .wl-detail-controls { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+      .ch-tfs button,
       .indicator-chart-controls button,
       .stock-detail-controls button,
       .index-detail-controls button,
@@ -420,11 +421,13 @@
       .stock-detail-controls button:hover,
       .index-detail-controls button:hover,
       .wl-detail-controls button:hover,
+      .ch-tfs button:hover,
       .ms-tabs button:hover { color: var(--text-strong); background: var(--surface-hover); }
       .indicator-chart-controls button.active,
       .stock-detail-controls button.active,
       .index-detail-controls button.active,
       .wl-detail-controls button.active,
+      .ch-tfs button.active,
       .ms-tabs button.active { color: var(--text-strong); background: var(--surface); border-color: var(--border); }
 
       /* ═══════════════════ Tables ═══════════════════ */
@@ -1469,6 +1472,167 @@
         color: var(--faint); transition: transform .2s ease;
       }
 
+      /* ═══════════════════ Search box in the header ═══════════════════ */
+      .hdr-search {
+        display: inline-flex; align-items: center; gap: 8px;
+        width: 168px; height: 38px; padding: 0 7px 0 11px;
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface); color: var(--muted); font-size: 14px; cursor: pointer;
+      }
+      .hdr-search:hover { background: var(--surface-hover); color: var(--text-strong); }
+      .hdr-search .ico { width: 17px; height: 17px; }
+      .hdr-search kbd {
+        margin-left: auto; min-width: 22px; padding: 1px 6px; text-align: center;
+        border: 1px solid var(--border); border-radius: 5px; background: var(--bg);
+        font: inherit; font-size: 12px; color: var(--muted);
+      }
+      .find-dialog {
+        width: min(560px, calc(100vw - 24px)); margin: 72px auto auto; padding: 0; overflow: hidden;
+        border: 1px solid var(--border); border-radius: 12px;
+        background: var(--bg); color: var(--text); box-shadow: var(--shadow-md);
+      }
+      .find-dialog::backdrop { background: var(--overlay); }
+      .find-box { display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--border); color: var(--muted); }
+      .find-box input {
+        flex: 1 1 auto; min-width: 0; height: 54px; padding: 0; border: 0; outline: 0;
+        background: none; font-size: 17px; color: var(--text-strong);
+      }
+      .find-box input::placeholder { color: var(--faint); }
+      .find-x { flex: none; width: 34px; height: 34px; border: 0; background: none; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
+      .find-x:hover { color: var(--text-strong); }
+      .find-list { max-height: min(440px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
+      .find-list .sym-opt { grid-template-columns: 74px minmax(0, 1fr) auto; padding: 11px 16px; font-size: 15px; }
+      .find-list .sym-hint { padding: 10px 16px 8px; }
+
+      /* ═══════════════════ Chart page (#chart/NVDA) ═══════════════════ */
+      /* It fills the screen and doesn't scroll: the header in its small form,
+         the chart, and on phones the tab bar. */
+      html.on-chart { overflow: hidden; scrollbar-gutter: auto; }
+      .on-chart body { position: fixed; inset: 0; display: flex; flex-direction: column; }
+      .on-chart .site-header { position: relative; top: 0; flex: none; }
+      .on-chart .wrap { flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; padding: 0; }
+      /* The small header keeps its margin (see .is-stuck), so going back finds
+         the page where it was. */
+      @media (min-width: 1100px) { .on-chart .wrap { margin-top: -28px; } }
+      .on-chart :is(.footer, .site-footer, .install-banner) { display: none; }
+      .ch-page.active { display: flex; flex-direction: column; height: 100%; }
+      .ch-top {
+        flex: none; display: flex; align-items: center; gap: 12px; min-height: 54px; white-space: nowrap;
+        padding: 0 max(16px, env(safe-area-inset-right)) 0 max(5px, env(safe-area-inset-left));
+      }
+      .ch-btn {
+        flex: none; width: 38px; height: 38px; padding: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--text);
+        cursor: pointer; -webkit-tap-highlight-color: transparent;
+      }
+      @media (hover: hover) { .ch-btn:hover { background: var(--surface-hover); color: var(--text-strong); } }
+      .ch-btn:disabled { opacity: 0.35; background: none; cursor: default; }
+      .ch-btn[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand-ink); border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
+      .ch-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+      .ch-id { min-width: 0; display: flex; align-items: center; gap: 12px; margin: 0 auto 0 12px; }
+      .ch-sym { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; color: var(--text-strong); }
+      .ch-name { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--muted); }
+      .ch-price { font-size: 21px; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; color: var(--text-strong); }
+      .ch-chg { font-size: 14px; font-weight: 600; }
+      .ch-chg.is-24h:not(:empty)::after { content: " 24h"; font-weight: 400; color: var(--muted); }
+      .ch-walk { display: inline-flex; }
+      .ch-tfs { display: inline-flex; gap: 4px; }
+      .ch-tfs .ch-log { margin-left: 6px; }
+      .ch-legend { flex: none; display: flex; align-items: center; gap: 0 10px; padding: 0 16px 6px 44px; }
+      @media (max-width: 1099px) { .ch-legend { display: block; } }
+      @media (max-width: 820px) { .ch-name { display: none; } }
+
+      .ch-main { position: relative; flex: 1 1 auto; min-height: 0; display: flex; border-top: 1px solid var(--border); }
+      .ch-tools {
+        flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
+        padding: 6px 5px 6px max(5px, env(safe-area-inset-left));
+        border-right: 1px solid var(--border);
+        overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
+      }
+      .ch-tools::-webkit-scrollbar { display: none; }
+      .ch-sep { flex: none; width: 24px; height: 1px; margin: 5px 0; background: var(--border); }
+      /* Every touch in here is a gesture on the chart, never a scroll. */
+      .ch-box {
+        position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden;
+        touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      }
+      /* z-index: the library's own layers stay under our buttons. Plain
+         digits: that's how it measures its labels. */
+      .ch-canvas {
+        position: absolute; inset: 0; right: env(safe-area-inset-right); z-index: 0;
+        font-variant-numeric: normal;
+      }
+      .ch-canvas.is-loading { opacity: 0.35; }
+      .ch-box[data-cursor="pointer"] * { cursor: pointer !important; }
+      .ch-box[data-cursor="move"] * { cursor: move !important; }
+      .ch-msg {
+        position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px;
+        font-size: 15px; color: var(--muted); pointer-events: none;
+      }
+      .ch-msg button { pointer-events: auto; }
+      .ch-box .wl-vol-note { left: 10px; }
+      .ch-now {
+        position: absolute; width: 34px; height: 34px;
+        background: var(--bg); border-color: var(--border); box-shadow: var(--shadow-md);
+      }
+      /* The chosen drawing's looks: floats over the chart, clear of the
+         drawing (JS); on phones it takes the place of the tools. */
+      .ch-style {
+        position: absolute; z-index: 5; top: 10px; left: 60px;
+        display: flex; align-items: center; gap: 1px; padding: 3px 5px;
+        background: var(--bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-md);
+      }
+      .ch-style .ch-btn { width: 34px; height: 34px; }
+      .ch-color i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); }
+      .ch-color[aria-pressed="true"] { background: none; border-color: transparent; }
+      .ch-color[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); }
+      .ch-text {
+        width: 190px; height: 32px; margin-right: 6px; padding: 0 9px;
+        border: 1px solid var(--border-strong); border-radius: 6px;
+        background: var(--bg); color: var(--text-strong); font-size: 14px;
+      }
+      .ch-done { display: none; }
+      .ch-toast {
+        position: absolute; z-index: 4; left: 50%; bottom: 44px; transform: translateX(-50%);
+        display: flex; gap: 12px; padding: 7px 13px; border-radius: var(--radius);
+        background: var(--text-strong); color: var(--on-strong); font-size: 13px; line-height: 1.5;
+        white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-md);
+      }
+      .ch-toast button {
+        padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600;
+        text-decoration: underline; text-underline-offset: 2px; cursor: pointer; pointer-events: auto;
+      }
+      /* "Full chart" on the cards that show a stock or an index: at the right
+         end of the range buttons. */
+      .stock-detail-controls { display: flex; }
+      :is(.card, .ch-msg) .ch-open {
+        display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; padding: 6px 11px;
+        border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);
+        color: var(--text); font-size: 14px; font-weight: 500; line-height: 18px; white-space: nowrap; cursor: pointer;
+      }
+      :is(.card, .ch-msg) .ch-open:hover { background: var(--surface-hover); color: var(--text-strong); }
+      @media (max-width: 1240px) {
+        .card .ch-open { justify-content: center; min-width: 32px; padding: 6px 0; }
+        .ch-open span { display: none; }
+      }
+      .ch-open .ico { width: 15px; height: 15px; }
+      .kpi[data-chart] { cursor: pointer; }
+      .kpi[data-chart]:hover { border-color: var(--border-strong); background: var(--surface); }
+      /* Little height (a laptop with toolbars, a phone on its side). */
+      @media (max-height: 720px) and (min-width: 721px) {
+        .ch-tools { padding-top: 3px; padding-bottom: 3px; gap: 0; }
+        .ch-tools .ch-btn { height: 32px; }
+        .ch-sep { margin: 2px 0; }
+      }
+      @media (max-height: 620px) and (min-width: 721px) { .ch-tools .ch-btn { height: 30px; } }
+      @media (max-height: 500px) {
+        .on-chart .site-header { display: none; }
+        .ch-top { min-height: 44px; }
+        .ch-legend { display: flex; }
+        .ch-legend .wl-line b { display: none; }
+      }
+
       /* ═══════════════════ Responsive ═══════════════════ */
       @media (max-width: 1279px) {
         .hdr-inner { gap: 30px; }
@@ -1929,6 +2093,72 @@
           border: 1px solid var(--border); border-radius: 999px; background: none;
           color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
         }
+
+        /* Header search: the magnifier alone. Signed in, it takes the place
+           of the theme button (the theme is in Settings too), so the regime
+           pill keeps its room; signed out, narrow phones close up a little so
+           the name isn't cut. */
+        .hdr-actions:has(.auth-avatar-btn) .theme-toggle { display: none; }
+        @media (max-width: 389px) {
+          .hdr-actions { gap: 6px; }
+          .hdr-actions :is(.icon-btn, .hdr-search) { width: 34px; min-width: 34px; }
+          .auth-signin { padding: 0 10px; }
+        }
+        @media (max-width: 340px) { .install-wrap { display: none; } }
+        .hdr-search { width: 36px; height: 36px; padding: 0; justify-content: center; background: var(--bg); color: var(--text); }
+        .hdr-search > :not(.ico) { display: none; }
+        .find-dialog { margin-top: max(12px, env(safe-area-inset-top)); }
+
+        /* Chart page: stock, timeframes, numbers, chart, then the tools in one
+           row that scrolls sideways above the tab bar. */
+        .on-chart .wrap { padding-bottom: calc(59px + env(safe-area-inset-bottom)); }
+        .ch-top { flex-wrap: wrap; gap: 0; padding: 3px max(8px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); }
+        /* One row: arrows without room beside a long price wrap out of sight. */
+        .ch-head { flex: 1 0 100%; flex-wrap: wrap; align-content: flex-start; height: 38px; overflow: hidden; }
+        .ch-id { gap: 8px; margin-left: 8px; max-width: calc(100% - 44px); }
+        .ch-name { display: none; }
+        .ch-sym, .ch-price { font-size: 18px; }
+        .ch-chg { font-size: 13.5px; }
+        .ch-top .ch-btn { width: 36px; }
+        .ch-tfs { flex: 1 0 100%; gap: 2px; padding: 0 2px 0 6px; }
+        .ch-tfs button { flex: 1 1 0; padding: 6px 0; font-size: 13.5px; }
+        .ch-legend { padding: 0 0 5px 4px; }
+        .ch-legend > div { --row: 20px; }
+        /* Prices that don't fit push out the date first, then the open. */
+        .ch-legend .wl-bar { flex-flow: row-reverse wrap; height: 21px; padding-right: 8px; }
+        .ch-legend .wl-bar > :nth-child(1) { order: 5; }
+        .ch-legend .wl-bar > :nth-child(2) { order: 4; }
+        .ch-legend .wl-bar > :nth-child(3) { order: 3; }
+        .ch-legend .wl-bar > :nth-child(4) { order: 2; }
+        .ch-legend .wl-bar > :nth-child(5) { order: 1; }
+        .ch-main { flex-direction: column-reverse; }
+        .ch-tools {
+          flex-direction: row; gap: 3px; height: 47px; padding: 0 8px;
+          border: 0; border-top: 1px solid var(--border);
+          overflow: auto hidden; touch-action: pan-x;
+        }
+        .ch-tools .ch-btn { width: 40px; }
+        .ch-sep { width: 1px; height: 22px; margin: 0 5px; }
+        .ch-style {
+          top: auto; bottom: 0; left: 0; right: 0; height: 47px; padding: 0 8px;
+          justify-content: space-between; border-width: 1px 0 0; border-radius: 0; box-shadow: none;
+        }
+        .ch-style .ch-btn { width: 36px; height: 40px; }
+        .ch-text { flex: 1 1 60px; width: 60px; height: 36px; font-size: 16px; }
+        .ch-style:has(.ch-text:focus) .ch-color { display: none; }
+        .ch-done { display: inline-flex; }
+        .stock-detail-controls { flex-wrap: nowrap; gap: 2px; }
+        .stock-detail-controls button { flex: 1 1 0; padding: 6px 0; }
+        .card .ch-open { min-width: 34px; min-height: 34px; }
+        /* On its side: the stock and the timeframes share a row, and so do
+           the numbers; the tab bar is away with the header. */
+        @media (max-height: 500px) {
+          .on-chart .wrap { padding-bottom: 0; }
+          .ch-top { flex-wrap: nowrap; }
+          .ch-head { flex: 1 1 0; }
+          .ch-tfs { flex: none; }
+          .ch-tfs button { padding: 6px 10px; }
+        }
       }
     </style>
   </head>
@@ -2000,6 +2230,10 @@
             <span class="live-status" id="live-status" data-state="loading" title="Checking data freshness…"><span class="dot" aria-hidden="true"></span><span class="ls-text">Connecting</span></span>
           </div>
           <div class="hdr-actions">
+            <button type="button" class="hdr-search" id="hdr-search" aria-label="Search stocks, indexes and crypto" title="Search">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+              <span>Search</span><kbd>/</kbd>
+            </button>
             <span class="install-wrap" id="install-link-wrap" hidden><a href="#" id="install-link" class="icon-btn install-link" title="Install app" aria-label="Install app"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/></svg></a></span>
             <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Switch theme" title="Switch theme">
               <svg class="ico i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -2024,9 +2258,9 @@
 
         <div class="overview-grid grid-prediction">
           <section class="kpi-row" aria-label="Market summary">
-            <div class="kpi" id="kpi-spx"><div class="kpi-label">S&amp;P 500</div><div class="kpi-value">—</div><div class="kpi-sub">Loading…</div></div>
-            <div class="kpi" id="kpi-ndq"><div class="kpi-label">Nasdaq</div><div class="kpi-value">—</div><div class="kpi-sub">Loading…</div></div>
-            <div class="kpi" id="kpi-vix"><div class="kpi-label">VIX</div><div class="kpi-value">—</div><div class="kpi-sub">Loading…</div></div>
+            <div class="kpi" id="kpi-spx" data-chart="^GSPC" role="link" tabindex="0"><div class="kpi-label">S&amp;P 500</div><div class="kpi-value">—</div><div class="kpi-sub">Loading…</div></div>
+            <div class="kpi" id="kpi-ndq" data-chart="^IXIC" role="link" tabindex="0"><div class="kpi-label">Nasdaq</div><div class="kpi-value">—</div><div class="kpi-sub">Loading…</div></div>
+            <div class="kpi" id="kpi-vix" data-chart="^VIX" role="link" tabindex="0"><div class="kpi-label">VIX</div><div class="kpi-value">—</div><div class="kpi-sub">Loading…</div></div>
             <div class="kpi" id="kpi-fg"><div class="kpi-label">Fear &amp; Greed</div><div class="kpi-value">—</div><div class="kpi-sub">Loading…</div></div>
           </section>
 
@@ -2185,6 +2419,7 @@
                 <button data-range="1y" class="active">1Y</button>
                 <button data-range="2y">2Y</button>
                 <button data-range="5y">5Y</button>
+                <button type="button" class="ch-open" data-chart="stock" aria-label="Full chart" title="Full chart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19 5l-6.5 6.5M10 19.5H4.5V14M5 19l6.5-6.5"/></svg><span>Full chart</span></button>
               </div>
               <div id="stock-detail-chart"></div>
             </div>
@@ -2246,6 +2481,7 @@
                 <button type="button" data-range="5y">5Y</button>
                 <button type="button" data-range="all">All</button>
               </span>
+              <button type="button" class="ch-open" data-chart="index" aria-label="Full chart" title="Full chart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19 5l-6.5 6.5M10 19.5H4.5V14M5 19l6.5-6.5"/></svg><span>Full chart</span></button>
             </span>
           </h2>
           <div class="index-detail-chart-wrap">
@@ -2457,6 +2693,7 @@
               <button data-tf="d1y" class="active">1D · 1Y</button>
               <button data-tf="d2y">1D · 2Y</button>
               <button data-tf="w1">Weekly</button>
+              <button type="button" class="ch-open" data-chart="watchlist" aria-label="Full chart" title="Full chart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19 5l-6.5 6.5M10 19.5H4.5V14M5 19l6.5-6.5"/></svg><span>Full chart</span></button>
             </div>
             <div class="wl-detail-chart-wrap">
               <div class="wl-bar" id="wl-bar"></div>
@@ -2567,6 +2804,50 @@
           </div>
         </div>
       </div>
+      </section>
+
+      <!-- ============== Chart (#chart/NVDA): full screen, opened from the search
+           box or a card's "Full chart" button; no tab of its own ============== -->
+      <section class="page ch-page" data-page="chart" aria-labelledby="ch-sym">
+        <div class="ch-top">
+          <div class="ch-head">
+            <button type="button" class="ch-btn" id="ch-back" aria-label="Back" title="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5"/><path d="M11 5l-7 7 7 7"/></svg></button>
+            <div class="ch-id">
+              <h1 class="ch-sym" id="ch-sym"></h1>
+              <span class="ch-name" id="ch-name"></span>
+              <span class="ch-price" id="ch-price"></span>
+              <span class="ch-chg" id="ch-chg"></span>
+            </div>
+            <button type="button" class="ch-btn" id="ch-add" hidden></button>
+            <span class="ch-walk">
+              <button type="button" class="ch-btn" id="ch-prev" aria-label="Previous in the watchlist" title="Previous in the watchlist" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+              <button type="button" class="ch-btn" id="ch-next" aria-label="Next in the watchlist" title="Next in the watchlist" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            </span>
+          </div>
+          <div class="ch-tfs" id="ch-tfs" role="group" aria-label="Timeframe">
+            <button type="button" data-tf="30m">30M</button>
+            <button type="button" data-tf="1h">1H</button>
+            <button type="button" data-tf="1d">1D</button>
+            <button type="button" data-tf="1w">1W</button>
+            <button type="button" data-tf="1m">1M</button>
+            <button type="button" class="ch-log" id="ch-log" title="Logarithmic prices">Log</button>
+          </div>
+        </div>
+        <div class="ch-legend">
+          <div class="wl-bar" id="ch-bar"></div>
+          <div class="wl-lines" id="ch-lines" role="group" aria-label="Moving averages"></div>
+        </div>
+        <div class="ch-main" id="ch-main">
+          <div class="ch-tools" id="ch-tools" role="toolbar" aria-label="Drawing tools"></div>
+          <div class="ch-box" id="ch-box">
+            <div class="ch-canvas" id="ch-canvas"></div>
+            <div class="wl-vol-note" id="ch-vol"></div>
+            <button type="button" class="ch-btn ch-now" id="ch-now" aria-label="To the latest candle" title="To the latest candle" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6"/><path d="M13 6l6 6-6 6"/></svg></button>
+            <div class="ch-msg" id="ch-msg" role="status" hidden></div>
+            <div class="ch-toast" id="ch-toast" role="status" hidden></div>
+          </div>
+          <div class="ch-style" id="ch-style" role="toolbar" aria-label="Look of the drawing" hidden></div>
+        </div>
       </section>
 
       <div class="footer">
@@ -3501,10 +3782,9 @@
         // the list, so a made-up ticker never becomes an empty row.
         const _symCache = new Map();
         async function _symLookup(q, resolve, kind) {
-          const assets = kind === "assets";
-          const key = (assets ? "a" : "") + (resolve ? "r:" : "s:") + q.toLowerCase();
+          const key = `${kind || "stocks"} ${resolve ? "r" : "s"} ${q.toLowerCase()}`;
           if (_symCache.has(key)) return _symCache.get(key);
-          const resp = await fetch(`${window.API_BASE||""}/api/symbol-search?q=${encodeURIComponent(q)}${resolve ? "&resolve=1" : ""}${assets ? "&kind=assets" : ""}`);
+          const resp = await fetch(`${window.API_BASE||""}/api/symbol-search?q=${encodeURIComponent(q)}${resolve ? "&resolve=1" : ""}${kind ? `&kind=${kind}` : ""}`);
           if (!resp.ok) throw new Error(String(resp.status));
           const data = await resp.json();
           if ((data.results || []).length || data.exact) _symCache.set(key, data);
@@ -3844,7 +4124,7 @@
                        `<div style="font-weight:600;color:var(--text-strong);">${label}: ${Number(p.data).toFixed(2)}</div>`;
               },
             }),
-            grid: { left: 54, right: 16, top: 18, bottom: 30 },
+            grid: { left: Math.max(...closes) > 9e4 ? 62 : 54, right: 16, top: 18, bottom: 30 },
             xAxis: {
               type: "category", data: dates,
               axisLine: { lineStyle: { color: T.axis } },
@@ -3991,11 +4271,11 @@
         function initStockDetail() {
           const root = document.getElementById("stock-detail-controls");
           if (!root) return;
-          root.querySelectorAll("button").forEach(btn => {
+          root.querySelectorAll("[data-range]").forEach(btn => {
             btn.addEventListener("click", () => {
               const r = btn.getAttribute("data-range") || "1y";
               currentStockRange = r;
-              root.querySelectorAll("button").forEach(b => b.classList.toggle("active", b === btn));
+              root.querySelectorAll("[data-range]").forEach(b => b.classList.toggle("active", b === btn));
               if (currentStockSymbol) {
                 loadStockDetail(currentStockSymbol, currentStockName, currentStockFullName);
               }
@@ -5151,6 +5431,7 @@
             renderWatchlistTable();
             renderWatchlistFocus();
             renderTradePlan();
+            window.kbChart.syncList();
             // Refresh the currently-selected detail row inline.
             if (wlCurrentSymbol) {
               const r = (wlData.rows || []).find(r => r.symbol === wlCurrentSymbol);
@@ -6474,19 +6755,21 @@
         window.addWatchlistSymbol = addWatchlistSymbol;
 
         // ---- Tab navigation ----
-        const TAB_IDS = ["prediction", "watchlist", "market", "global", "signals"];
+        // "chart" has no tab: its address names the stock (#chart/NVDA).
+        const TAB_IDS = ["prediction", "watchlist", "market", "global", "signals", "chart"];
         const DEFAULT_TAB = "prediction";
         let currentTab = null;
 
         // push: the user picked the tab, so it opens from its top.
-        function switchTab(name, push) {
+        function switchTab(address, push) {
+          let [name, stock] = address.split("/");
           if (!TAB_IDS.includes(name)) name = DEFAULT_TAB;
           const changed = name !== currentTab;
           currentTab = name;
           // Each pick is a step in the browser's history, so Back returns to
           // the tab being left. It comes before the page changes: that's when
           // the browser notes the scroll position to go back to.
-          if (push && changed) history.pushState(null, "", `#${name}`);
+          if (push && changed) history.pushState({ inside: true }, "", name === "chart" ? `#${address}` : `#${name}`);
           document.querySelectorAll(".tab-btn").forEach(btn => {
             const isActive = btn.dataset.tab === name;
             btn.classList.toggle("active", isActive);
@@ -6495,6 +6778,10 @@
           document.querySelectorAll(".page").forEach(pg => {
             pg.classList.toggle("active", pg.dataset.page === name);
           });
+          const full = name === "chart";
+          document.documentElement.classList.toggle("on-chart", full);
+          document.querySelector(".site-header").classList.toggle("is-stuck", full || window.scrollY > 28);
+          if (full) window.kbChart.show(stock); else document.title = "kiwiboard";
           if (push) window.scrollTo(0, 0);
           if (!changed) return;
           // ECharts/Chart.js need a resize after the page becomes visible
@@ -6526,6 +6813,7 @@
               watchlist: [loadWatchlist, loadWatchlistChart, loadMarketTiming, loadSignalRecord, loadMarketScan],
               global: [loadWorldIndices],
               market: [loadMarketOverview, loadMarketNews, loadStockPane],
+              chart: [loadWatchlist],
             }[name] || []),
           ];
         }
@@ -6549,7 +6837,7 @@
           fromAddress();
           // Desktop: the header row shrinks once the page scrolls (see .site-header).
           const header = document.querySelector(".site-header");
-          const stick = () => header.classList.toggle("is-stuck", window.scrollY > 28);
+          const stick = () => header.classList.toggle("is-stuck", window.scrollY > 28 || currentTab === "chart");
           window.addEventListener("scroll", stick, { passive: true });
           stick();
         }
@@ -7315,7 +7603,7 @@
         const nonce = hex(crypto.getRandomValues(new Uint8Array(32)));
         const state = hex(crypto.getRandomValues(new Uint8Array(16)));
         const hashed = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce))));
-        localStorage.setItem(DIRECT_KEY, JSON.stringify({ state, nonce, tab: /^[a-z]+$/.test(tab) ? tab : "prediction", at: Date.now() }));
+        localStorage.setItem(DIRECT_KEY, JSON.stringify({ state, nonce, tab: /^[a-z]+(\/[A-Za-z0-9.=^%-]{1,20})?$/.test(tab) ? tab : "prediction", at: Date.now() }));
         const params = {
           client_id: GOOGLE_CLIENT_ID,
           redirect_uri: location.origin + "/auth/callback",
@@ -7361,6 +7649,7 @@
         if (!st.client) return;
         // Signing out also stops alerts on this device for this account.
         try { if (window.ptAlerts) await window.ptAlerts.beforeSignOut(); } catch (e) {}
+        try { await window.ptDrawings.beforeSignOut(); } catch (e) {}
         try { await st.client.auth.signOut(); } catch (e) {}
       }
 
@@ -7777,7 +8066,7 @@
         secDanger.hidden = false;
         secDanger.innerHTML = `<h4 class="st-h" id="st-danger-h">Delete account</h4>
           <div class="ad-row">
-            <div><div class="ad-sub">Permanently deletes your sign-in, your watchlist, alert settings and registered devices. This can't be undone.</div></div>
+            <div><div class="ad-sub">Permanently deletes your sign-in, your watchlist, chart drawings, alert settings and registered devices. This can't be undone.</div></div>
             <button type="button" class="ad-btn danger" id="st-del-start">Delete account</button>
           </div>
           <div class="st-confirm" id="st-del-confirm" hidden>
@@ -7814,6 +8103,7 @@
           const data = await resp.json().catch(() => ({}));
           if (!resp.ok || !data.deleted) throw new Error(data.error || "HTTP " + resp.status);
           accountDeleted = true;
+          window.ptDrawings.forget(a.user.id);
           try { await a.client.auth.signOut({ scope: "local" }); } catch (e) {}
           renderAll();
         } catch (e) {
@@ -7967,6 +8257,1397 @@
           choiceChanged();
         },
       };
+    })();
+    </script>
+
+    <!-- ── Search (header box, "/" or ⌘K): anything with a chart ── -->
+    <dialog class="find-dialog" id="find-dialog" aria-label="Search">
+      <div class="find-box">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="find-input" type="text" placeholder="Stock, index, crypto or futures" maxlength="40" enterkeyhint="go"
+          role="combobox" aria-label="Stock, index, crypto or futures" aria-autocomplete="list" aria-controls="find-list" aria-expanded="true"
+          autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+        <button type="button" class="find-x" id="find-x" aria-label="Close">&times;</button>
+      </div>
+      <div class="find-list" id="find-list" role="listbox" aria-label="Matches"></div>
+    </dialog>
+
+    <!-- ── Chart page (#chart/NVDA) and the header's search box ─────────────
+         Candles, EMAs and volume are KLineChart (Apache-2.0), loaded the
+         first time the page opens. The drawings are our own: the library
+         lends its canvas through one overlay, and the pointer is read before
+         the library sees it. So a line can be caught with a finger, snaps to
+         the candles, and stays on its dates from one timeframe to the next.
+         They are kept on this device or, signed in, in Supabase
+         (chart_drawings), straight from the browser: drawing costs no Worker
+         requests. -->
+    <script>
+    (() => {
+      const LIB = "https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js";
+      const LIB_SRI = "sha384-xkC4/84Bj5cSxBeqZuaHxfU6OGkQpaAtTHc5gwE/kJd4vt7vRtFvslHtVTEq11Zl";
+      const $ = (id) => document.getElementById(id);
+      const page = document.querySelector('[data-page="chart"]');
+      const box = $("ch-box"), view = $("ch-canvas"), toolBar = $("ch-tools"), styleBar = $("ch-style");
+      const SYMBOL = /^[A-Z0-9^][A-Z0-9.=^-]{0,14}$/;
+      const TFS = {   // the library's name for each timeframe, and a candle's length in seconds
+        "30m": { type: "minute", span: 30, secs: 1800 },
+        "1h": { type: "hour", span: 1, secs: 3600 },
+        "1d": { type: "day", span: 1, secs: 86400 },
+        "1w": { type: "week", span: 1, secs: 7 * 86400 },
+        "1m": { type: "month", span: 1, secs: 31 * 86400 },
+      };
+      const EMAS = [8, 21, 50];
+      const CANDLES = "candle_pane", VOLUME = "volume_pane";
+      const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+      const coarse = window.matchMedia("(pointer: coarse)");
+      const onPage = () => currentTab === "chart";
+      const user = () => (window.ptAuth && window.ptAuth.user) || null;
+      const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+      const writeJson = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } };
+
+      // What was last chosen, on this device.
+      const prefs = { sym: "SPY", tf: "1d", log: false, off: [], snap: true, looks: {}, recent: [], ...readJson("kb.chart") };
+      if (!own(TFS, prefs.tf)) prefs.tf = "1d";
+      if (!SYMBOL.test(prefs.sym)) prefs.sym = "SPY";
+      const keepPrefs = () => writeJson("kb.chart", prefs);
+
+      // A key that belongs to an input method: Enter there takes the characters
+      // it offers (Safari reports it as key 229 only).
+      const composing = (ev) => ev.isComposing || ev.keyCode === 229;
+
+      const ico = (paths) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+      const button = (attrs, name, paths) => `<button type="button" class="ch-btn" ${attrs} aria-label="${name}" title="${name}">${ico(paths)}</button>`;
+      const TRASH = '<path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l.9 12.5h9.2L17.5 7"/>';
+      const EYE = '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>';
+      const CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+
+      // ═════ Prices ═════
+      let sym = "";              // the stock asked for
+      let info = null;           // the answer on screen
+      let bars = [];             // its candles, in the library's form
+      let onBar = null;          // hands the library a new or changed candle
+      let asked = 0;
+      const answers = new Map(); // "NVDA 1d" → { at, data }, the last few
+
+      let lib = null;
+      function loadLib() {
+        return lib || (lib = new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = LIB; s.integrity = LIB_SRI; s.crossOrigin = "anonymous";
+          s.onload = resolve;
+          s.onerror = () => { lib = null; s.remove(); reject(new Error("could not load " + LIB)); };
+          document.head.appendChild(s);
+        }));
+      }
+
+      async function load() {
+        const key = `${sym} ${prefs.tf}`, my = ++asked;
+        const had = answers.get(key);
+        if (!had) { head({ symbol: sym }); say(chart ? "" : "Loading…"); view.classList.add("is-loading"); }
+        else {
+          if (had.data !== info) show(had.data);
+          else { head(info); say(""); view.classList.remove("is-loading"); }   // back before the other stock's answer came
+          if (Date.now() - had.at < FRESH_MS) return;
+        }
+        let data = null;
+        try {
+          const [resp] = await Promise.all([
+            fetch(`${window.API_BASE || ""}/api/bars?symbol=${encodeURIComponent(sym)}&tf=${prefs.tf}`),
+            loadLib(),
+          ]);
+          if (resp.ok) data = await resp.json();
+        } catch (e) { /* offline: what's on screen stays */ }
+        if (my !== asked) return;   // another stock or timeframe was picked meanwhile
+        if (!data) {
+          if (!had) { clear(); say("Couldn't load the prices.", true); }
+          return;
+        }
+        answers.delete(key);
+        answers.set(key, { at: Date.now(), data });
+        if (answers.size > 20) answers.delete(answers.keys().next().value);
+        show(data);
+      }
+
+      function show(data) {
+        const same = info && info.symbol === data.symbol && info.tf === data.tf;
+        info = data;
+        head(data);
+        if (!data.bars.length) { clear(); say(`No prices for ${data.label}.`); return; }
+        say("");
+        view.classList.remove("is-loading");
+        const next = data.bars.map(([t, open, high, low, close, volume]) => ({ timestamp: t * 1000, open, high, low, close, volume }));
+        setZone(data.tz);
+        if (same && onBar && bars.length) {   // a refresh: only the newest candles changed
+          const from = bars[bars.length - 1].timestamp;
+          next.filter((b) => b.timestamp >= from).forEach((b) => onBar(b));
+          bars = chart.getDataList();
+          setTimes();
+        } else {
+          bars = next;
+          setTimes();
+          if (!chart) create();
+          chart.setTimezone(data.tz);
+          const { type, span } = TFS[data.tf];
+          chart.setPeriod({ type, span });
+          chart.setSymbol({ ticker: data.symbol, pricePrecision: data.dp, volumePrecision: 0 });
+          if (leftAt !== null) leftAt = AHEAD() / chart.getBarSpace().bar;
+          setVolume(next.some((b) => b.volume));
+        }
+        if (doc.sym !== data.symbol) { openDoc(data.symbol); pull(); }
+        showBar(null);
+        setTimeout(() => { if (info === data) showBar(null); }, 0);   // the EMAs are worked out by then
+        showNow();
+        draw();
+      }
+
+      // Nothing to show for this stock.
+      function clear() {
+        info = null; bars = []; onBar = null;
+        view.classList.remove("is-loading");
+        if (chart) { window.klinecharts.dispose(view); chart = store = yAxis = pane = leftAt = null; volumeOn = false; laid = ""; }
+        openDoc("");
+        $("ch-bar").textContent = $("ch-lines").textContent = $("ch-vol").textContent = "";
+        $("ch-now").hidden = true;
+      }
+
+      function say(text, retry) {
+        const el = $("ch-msg");
+        el.hidden = !text;
+        el.textContent = text;
+        if (!retry) return;
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "ch-open"; b.style.margin = 0; b.textContent = "Try again";
+        b.addEventListener("click", load);
+        el.append(b);
+      }
+
+      // The top row. Until the answer is here, the symbol alone.
+      function head(d) {
+        const label = d.label || d.symbol.replace(/^\^|-USD$|=[FX]$/g, "");
+        $("ch-sym").textContent = label;
+        $("ch-name").textContent = $("ch-name").title = d.name && d.name !== label ? d.name : "";
+        $("ch-price").textContent = d.price == null ? "" : number(d.dp).format(d.price);
+        const chg = $("ch-chg");
+        chg.textContent = d.chg_pct == null ? "" : _wlFmtPct(d.chg_pct);
+        // Crypto is quoted over 24 hours; its day's candle starts at 00:00 UTC.
+        chg.className = "ch-chg " + _wlChgClass(d.chg_pct) + (/-USD$/.test(d.symbol) ? " is-24h" : "");
+        if (onPage()) document.title = `${label} · kiwiboard`;
+        document.querySelectorAll("#ch-tfs [data-tf]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tf === prefs.tf);
+          b.setAttribute("aria-pressed", String(b.dataset.tf === prefs.tf));
+        });
+        if (d.bars && d.bars.length) {
+          prefs.recent = [[d.symbol, label, d.name || ""], ...prefs.recent.filter((r) => r[0] !== d.symbol)].slice(0, 6);
+          keepPrefs();
+        }
+        syncList();
+      }
+
+      const numbers = {};
+      function number(dp) {
+        return numbers[dp] || (numbers[dp] = new Intl.NumberFormat("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+      }
+      const price = (v) => number(info ? info.dp : 2).format(v);
+      // The rows of numbers on a phone: no cents from 10,000 up, and the zeros
+      // of a tiny price counted, as crypto sites do (0.000003253 → 0.0₅3253).
+      const brief = (v) => (!_isPhone() ? price(v) : Math.abs(v) >= 1e4 ? number(0).format(v)
+        : price(v).replace(/^0\.(0{4,})(?=\d)/, (_, zeros) => "0.0" + String.fromCharCode(0x2080 + zeros.length)));
+      const round = (v) => Number(v.toFixed(info.dp));
+
+      // Dates are the exchange's.
+      let clock = null, zone = "";
+      function setZone(tz) {
+        if (tz === zone) return;
+        zone = tz;
+        clock = new Intl.DateTimeFormat("sv-SE", { timeZone: tz, dateStyle: "short", timeStyle: "short" });   // 2026-12-22 09:30
+      }
+      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      function dateOf(ms) {
+        const [y, m, d, h, min] = clock.format(ms).split(/\D/).map(Number);
+        const day = Date.UTC(y, m - 1, d) / 86400000;
+        return { y, m, d, h, min, day, week: Math.floor((day + 3) / 7), wd: (day + 3) % 7 };   // from Monday, 0
+      }
+      const two = (n) => String(n).padStart(2, "0");
+      function barDate(ms, short) {
+        const t = dateOf(ms), month = MONTHS[t.m - 1];
+        if (info.tf === "1m") return `${month} ${t.y}`;
+        if (short && TFS[info.tf].secs >= 86400 && t.y === dateOf(Date.now()).y) return `${month} ${t.d}`;
+        return `${month} ${t.d}, ${TFS[info.tf].secs < 86400 ? `${two(t.h)}:${two(t.min)}` : t.y}`;
+      }
+
+      // ═════ Time ↔ candle ═════
+      // Drawings store times. Among the candles a time belongs to the one it
+      // falls in; ahead of the last one, the coming weeks are taken to trade
+      // at the hours of the last week (months: of the last year); before the
+      // first one, candles are taken to be evenly spaced.
+      let T0 = [], cycle = null, gap = 1;
+      function setTimes() {
+        T0 = bars.map((b) => b.timestamp / 1000);
+        const last = T0.length - 1;
+        const { secs } = TFS[info.tf];
+        gap = last > 0 ? (T0[last] - T0[0]) / last : secs;
+        const from = info.tf === "1m" ? last - 12 : floor(T0[last] - 7 * 86400 + Math.min(secs / 2, 5400));
+        cycle = from >= 0 && from < last
+          ? { from, n: last - from, secs: info.tf === "1m" ? T0[last] - T0[from] : 7 * 86400 } : null;
+        parts.clear(); apartBy = [];
+        lowest = Math.min(...bars.map((b) => (b.low > 0 ? b.low : Infinity)));
+      }
+      // The last candle that started by t (−1: none).
+      function floor(t) {
+        let lo = 0, hi = T0.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (T0[mid] <= t) lo = mid + 1; else hi = mid; }
+        return lo - 1;
+      }
+      function timeOf(i) {
+        const last = T0.length - 1, k = i - last;
+        if (i < 0) return Math.round(T0[0] + i * gap);
+        if (k <= 0) return T0[Math.round(i)];
+        if (!cycle) return Math.round(T0[last] + k * gap);
+        return T0[cycle.from + k % cycle.n] + (Math.floor(k / cycle.n) + 1) * cycle.secs;
+      }
+      function indexOf(t) {
+        const last = T0.length - 1;
+        if (t < T0[0]) return (t - T0[0]) / gap;
+        if (t < timeOf(last + 1)) {
+          const i = floor(t);
+          // In a gap (a week's Monday was a holiday): the next candle.
+          return i < last && t >= T0[i] + TFS[info.tf].secs ? i + 1 : i;
+        }
+        if (!cycle) return last + Math.round((t - T0[last]) / gap);
+        const weeks = Math.floor((t - T0[last]) / cycle.secs);
+        let k = weeks * cycle.n + cycle.n;
+        while (k > 1 && timeOf(last + k) > t) k--;
+        return last + k;
+      }
+
+      // ── The dates under the chart ──
+      // From the densest step to the widest: does a label belong at b, the
+      // candle after a? The first step whose labels have enough room is
+      // taken; where two still come close, the bigger change of date stays.
+      const STEPS = [
+        ...[1, 2, 3, 6, 12].map((n) => (a, b) => b.day !== a.day || (b.h !== a.h && b.h % n === 0)),
+        (a, b) => b.day !== a.day,
+        (a, b) => b.day !== a.day && (b.wd % 2 === 0 || b.week !== a.week || b.m !== a.m),
+        (a, b) => b.week !== a.week || b.m !== a.m,
+        (a, b) => b.m !== a.m || (a.d < 15 && b.d >= 15),
+        (a, b) => b.m !== a.m,
+        (a, b) => b.m !== a.m && Math.ceil(b.m / 3) !== Math.ceil(a.m / 3),
+        ...[1, 2, 5, 10, 20].map((n) => (a, b) => Math.floor(b.y / n) !== Math.floor(a.y / n)),
+      ];
+      const parts = new Map();    // candle → its date; and how many candles apart each step's labels are
+      let apartBy = [];
+      function partsOf(i) {
+        if (!parts.has(i)) parts.set(i, dateOf(timeOf(i) * 1000));
+        return parts.get(i);
+      }
+      function dateTicks({ range, bounding, defaultTicks }) {
+        if (!T0.length) return defaultTicks;
+        const width = chart.getBarSpace().bar, room = _isPhone() ? 62 : 84;
+        let k = 0;
+        for (; k < STEPS.length - 1; k++) {
+          if (apartBy[k] === undefined) {
+            let n = 0;
+            const from = Math.max(1, T0.length - 1500);
+            for (let i = from; i < T0.length; i++) if (STEPS[k](partsOf(i - 1), partsOf(i))) n++;
+            apartBy[k] = (T0.length - from) / Math.max(n, 1);
+          }
+          if (apartBy[k] * width >= room) break;
+        }
+        const near = Math.ceil(room * 0.7 / width), out = [];
+        for (let i = Math.floor(range.from) - 2 * near; i <= range.to + near; i++) {
+          const a = partsOf(i - 1), b = partsOf(i);
+          if (!STEPS[k](a, b)) continue;
+          const rank = b.y !== a.y ? 3 : b.m !== a.m ? 2 : b.day !== a.day ? 1 : 0;
+          const text = [`${two(b.h)}:${two(b.min)}`, `${MONTHS[b.m - 1]} ${b.d}`, MONTHS[b.m - 1], String(b.y)][rank];
+          const before = out[out.length - 1];
+          if (before && i - before.i < near) { if (before.rank >= rank) continue; out.pop(); }
+          out.push({ i, rank, text, coord: X(i), value: timeOf(i) * 1000 });
+        }
+        return out.filter((t) => t.coord > 14 && t.coord < bounding.width - 16);   // none cut off
+      }
+
+      // ═════ The chart ═════
+      let chart = null, store = null, yAxis = null, pane = null, volumeOn = false, tick = 0;
+      let leftAt = null;   // while another page is open: how many candles' room there was after the last one
+      const AHEAD = () => (_isPhone() ? 36 : 96);   // room to draw ahead, in pixels
+      const X = (i) => store.dataIndexToCoordinate(i), atX = (x) => store.coordinateToDataIndex(x);
+      const Y = (v) => (prefs.log && v <= 0 ? NaN : yAxis.convertToPixel(v)), atY = (y) => yAxis.convertFromPixel(y);
+      // A log axis of our own: the library's takes the logarithm of the price
+      // plus one, which flattens everything below a few dollars. What isn't
+      // above zero (oil in April 2020) goes to the lowest price that is.
+      let lowest = 1;
+      const toLog = (v) => Math.log10(v > 0 ? v : lowest), fromLog = (v) => 10 ** v;
+      const LOG_AXIS = {
+        name: "kbLog", minSpan: () => 0.001,
+        valueToRealValue: toLog, displayValueToRealValue: toLog, realValueToValue: fromLog, realValueToDisplayValue: fromLog,
+        createRange: ({ defaultRange: r }) => {
+          const realFrom = toLog(r.from), realTo = toLog(r.to);
+          return { ...r, realFrom, realTo, realRange: realTo - realFrom };
+        },
+        // Round prices, about as far apart from each other all the way up.
+        createTicks: ({ range: { realFrom, realTo, realRange }, bounding: { height } }) => {
+          const out = [], far = 10 ** (36 * realRange / height) - 1, unit = 10 ** info.dp;
+          for (let v = 10 ** realFrom; out.length < 60;) {
+            const by = v * far, size = 10 ** Math.floor(Math.log10(by));
+            const step = [1, 2, 2.5, 5, 10, 20, 50, 100].map((m) => m * size)
+              .find((m) => m >= by * 0.999 && Math.abs(m * unit - Math.round(m * unit)) < 1e-6) || 1 / unit;
+            v = Math.ceil((v + by * 0.75) / step - 1e-9) * step;
+            const y = Math.round((1 - (toLog(v) - realFrom) / realRange) * height);
+            if (v >= 10 ** realTo || y < 12) break;
+            if (y < height - 8) out.push({ value: v, coord: y, text: price(v) });
+          }
+          return out;
+        },
+      };
+      const draw = () => { if (chart) chart.overrideOverlay({ id: "kb", extendData: ++tick }); };
+
+      function look() {
+        const T = _tc(), phone = _isPhone();
+        const text = { color: T.muted, size: phone ? 11 : 12, family: T.font };
+        const tag = {
+          color: T.bg, backgroundColor: T.body, borderSize: 0, borderRadius: 2, size: phone ? 11 : 12, family: T.font,
+          paddingLeft: 5, paddingRight: 5, paddingTop: 3, paddingBottom: 3,
+        };
+        const cross = { line: { color: T.faint, dashedValue: [4, 4] }, text: tag };
+        return {
+          grid: { horizontal: { color: T.grid, style: "solid" }, vertical: { show: false } },
+          candle: {
+            bar: {
+              upColor: T.bull, downColor: T.bear, noChangeColor: T.muted,
+              upBorderColor: T.bull, downBorderColor: T.bear, noChangeBorderColor: T.muted,
+              upWickColor: T.bull, downWickColor: T.bear, noChangeWickColor: T.muted,
+            },
+            priceMark: {
+              high: { show: false }, low: { show: false },
+              last: { compareRule: "previous_close", upColor: T.bull, downColor: T.bear, noChangeColor: T.muted, text: { ...tag, backgroundColor: null } },
+            },
+            tooltip: { showRule: "none" },
+          },
+          indicator: { tooltip: { showRule: "none" } },
+          xAxis: { axisLine: { color: T.border }, tickLine: { show: false }, tickText: text },
+          yAxis: { axisLine: { show: false }, tickLine: { show: false }, tickText: text },
+          separator: { color: T.border },
+          crosshair: { horizontal: cross, vertical: cross },
+        };
+      }
+      const emaColor = (n) => _tc()["ema" + n];
+      const volumeLook = () => {
+        const T = _tc();
+        return {
+          bars: [{ upColor: _alpha(T.bull, 0.5), downColor: _alpha(T.bear, 0.5), noChangeColor: _alpha(T.muted, 0.5) }],
+          lines: [{ color: T.amber, size: 1, style: "dashed", dashedValue: [4, 3] }],
+        };
+      };
+
+      function create() {
+        const K = window.klinecharts;
+        const size = (b) => ({ width: b.width, height: b.height });
+        K.registerFigure({ name: "kbDrawings", checkEventOn: () => false, draw: (ctx, a) => paint(ctx, a.width, a.height) });
+        K.registerFigure({ name: "kbTags", checkEventOn: () => false, draw: (ctx, a) => paintTags(ctx, a.width) });
+        K.registerYAxis(LOG_AXIS);
+        K.registerOverlay({
+          name: "kb", totalStep: 1,
+          needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+          createPointFigures: (o) => {
+            yAxis = o.yAxis;
+            return { type: "kbDrawings", attrs: size(o.bounding), ignoreEvent: true };
+          },
+          createYAxisFigures: ({ bounding }) => ({ type: "kbTags", attrs: size(bounding), ignoreEvent: true }),
+        });
+        chart = K.init(view, {
+          styles: look(),
+          formatter: {
+            formatDate: ({ timestamp }) => barDate(timestamp),
+            formatBigNumber: (v) => _wlFmtVol3(v),
+          },
+          hotkey: { enabled: false },   // they listen on the whole page
+          decimalFold: { threshold: 99 },
+        });
+        // The library dates coming candles by the calendar, weekends and
+        // nights included. The axis and the crosshair get our dates.
+        store = chart.getChartStore();
+        store.dataIndexToTimestamp = (i) => (T0.length ? timeOf(i) * 1000 : null);
+        chart.setDataLoader({
+          getBars: ({ callback }) => callback(bars, false),
+          subscribeBar: ({ callback }) => { onBar = callback; },
+          unsubscribeBar: () => {},
+        });
+        chart.overrideXAxis({ createTicks: dateTicks });
+        chart.setBarSpace(_isPhone() ? 6 : 8);
+        chart.setOffsetRightDistance(AHEAD());
+        chart.setPaneOptions({ id: CANDLES, minHeight: 60 });
+        EMAS.forEach((n) => chart.createIndicator({
+          name: "EMA", id: "ema" + n, paneId: CANDLES, calcParams: [n], visible: !prefs.off.includes(n),
+          styles: { lines: [{ color: emaColor(n), size: 1.2 }] },
+        }, true));
+        setLog();
+        chart.createOverlay({ name: "kb", id: "kb", paneId: CANDLES, lock: true, points: [{ dataIndex: 0, value: 1 }] });
+        pane = chart.getDom(CANDLES, "main");
+        chart.subscribeAction("onCrosshairChange", (c) => showBar(c && c.x != null ? atX(c.x) : null));
+        chart.subscribeAction("onVisibleRangeChange", () => showNow());
+      }
+      function setLog() {
+        $("ch-log").classList.toggle("active", prefs.log);
+        $("ch-log").setAttribute("aria-pressed", String(prefs.log));
+        if (chart) chart.overrideYAxis({ paneId: CANDLES, name: prefs.log ? "kbLog" : "normal", gap: { top: 0.1, bottom: 0.08 } });
+      }
+      // Indexes such as the VIX have no volume, and no pane for it.
+      function setVolume(on) {
+        if (on === volumeOn) return;
+        volumeOn = on;
+        if (!on) { chart.removeIndicator({ id: "volume" }); $("ch-vol").textContent = ""; return; }
+        chart.createIndicator({ name: "VOL", id: "volume", paneId: VOLUME, calcParams: [20], styles: volumeLook() });
+        fit();
+      }
+      // The volume's share of the height.
+      function fit() {
+        if (!chart || !volumeOn || !box.clientHeight) return;
+        const h = Math.round(Math.min(130, Math.max(52, box.clientHeight * 0.17)));
+        chart.setPaneOptions({ id: VOLUME, height: h, minHeight: 40, dragEnabled: false });
+        chart.overrideYAxis({ paneId: VOLUME, gap: { top: 24 / (h - 24), bottom: 0 } });   // the numbers stand above the bars
+      }
+      // What floats over the canvas, once the panes have their new size.
+      let laid = "";
+      function float(w, h) {
+        if (laid === (laid = `${w} ${h} ${volumeOn}`)) return;
+        $("ch-vol").style.top = h + 6 + "px";
+        $("ch-now").style.left = w - 46 + "px";
+        $("ch-now").style.top = h - 46 + "px";
+        seat();
+      }
+      function showNow() {
+        const r = chart && bars.length ? chart.getVisibleRange() : null;
+        $("ch-now").hidden = !r || r.to >= bars.length;
+      }
+
+      // Above the chart: the candle under the pointer, else the latest.
+      const resultAt = (id, i, key) => {
+        const ind = chart.getIndicators({ id })[0];
+        const r = ind && ind.result && ind.result[i];
+        return r ? r[key] : null;
+      };
+      function showBar(i) {
+        const b = bars[i] || bars[i = bars.length - 1];
+        if (!b || !chart) return;
+        const prev = bars[i - 1];
+        const chg = prev && prev.close ? (b.close / prev.close - 1) * 100 : null;
+        $("ch-bar").innerHTML = `<span>${barDate(b.timestamp, _isPhone())}</span>` +
+          [["O", b.open], ["H", b.high], ["L", b.low], ["C", b.close]].map(([k, v]) => `<span>${k} <b>${brief(v)}</b></span>`).join("") +
+          (chg == null ? "" : `<b class="${_wlChgClass(chg)}">${_wlFmtPct(chg)}</b>`);
+        const lines = $("ch-lines");
+        if (!lines.firstChild) {
+          lines.innerHTML = `<span>${EMAS.map((n) => `<button type="button" class="wl-line" data-ema="${n}" aria-pressed="${!prefs.off.includes(n)}" style="--c:${emaColor(n)}"><i></i>EMA ${n}<b></b></button>`).join("")}</span>`;
+        }
+        lines.querySelectorAll("b").forEach((el, k) => {
+          const v = resultAt("ema" + EMAS[k], i, "ema1");
+          el.textContent = v == null ? "—" : brief(v);
+        });
+        if (volumeOn) {
+          const avg = resultAt("volume", i, "ma1");
+          $("ch-vol").innerHTML = `<span>Vol <b>${_wlFmtVol(b.volume)}</b></span>${avg == null ? "" : `<span>Avg <b>${_wlFmtVol(avg)}</b></span>`}`;
+        }
+      }
+
+      // ═════ Drawings ═════
+      // { id, t: tool, p: [[time, price], …], s: [color, width, dashed], x: text }.
+      // A channel's third point is where its parallel starts, above or below
+      // the first. Straight means straight on the screen, on a log axis too.
+      const PENS = {   // on light, on dark
+        ink: ["#262626", "#e5e5e5"], blue: ["#2563eb", "#60a5fa"], purple: ["#9333ea", "#c084fc"],
+        orange: ["#ea580c", "#fb923c"], red: ["#dc2626", "#f87171"], lime: ["#65a30d", "#a3e635"],
+      };
+      const LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+      const TOOLS = {   // name, points to place, icon
+        line: ["Trend line", 2, '<path d="M6.5 17.5l11-11"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/>'],
+        ray: ["Ray", 2, '<path d="M6.5 17.5l4-4M13.5 10.5l7-7"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="12" r="2"/>'],
+        level: ["Horizontal line", 1, '<path d="M3 12h7M14 12h7"/><circle cx="12" cy="12" r="2"/>'],
+        channel: ["Channel", 2, '<path d="M3.5 14L14 3.5M10 20.5L20.5 10"/>'],
+        fib: ["Fibonacci retracement", 2, '<path d="M3.5 5H16M3.5 10h17M3.5 14.5h17M8 19.5h12.5"/><circle cx="18" cy="5" r="2"/><circle cx="6" cy="19.5" r="2"/>'],
+        box: ["Rectangle", 2, '<rect x="4" y="6" width="16" height="12" rx="1.5"/>'],
+        range: ["Price range", 2, '<path d="M5 4h14M5 20h14M12 7.5v9M9.5 10L12 7.5l2.5 2.5M9.5 14l2.5 2.5 2.5-2.5"/>'],
+        text: ["Text", 1, '<path d="M5.5 8V5h13v3M12 5v14M9.5 19h5"/>'],
+      };
+      // The next one looks like the last of its kind.
+      const looksOf = (t) => [...(prefs.looks[t] || ["ink", /line|ray|channel/.test(t) ? 2 : 1, 0])];
+      const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, "0");
+      const isDrawing = (d) => Boolean(d && typeof d.id === "string" && own(TOOLS, d.t) &&
+        Array.isArray(d.s) && own(PENS, d.s[0]) && [1, 2, 3].includes(d.s[1]) &&
+        (d.t !== "text" || typeof d.x === "string") && Array.isArray(d.p) &&
+        d.p.length === (d.t === "channel" ? 3 : TOOLS[d.t][1]) &&
+        d.p.every((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])));
+
+      let doc = { sym: "", who: "", list: [], unsent: new Set(), gone: new Set() };   // the stock's drawings
+      let last = "[]", past = [], future = [];   // the list as last kept, and the ones before and after it
+      let tool = "";       // in hand
+      let draft = null;    // being drawn, not in the list yet
+      let picked = "";     // id of the chosen one
+      let over = "";       // id of the one under the mouse
+      let aim = null;      // where a click would put the first point
+      let hidden = false;
+      const byId = (id) => doc.list.find((d) => d.id === id);
+      const pen = (color) => PENS[color][_tc().dark ? 1 : 0];
+      const place = ([t, v]) => ({ x: X(indexOf(t)), y: Y(v) });
+      const meter = document.createElement("canvas").getContext("2d");
+      const textFont = () => `500 ${_isPhone() ? 13 : 14}px ${_tc().font}`;
+
+      // On the screen: its handles, its lines [x1, y1, x2, y2] and, if it
+      // encloses something, the box [x, y, width, height].
+      function shape(d) {
+        const w = pane.clientWidth;
+        const [a, b, c] = d.p.map(place);
+        const at = [a, b];
+        if (d.t === "level") return { at: [{ x: w / 2, y: a.y }], lines: [[0, a.y, w, a.y]] };
+        if (d.t === "text") {
+          meter.font = textFont();
+          return { at: [], lines: [], box: [a.x - 5, a.y - 11, meter.measureText(d.x || " ").width + 10, 22] };
+        }
+        if (d.t === "ray") {
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const n = Math.max(1, dx ? ((dx > 0 ? w : 0) - a.x) / dx : dy ? 5000 / Math.abs(dy) : 1);
+          return { at, lines: [[a.x, a.y, a.x + dx * n, a.y + dy * n]] };
+        }
+        if (d.t === "channel") {
+          const up = c.y - a.y;
+          return {
+            at: [a, b, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + up }],
+            lines: [[a.x, a.y, b.x, b.y], [a.x, a.y + up, b.x, b.y + up]],
+          };
+        }
+        if (d.t === "fib") {
+          const x = Math.min(a.x, b.x);
+          return { at, lines: LEVELS.map((r) => { const y = Y(levelPrice(d, r)); return [x, y, w, y]; }) };
+        }
+        if (d.t === "line") return { at, lines: [[a.x, a.y, b.x, b.y]] };
+        let x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x);
+        const y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+        if (d.t === "box") {
+          return {
+            at: [a, b, { x: a.x, y: b.y }, { x: b.x, y: a.y }],
+            lines: [[x1, y1, x2, y1], [x1, y2, x2, y2], [x1, y1, x1, y2], [x2, y1, x2, y2]],
+            box: [x1, y1, x2 - x1, y2 - y1],
+          };
+        }
+        const mid = (x1 + x2) / 2;   // price range: never too narrow to see
+        x1 = Math.min(x1, mid - 22); x2 = Math.max(x2, mid + 22);
+        return { at, lines: [[x1, a.y, x2, a.y], [x1, b.y, x2, b.y], [mid, a.y, mid, b.y]], box: [x1, y1, x2 - x1, y2 - y1] };
+      }
+      // Fibonacci: 0 at the second point, 1 at the first.
+      const levelPrice = (d, r) => d.p[1][1] + (d.p[0][1] - d.p[1][1]) * r;
+
+      function stroke(ctx, [x1, y1, x2, y2]) {
+        const half = ctx.lineWidth % 2 / 2;   // sharp when level or upright
+        const dx = x1 === x2 ? half : 0, dy = y1 === y2 ? half : 0;
+        ctx.beginPath(); ctx.moveTo(x1 + dx, y1 + dy); ctx.lineTo(x2 + dx, y2 + dy); ctx.stroke();
+      }
+      function dot(ctx, { x, y }, color, r) {
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+        ctx.setLineDash([]); ctx.lineWidth = 1.5; ctx.strokeStyle = color; ctx.fillStyle = _tc().bg;
+        ctx.fill(); ctx.stroke();
+      }
+      function pill(ctx, x, y, w, h, color) {
+        ctx.fillStyle = color; ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x, y, w, h, 3); else ctx.rect(x, y, w, h);
+        ctx.fill();
+      }
+
+      function paint(ctx, w, h) {
+        float(w, h);
+        if (!bars.length) return;
+        ctx.save();
+        if (!hidden) doc.list.forEach((d) => paintOne(ctx, d, w, h));
+        if (draft) paintOne(ctx, draft, w, h);
+        else if (tool && aim) dot(ctx, place(aim), pen(looksOf(tool)[0]), 4);
+        ctx.restore();
+      }
+      function paintOne(ctx, d, w, h) {
+        const g = shape(d), T = _tc();
+        if (![...g.at, ...g.lines.map(([, y]) => ({ x: 0, y }))].every((q) => Number.isFinite(q.x + q.y))) return;   // below zero on a log axis
+        const [ink, width, dashed] = d.s;
+        const rise = d.t === "range" ? d.p[1][1] - d.p[0][1] : 0;
+        const color = d.t === "range" ? (rise < 0 ? T.bear : T.bull) : pen(ink);
+        const chosen = d === draft || d.id === picked, lit = chosen || d.id === over;
+        ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = dashed ? "butt" : "round";
+        ctx.setLineDash(dashed ? [3 * width + 2, 2 * width + 2] : []);
+        if (d.t === "box" || d.t === "range") { ctx.fillStyle = _alpha(color, 0.12); ctx.fillRect(...g.box); }
+        if (d.t === "channel") {
+          const [[x1, y1, x2, y2], [, y3, , y4]] = g.lines;
+          ctx.fillStyle = _alpha(color, 0.08);
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x2, y4); ctx.lineTo(x1, y3); ctx.fill();
+        }
+        g.lines.forEach((l) => stroke(ctx, l));
+        if (d.t === "fib") {
+          ctx.font = `${_isPhone() ? 11 : 12}px ${T.font}`; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+          ctx.setLineDash([]); ctx.lineWidth = 3; ctx.strokeStyle = T.bg; ctx.fillStyle = T.body;
+          LEVELS.forEach((r, k) => {
+            const text = `${r}   ${price(levelPrice(d, r))}`, y = g.lines[k][1] - 3;
+            ctx.strokeText(text, w - 6, y); ctx.fillText(text, w - 6, y);
+          });
+        }
+        if (d.t === "text") {
+          const [x, y, tw, th] = g.box;
+          ctx.font = textFont(); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.lineWidth = 3; ctx.setLineDash([]); ctx.strokeStyle = T.bg; ctx.fillStyle = color;
+          ctx.strokeText(d.x, x + 5, y + th / 2 + 1); ctx.fillText(d.x, x + 5, y + th / 2 + 1);
+          if (lit) { ctx.lineWidth = 1; ctx.strokeStyle = color; ctx.strokeRect(x + 0.5, Math.round(y) + 0.5, Math.round(tw), th); }
+        }
+        if (d.t === "range") {
+          const [[x1, , x2]] = g.lines, [a, b] = g.at, mid = (x1 + x2) / 2, tip = Math.sign(b.y - a.y) * -5;
+          if (x2 < 0 || x1 > w) return;   // off the screen, and so is its label
+          if (tip) { ctx.beginPath(); ctx.moveTo(mid - 4, b.y + tip); ctx.lineTo(mid, b.y); ctx.lineTo(mid + 4, b.y + tip); ctx.stroke(); }
+          const n = Math.abs(Math.round(indexOf(d.p[1][0]) - indexOf(d.p[0][0])));
+          const text = `${rise < 0 ? "−" : "+"}${price(Math.abs(rise))} (${_wlFmtPct(rise / d.p[0][1] * 100)}) · ${n} ${n === 1 ? "bar" : "bars"}`;
+          ctx.font = `500 12px ${T.font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          const tw = ctx.measureText(text).width + 14;
+          const x = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, mid));
+          const y = Math.max(14, Math.min(h - 14, rise < 0 ? b.y + 17 : b.y - 17));
+          pill(ctx, x - tw / 2, y - 10, tw, 20, color);
+          ctx.fillStyle = T.bg; ctx.fillText(text, x, y + 1);
+        }
+        if (lit) g.at.forEach((q) => dot(ctx, q, color, coarse.matches ? 6 : 4.5));
+      }
+      // The prices of the horizontal lines, on the axis.
+      function paintTags(ctx) {
+        if (!bars.length) return;
+        const T = _tc();
+        ctx.save();
+        ctx.font = `${_isPhone() ? 11 : 12}px ${T.font}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        [...(hidden ? [] : doc.list), draft].forEach((d) => {
+          if (!d || d.t !== "level") return;
+          const y = Y(d.p[0][1]), text = price(d.p[0][1]);
+          pill(ctx, 0, y - 9, ctx.measureText(text).width + 10, 18, pen(d.s[0]));
+          ctx.fillStyle = T.bg; ctx.fillText(text, 5, y + 1);
+        });
+        ctx.restore();
+      }
+
+      // What is at this place: { d, k: the handle, or −1 for the rest of it }.
+      const away = (x, y, [x1, y1, x2, y2]) => {
+        const dx = x2 - x1, dy = y2 - y1, n = dx * dx + dy * dy;
+        const r = n ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / n)) : 0;
+        return Math.hypot(x - x1 - r * dx, y - y1 - r * dy);
+      };
+      const within = (x, y, [bx, by, w, h], d) => x >= bx - d && x <= bx + w + d && y >= by - d && y <= by + h + d;
+      function hit(x, y, touch) {
+        if (hidden) return null;
+        const reach = touch ? 14 : 6;
+        const handle = (g) => {
+          let k = -1, best = touch ? 24 : 9;
+          g.at.forEach((q, i) => { const r = Math.hypot(q.x - x, q.y - y); if (r <= best) { best = r; k = i; } });
+          return k;
+        };
+        const chosen = byId(picked);
+        if (chosen) {
+          const g = shape(chosen), k = handle(g);
+          if (k >= 0 || (g.box && within(x, y, g.box, 4)) || g.lines.some((l) => away(x, y, l) <= reach)) return { d: chosen, k };
+        }
+        for (let i = doc.list.length - 1; i >= 0; i--) {   // the newest lies on top
+          const d = doc.list[i], g = shape(d);
+          if (d.t === "text" ? within(x, y, g.box, touch ? 8 : 2) : g.lines.some((l) => away(x, y, l) <= reach)) return { d, k: handle(g) };
+        }
+        return null;
+      }
+
+      // The candle and price at a place. Snapping picks the open, high, low
+      // or close when inside a candle, and its high or low from just outside.
+      function point(x, y, touch) {
+        const i = atX(x), b = bars[i];
+        let v = atY(y);
+        if (prefs.snap && b) {
+          const inside = y > Y(b.high) && y < Y(b.low);
+          let best = inside ? Infinity : touch ? 18 : 10;
+          (inside ? [b.open, b.high, b.low, b.close] : [b.high, b.low]).forEach((m) => {
+            const r = Math.abs(Y(m) - y);
+            if (r < best) { best = r; v = m; }
+          });
+        }
+        return [timeOf(i), round(v)];
+      }
+
+      // ── Making and moving ──
+      const lastPoint = () => TOOLS[draft.t][1] - 1;
+      function begin(q) {
+        draft = { id: newId(), t: tool, p: Array.from({ length: tool === "channel" ? 3 : TOOLS[tool][1] }, () => [...q]), s: looksOf(tool) };
+        if (tool === "text") draft.x = "";
+      }
+      function finish() {
+        const d = draft;
+        if (d.t === "channel") fitChannel(d);
+        setTool("");
+        doc.list.push(d);
+        pick(d.id);
+        if (d.t === "text") styleBar.querySelector("input").focus();
+        else firstTime();
+      }
+      // The parallel starts out through the candle farthest from the base line.
+      function fitChannel(d) {
+        const [a, b] = d.p.map(place), ends = [indexOf(d.p[0][0]), indexOf(d.p[1][0])].sort((m, n) => m - n);
+        let far = 0;
+        for (let i = Math.max(0, Math.ceil(ends[0])); i <= Math.min(bars.length - 1, ends[1]); i++) {
+          const base = a.y + (b.y - a.y) * (X(i) - a.x) / (b.x - a.x || 1);
+          [bars[i].high, bars[i].low].forEach((v) => { const r = Y(v) - base; if (Math.abs(r) > Math.abs(far)) far = r; });
+        }
+        d.p[2] = [d.p[0][0], round(atY(a.y + (Math.abs(far) < 4 ? -40 : far)))];
+      }
+      // A price so many pixels lower, without the rounding to whole ones.
+      const lower = (v, dy) => {
+        const y = Y(v), to = atY(y + dy);
+        return round(prefs.log ? v * to / atY(y) : v + to - atY(y));
+      };
+      // Moves what was grabbed by how far the pointer went, so the finger may
+      // rest beside a handle instead of on it. Returns the place it was
+      // brought to, if one point is moving.
+      function drag(dx, dy, touch) {
+        const { d, k, from } = grab;
+        const p = from.p.map((q) => [...q]);
+        let q = null;
+        if (d.t === "level") {
+          q = point(grab.x + dx, from.px[0].y + dy, touch);
+          p[0][1] = q[1];
+        } else if (k < 0) {   // all of it, by whole candles
+          const n = Math.round(dx / chart.getBarSpace().bar);
+          p.forEach((q, i) => {
+            if (n) q[0] = timeOf(Math.round(indexOf(q[0])) + n);
+            if (dy) q[1] = lower(q[1], dy);
+          });
+        } else {
+          q = point(from.at[k].x + dx, from.at[k].y + dy, touch);
+          if (d.t === "box" && k > 1) {
+            p[k - 2][0] = q[0]; p[3 - k][1] = q[1];
+          } else if (d.t === "channel" && k !== 1) {
+            const [a, b, c] = from.px;
+            if (k === 0) {
+              p[0] = q; p[2] = [q[0], round(atY(Y(q[1]) + c.y - a.y))];
+            } else {
+              const base = a.y + (b.y - a.y) * (X(indexOf(q[0])) - a.x) / (b.x - a.x || 1);
+              p[2][1] = round(atY(a.y + Y(q[1]) - base));
+            }
+          } else p[k] = q;
+        }
+        d.p = p;
+        return q;
+      }
+
+      // ── The pointer: seen here first, passed on to the library unless used ──
+      let grab = null;      // { id, x, y, moved, d, k, from } or, while drawing, { id, x, y, moved, second }
+      let press = null;     // pressed, but not on something to drag: a tap or click?
+      let taken = false;    // this gesture is ours
+      let swallow = false;  // this tap was for a drawing
+      const fingers = new Set();
+      function cross(q) {
+        if (!q) { store.setCrosshair(); return; }
+        const { x, y } = place(q), step = atY(y + 1) - atY(y);   // whole pixels; its label shows the price itself
+        store.setCrosshair({ x, y: y + (q[1] - atY(y)) / step, paneId: CANDLES });
+      }
+      const where = (ev) => {
+        const r = pane.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+        return { x, y, inside: x >= 0 && x < r.width && y >= 0 && y < r.height, touch: ev.pointerType !== "mouse",
+          cx: Math.max(0, Math.min(r.width - 1, x)), cy: Math.max(0, Math.min(r.height - 1, y)) };
+      };
+      const ready = () => Boolean(yAxis && bars.length);   // drawn at least once
+      const cursor = (name) => { if ((box.dataset.cursor || "") !== name) box.dataset.cursor = name; };
+      function setOver(h) {
+        cursor(h ? (h.k >= 0 || h.d.id === picked ? "move" : "pointer") : "");
+        const id = h ? h.d.id : "";
+        if (over !== id) { over = id; draw(); }
+      }
+      function take(ev) {
+        taken = true;
+        try { box.setPointerCapture(ev.pointerId); } catch (e) {}
+      }
+      // Back to how it was before this gesture.
+      function letGo() {
+        if (!grab) return;
+        if (grab.d) grab.d.p = grab.from.p; else draft = null;
+        grab = null;
+        cross(null); showBar(null); draw();
+      }
+
+      box.addEventListener("pointerdown", (ev) => {
+        const touch = ev.pointerType !== "mouse";
+        if (touch) {
+          if (ev.isPrimary) fingers.clear();   // the first finger down: none is left from before
+          fingers.add(ev.pointerId);
+        }
+        press = null;
+        if (fingers.size > 1) {   // two fingers zoom, whatever the first one was doing
+          if (taken) { letGo(); taken = false; }
+          tell("touchend", ev, [null]);   // or the library doesn't zoom once the first one has moved
+          return;
+        }
+        taken = swallow = false;
+        if (ev.button || !ready() || !view.contains(ev.target)) return;
+        const { x, y, inside } = where(ev);
+        if (!inside) { press = { x, y, at: ev.timeStamp, h: null }; return; }
+        if (tool) {
+          take(ev);
+          const q = point(x, y, touch), second = Boolean(draft);
+          if (second) draft.p[lastPoint()] = q; else begin(q);
+          grab = { id: ev.pointerId, x, y, moved: false, second };
+          aim = null;
+          cross(q); draw();
+          return;
+        }
+        const h = hit(x, y, touch);
+        // A finger drags only what was chosen before; anything else it may
+        // just happen to touch while moving the chart.
+        if (!h || (touch && h.d.id !== picked)) { press = { x, y, at: ev.timeStamp, h }; return; }
+        take(ev);
+        if (h.d.id !== picked) pick(h.d.id);
+        grab = { id: ev.pointerId, x, y, moved: false, d: h.d, k: h.k, from: { p: h.d.p, at: shape(h.d).at, px: h.d.p.map(place) } };
+        if (!touch) cursor("move");
+      }, true);
+
+      box.addEventListener("pointermove", (ev) => {
+        if (!ready() || (grab && ev.pointerId !== grab.id)) return;
+        const { x, y, inside, touch, cx, cy } = where(ev);
+        if (press && Math.hypot(x - press.x, y - press.y) > 8) press = null;
+        if (grab) {
+          if (!grab.moved && Math.hypot(x - grab.x, y - grab.y) < (touch ? 6 : 3)) return;
+          grab.moved = true;
+          const q = grab.d ? drag(cx - grab.x, cy - grab.y, touch) : (draft.p[lastPoint()] = point(cx, cy, touch));
+          cross(q); draw();
+          return;
+        }
+        if (touch || ev.buttons) return;
+        if (tool) {
+          const q = inside && view.contains(ev.target) ? point(x, y) : null;
+          if (draft) { if (q) draft.p[lastPoint()] = q; } else aim = q;
+          draw();
+        } else {
+          setOver(inside && view.contains(ev.target) ? hit(x, y) : null);
+        }
+      }, true);
+
+      // Far enough from each other to be a drawing. If not, that was the first
+      // of two clicks, and the second point follows the mouse.
+      const apart = () => { const [a, b] = draft.p.map(place); return Math.hypot(a.x - b.x, a.y - b.y) > 4; };
+      const release = (ev) => {
+        fingers.delete(ev.pointerId);
+        const p = press, g = grab;
+        press = null;
+        if (g && ev.pointerId === g.id) {
+          if (ev.type === "pointercancel") { letGo(); return; }
+          grab = null;
+          cross(null); showBar(null);
+          if (g.d) { if (g.moved) { commit(); seat(); } }
+          else if (!lastPoint() || ((g.moved || g.second) && apart())) finish();
+          draw();
+          return;
+        }
+        if (!p || ev.type === "pointercancel" || (p.at && ev.timeStamp - p.at > 400 && ev.pointerType !== "mouse")) { quiet(); return; }
+        if (p.h) { pick(p.h.d.id); swallow = true; }
+        else if (picked) { pick(""); swallow = ev.pointerType !== "mouse"; }
+        quiet();
+      };
+      box.addEventListener("pointerup", release, true);
+      box.addEventListener("pointercancel", release, true);
+      box.addEventListener("pointerleave", (ev) => {
+        if (ev.pointerType !== "mouse" || !chart) return;
+        aim = null; setOver(null); showBar(null); draw();
+      });
+      // When the crosshair is gone, the numbers are the latest candle's again.
+      function quiet() {
+        setTimeout(() => { if (chart && !grab && store.getCrosshair().x == null) showBar(null); }, 60);
+      }
+
+      // The library listens to mouse and touch events, which come after the
+      // pointer events: those of our own gestures stop here. A tap that chose
+      // a drawing reaches it as a cancelled one, so it shows no crosshair.
+      function tell(type, ev, touches) {
+        if (!view.contains(ev.target)) return;
+        const e = new Event(type, { bubbles: true });
+        e.changedTouches = ev.changedTouches || []; e.touches = touches;
+        ev.target.dispatchEvent(e);
+      }
+      ["mousedown", "mousemove", "mouseleave", "touchstart", "touchmove", "touchend"].forEach((type) => box.addEventListener(type, (ev) => {
+        if (!ev.isTrusted || !(type === "mousemove" || type === "mouseleave" ? grab : taken || swallow)) return;
+        ev.stopPropagation();
+        if (type !== "touchend") return;
+        ev.preventDefault();   // no mouse events after it
+        if (swallow) tell("touchcancel", ev, []);
+        const d = byId(picked), field = styleBar.querySelector("input");
+        if (d && field && !d.x) field.focus();   // iOS opens the keyboard only from here
+      }, { capture: true, passive: false }));
+
+      // ═════ Undo, and keeping them ═════
+      // On this device: "kb.draw.device.NVDA", or with the user's id once
+      // signed in. unsent and gone are what the account hasn't been told yet.
+      const owner = () => (user() ? user().id : "device");
+      const keyOf = (s, who) => `kb.draw.${who}.${s}`;
+      function readDoc(s, who) {
+        const v = readJson(keyOf(s, who)) || {};
+        return { sym: s, who, list: (v.list || []).filter(isDrawing), unsent: new Set(v.unsent), gone: new Set(v.gone) };
+      }
+      function keep(d) {
+        const key = keyOf(d.sym, d.who);
+        if (d.list.length || d.gone.size) writeJson(key, { list: d.list, unsent: [...d.unsent], gone: [...d.gone] });
+        else { try { localStorage.removeItem(key); } catch (e) {} }
+      }
+      // The symbols this account or device has drawings on.
+      function keptBy(who) {
+        const start = keyOf("", who), out = [];
+        try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(start)) out.push(k.slice(start.length)); } } catch (e) {}
+        return out;
+      }
+
+      function openDoc(s) {
+        if (doc.sym) pick("");
+        doc = s ? readDoc(s, owner()) : { sym: "", who: "", list: [], unsent: new Set(), gone: new Set() };
+        last = JSON.stringify(doc.list); past = []; future = [];
+        draft = null; grab = null; aim = null; over = ""; tool = "";
+        syncTools(); draw();
+      }
+      // After every change. A text still empty isn't one yet.
+      function commit() {
+        if (!doc.sym || doc.list.some((d) => d.t === "text" && !d.x.trim())) return;
+        const now = JSON.stringify(doc.list);
+        if (now === last) return;
+        past.push(last); future = [];
+        if (past.length > 50) past.shift();
+        settle(now);
+      }
+      function settle(now) {
+        const before = new Map(JSON.parse(last).map((d) => [d.id, JSON.stringify(d)]));
+        doc.list.forEach((d) => {
+          if (before.get(d.id) !== JSON.stringify(d)) { doc.unsent.add(d.id); doc.gone.delete(d.id); }
+          before.delete(d.id);
+        });
+        if (doc.who !== "device") before.forEach((_, id) => { doc.gone.add(id); doc.unsent.delete(id); });
+        last = now;
+        keep(doc);
+        $("ch-toast").hidden = true;   // its Undo was for the change before
+        clearTimeout(sendTimer);
+        sendTimer = setTimeout(send, 600);
+        syncTools();
+      }
+      function undo(back) {
+        if (tool) { setTool(""); return; }
+        pick("");
+        const [from, to] = back ? [past, future] : [future, past];
+        if (!from.length) return;
+        to.push(last);
+        doc.list = JSON.parse(from.pop());
+        settle(JSON.stringify(doc.list));
+        hidden = false;
+        syncTools(); draw();
+      }
+
+      // ── The account: table chart_drawings, one row each, own rows only ──
+      let sendTimer = 0, noTable = false, sending = Promise.resolve(), moved = "";
+      const rows = () => window.ptAuth.client.from("chart_drawings");
+      function refused(error) {
+        // The table isn't there (yet): the drawings stay on this device.
+        if (/^(42P01|PGRST205)$/.test(error.code || "")) noTable = true;
+        console.warn("Drawings not synced:", error.message);
+        return false;
+      }
+      // This stock's drawings from the account, with what it hasn't got yet.
+      async function pull() {
+        const u = user(), s = doc.sym;
+        if (!u || !s || noTable || doc.who !== u.id) return;
+        const { data, error } = await rows().select("id,data").eq("symbol", s).limit(1000);
+        if (error) { refused(error); return; }
+        if (moved !== u.id) { moved = u.id; bringOver(u.id); }
+        if (doc.sym !== s || doc.who !== u.id) return;
+        if (grab || draft || styleBar.contains(document.activeElement)) { setTimeout(pull, 3000); return; }
+        const all = new Map(data.map((r) => [r.id, { ...r.data, id: r.id }]));
+        doc.gone.forEach((id) => all.delete(id));
+        doc.list.forEach((d) => { if (doc.unsent.has(d.id)) all.set(d.id, d); });
+        const list = [...all.values()].filter(isDrawing).sort((a, b) => (a.id < b.id ? -1 : 1));   // ids start with the time
+        const same = (l) => l.map((d) => JSON.stringify([d.id, d.t, d.p, d.s, d.x || ""])).sort().join();
+        if (same(list) !== same(doc.list)) {
+          doc.list = list;
+          last = JSON.stringify(list); past = []; future = [];   // older steps would undo another device's work
+          keep(doc);
+          if (!byId(picked)) pick("");
+          syncTools(); draw();
+        }
+        send();
+      }
+      // Drawn before signing in: they become the account's.
+      function bringOver(uid) {
+        keptBy("device").forEach((s) => {
+          const from = readDoc(s, "device"), to = doc.sym === s && doc.who === uid ? doc : readDoc(s, uid);
+          from.list.forEach((d) => { if (!to.list.some((e) => e.id === d.id)) { to.list.push(d); to.unsent.add(d.id); } });
+          keep(to);
+          if (to === doc) { last = JSON.stringify(doc.list); syncTools(); draw(); }
+          try { localStorage.removeItem(keyOf(s, "device")); } catch (e) {}
+        });
+      }
+      // One at a time; what fails goes again with the next change, when the
+      // connection is back, or when the page is.
+      function send() {
+        clearTimeout(sendTimer);
+        return (sending = sending.then(sendAll).catch((e) => { console.warn("Drawings not synced:", e.message); }));
+      }
+      async function sendAll() {
+        const u = user();
+        if (!u || noTable) return;
+        for (const s of keptBy(u.id)) {
+          const now = () => (doc.sym === s && doc.who === u.id ? doc : readDoc(s, u.id));
+          const d = now();
+          const up = d.list.filter((e) => d.unsent.has(e.id)), sent = up.map((e) => JSON.stringify(e)), down = [...d.gone];
+          if (up.length) {
+            const at = new Date().toISOString();
+            const { error } = await rows().upsert(up.map(({ id, ...data }) => ({ user_id: u.id, id, symbol: s, data, updated_at: at })), { onConflict: "user_id,id" });
+            if (error) return refused(error);
+          }
+          if (down.length) {
+            const { error } = await rows().delete().in("id", down);
+            if (error) return refused(error);
+          }
+          if (!up.length && !down.length) continue;
+          const after = now();   // changed again meanwhile? then it goes again
+          after.list.forEach((e) => { if (sent.includes(JSON.stringify(e))) after.unsent.delete(e.id); });
+          down.forEach((id) => after.gone.delete(id));
+          keep(after);
+        }
+      }
+      function syncOwner() {
+        if (doc.sym && doc.who !== owner()) openDoc(doc.sym);
+        if (onPage()) pull();
+      }
+      if (window.ptAuth) window.ptAuth.ready.then(syncOwner);
+      window.addEventListener("pt:auth-change", syncOwner);
+      window.addEventListener("online", send);
+      // Drawn in another window of this browser.
+      window.addEventListener("storage", (ev) => {
+        if (doc.sym && ev.key === keyOf(doc.sym, doc.who) && !grab && !draft) openDoc(doc.sym);
+      });
+      window.addEventListener("pagehide", () => { if (doc.sym) pick(""); });
+      // Signing out leaves nothing of the account on the device but what it
+      // hasn't received.
+      async function beforeSignOut() {
+        const u = user();
+        if (!u) return;
+        if (doc.sym) pick("");
+        await Promise.race([send(), new Promise((done) => setTimeout(done, 4000))]);
+        keptBy(u.id).forEach((s) => {
+          const d = readDoc(s, u.id);
+          if (d.unsent.size || d.gone.size) return;
+          try { localStorage.removeItem(keyOf(s, u.id)); } catch (e) {}
+        });
+      }
+      // The account was deleted, and the drawings with it.
+      function forget(uid) {
+        keptBy(uid).forEach((s) => { try { localStorage.removeItem(keyOf(s, uid)); } catch (e) {} });
+      }
+      window.ptDrawings = { beforeSignOut, forget };
+
+      // ═════ Tools and looks ═════
+      const HIDDEN = '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4.5 19.5l15-15"/>';
+      toolBar.innerHTML = Object.entries(TOOLS).map(([k, [name, , paths]]) => button(`data-tool="${k}"`, name, paths)).join("") +
+        '<span class="ch-sep"></span>' +
+        button('data-do="snap"', "Snap to candles", '<path d="M5.5 4v8a6.5 6.5 0 0 0 13 0V4h-4v8a2.5 2.5 0 0 1-5 0V4z"/><path d="M5.5 8h4M14.5 8h4"/>') +
+        button('data-do="undo"', "Undo", '<path d="M8.5 5L4 9.5 8.5 14"/><path d="M4 9.5h10.5a5 5 0 0 1 0 10H11"/>') +
+        button('data-do="hide"', "Hide drawings", EYE) +
+        button('data-do="clear"', "Delete all drawings", TRASH);
+      const does = (name) => toolBar.querySelector(`[data-do="${name}"]`);
+      function syncTools() {
+        toolBar.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === tool)));
+        does("snap").setAttribute("aria-pressed", String(prefs.snap));
+        does("undo").disabled = !past.length;
+        does("clear").disabled = does("hide").disabled = !doc.list.length;
+        const eye = does("hide"), name = hidden ? "Show drawings" : "Hide drawings";
+        eye.innerHTML = ico(hidden ? HIDDEN : EYE);
+        eye.setAttribute("aria-pressed", String(hidden));
+        eye.setAttribute("aria-label", name); eye.title = name;
+      }
+      function setTool(name) {
+        tool = name; draft = null; grab = null; aim = null;
+        if (name) { pick(""); hidden = false; cursor(""); over = ""; }
+        syncTools(); draw();
+      }
+      toolBar.addEventListener("click", (ev) => {
+        const b = ev.target.closest("button");
+        if (!b || !chart) return;
+        if (b.dataset.tool) { setTool(b.dataset.tool === tool ? "" : b.dataset.tool); return; }
+        if (b.dataset.do === "undo") { undo(true); return; }
+        if (b.dataset.do === "snap") { prefs.snap = !prefs.snap; keepPrefs(); syncTools(); return; }
+        setTool(""); pick("");
+        if (b.dataset.do === "hide") hidden = !hidden;
+        else {
+          const n = doc.list.length;
+          doc.list = [];
+          commit();
+          toast(n === 1 ? "Deleted 1 drawing" : `Deleted ${n} drawings`, "Undo", () => undo(true));
+        }
+        syncTools(); draw();
+      });
+
+      // Choosing one ends the work on the one before it.
+      function pick(id) {
+        doc.list = doc.list.filter((d) => d.t !== "text" || d.id === id || d.x.trim());
+        commit();
+        const d = byId(id);
+        if (!d && !picked) return;
+        picked = d ? id : "";
+        renderStyle(); syncTools(); draw();
+      }
+      function renderStyle() {
+        const d = byId(picked);
+        styleBar.hidden = !d;
+        if (!d) { styleBar.textContent = ""; return; }
+        const [color, width, dashed] = d.s, words = d.t === "text";
+        styleBar.innerHTML =
+          (words ? '<input class="ch-text" type="text" maxlength="60" placeholder="Text" aria-label="Text" enterkeyhint="done" autocomplete="off" />' : "") +
+          (d.t === "range" ? "" : Object.keys(PENS).map((k) => `<button type="button" class="ch-btn ch-color" data-pen="${k}" aria-pressed="${k === color}" aria-label="${k === "ink" ? "Plain" : k}" style="--c:${pen(k)}"><i></i></button>`).join("")) +
+          (d.t === "range" || words ? "" : button('data-do="width"', `Line width: ${width}`, `<path d="M4 12h16" style="stroke-width:${width + 0.5}"/>`) +
+            button(`data-do="dash" aria-pressed="${Boolean(dashed)}"`, "Dashed", '<path d="M3.5 12H8M9.8 12h4.4M16 12h4.5"/>')) +
+          button('data-do="remove"', "Delete", TRASH) +
+          button('data-do="done"', "Done", CHECK).replace("ch-btn", "ch-btn ch-done");
+        if (words) styleBar.querySelector("input").value = d.x;
+        seat();
+      }
+      // Over the chart's upper edge, or where it doesn't cover the drawing.
+      function seat() {
+        const d = byId(picked);
+        if (!d || !ready()) return;
+        styleBar.style.left = styleBar.style.top = "";
+        if (_isPhone()) return;
+        const g = shape(d), w = styleBar.offsetWidth, h = styleBar.offsetHeight, c = chart.getSize(CANDLES, "main");
+        const lines = g.box ? [...g.lines, [g.box[0], g.box[1], g.box[0] + g.box[2], g.box[1] + g.box[3]]] : g.lines;
+        const spots = [10, c.height - h - 10].flatMap((y) => [(c.width - w) / 2, 10, c.width - w - 10].map((x) => [x, y]));
+        const [x, y] = spots.find(([sx, sy]) => !lines.some((l) => crosses(l, [sx - 8, sy - 8, w + 16, h + 16]))) || spots[0];
+        styleBar.style.left = box.offsetLeft + x + "px"; styleBar.style.top = y + "px";
+      }
+      function crosses([x1, y1, x2, y2], [x, y, w, h]) {
+        let a = 0, b = 1;   // the part of the line that is inside, as shares of its length
+        for (const [from, d, low, high] of [[x1, x2 - x1, x, x + w], [y1, y2 - y1, y, y + h]]) {
+          if (!d) { if (from < low || from > high) return false; continue; }
+          const p = (low - from) / d, q = (high - from) / d;
+          a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q));
+        }
+        return a <= b;
+      }
+      styleBar.addEventListener("click", (ev) => {
+        const b = ev.target.closest("button"), d = byId(picked);
+        if (!b || !d) return;
+        if (b.dataset.do === "done") { pick(""); return; }
+        if (b.dataset.do === "remove") { remove(); return; }
+        const s = [...d.s];
+        if (b.dataset.pen) s[0] = b.dataset.pen;
+        else if (b.dataset.do === "width") s[1] = s[1] % 3 + 1;
+        else s[2] = s[2] ? 0 : 1;
+        d.s = s;
+        prefs.looks[d.t] = s;
+        keepPrefs();
+        commit(); renderStyle(); draw();
+      });
+      styleBar.addEventListener("input", (ev) => { const d = byId(picked); if (d) { d.x = ev.target.value; draw(); } });
+      styleBar.addEventListener("change", commit);
+      styleBar.addEventListener("keydown", (ev) => {
+        if (ev.target.tagName === "INPUT" && !composing(ev) && (ev.key === "Enter" || ev.key === "Escape")) { ev.preventDefault(); pick(""); }
+      });
+      function remove() {
+        if (!picked) return;
+        doc.list = doc.list.filter((d) => d.id !== picked);
+        pick("");
+      }
+
+      let toastTimer = 0;
+      function toast(text, action, run) {
+        const el = $("ch-toast");
+        el.textContent = text;
+        if (action) {
+          const b = document.createElement("button");
+          b.type = "button"; b.textContent = action;
+          b.addEventListener("click", () => { el.hidden = true; run(); });
+          el.append(b);
+        }
+        el.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.hidden = true; }, 6000);
+      }
+      function firstTime() {
+        if (prefs.told || user() || !(window.ptAuth && window.ptAuth.enabled)) return;
+        prefs.told = true; keepPrefs();
+        toast("Saved on this device.", "Sign in to sync", () => window.ptAuth.signIn());
+      }
+
+      // ═════ The page ═════
+      function open(s) {
+        if (onPage()) showPage(s); else switchTab("chart/" + s, true);
+      }
+      // Its address names the stock. Going from one to the next stays on the
+      // same step of the browser's history, so Back leaves the page.
+      function showPage(name) {
+        let s = "";
+        try { s = decodeURIComponent(name || "").toUpperCase(); } catch (e) {}
+        sym = SYMBOL.test(s) ? s : prefs.sym;
+        prefs.sym = sym; keepPrefs();
+        if (location.hash !== "#chart/" + sym) history.replaceState(history.state, "", "#chart/" + sym);
+        if (tool) setTool("");
+        const same = doc.sym === sym;
+        load();
+        if (same) pull();   // another stock's are asked for once its prices are here
+      }
+      $("ch-back").addEventListener("click", () => {
+        if (history.state && history.state.inside) history.back(); else switchTab(DEFAULT_TAB, true);
+      });
+      $("ch-tfs").addEventListener("click", (ev) => {
+        const tf = ev.target.dataset.tf;
+        if (ev.target.id === "ch-log") { prefs.log = !prefs.log; keepPrefs(); setLog(); return; }
+        if (!tf || tf === prefs.tf) return;
+        prefs.tf = tf; keepPrefs();
+        if (tool) setTool("");
+        load();
+      });
+      $("ch-lines").addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-ema]");
+        if (!b || !chart) return;
+        const n = Number(b.dataset.ema), on = prefs.off.includes(n);
+        prefs.off = on ? prefs.off.filter((m) => m !== n) : [...prefs.off, n];
+        keepPrefs();
+        b.setAttribute("aria-pressed", String(on));
+        chart.overrideIndicator({ id: "ema" + n, visible: on });
+      });
+      $("ch-now").addEventListener("click", () => chart.scrollToRealTime(250));
+
+      // The watchlist, in the order its table shows: up and down through it,
+      // and a plus for a stock that isn't in it.
+      const listed = () => Array.from(document.querySelectorAll("#wl-tbody tr[data-sym]"), (tr) => tr.dataset.sym);
+      function syncList() {
+        const all = listed(), add = $("ch-add"), has = all.includes(sym);
+        const known = info && info.symbol === sym && info.bars.length > 0;
+        $("ch-prev").hidden = $("ch-next").hidden = !all.some((s) => s !== sym);
+        add.hidden = !user() || !wlData.rows || !/^[A-Z0-9][A-Z0-9.-]{0,9}$/.test(sym) || !(has || known);
+        const name = has ? "In your watchlist" : "Add to your watchlist";
+        add.innerHTML = ico(has ? CHECK : '<path d="M12 5v14M5 12h14"/>');
+        add.setAttribute("aria-label", name); add.title = name;
+        add.disabled = has;
+      }
+      function walk(step) {
+        const all = listed(), i = all.indexOf(sym);
+        showPage(all[i < 0 ? (step > 0 ? 0 : all.length - 1) : (i + step + all.length) % all.length]);
+      }
+      $("ch-prev").addEventListener("click", () => walk(-1));
+      $("ch-next").addEventListener("click", () => walk(1));
+      $("ch-add").addEventListener("click", async () => {
+        const s = sym;
+        $("ch-add").disabled = true;
+        await addWatchlistSymbol({ symbol: s, name: info.name || s });
+        if (!listed().includes(s)) toast($("wl-add-status").textContent || "It couldn't be added.");
+        syncList();
+      });
+
+      // "Full chart" on a card opens what the card is on, whether its data has
+      // arrived or not. News keys: "btc.v", "nvda.us", "eth-usd".
+      const CARDS = {
+        watchlist: () => wlCurrentSymbol,
+        stock: () => {
+          const key = String(currentStockSymbol || "btc.v").toLowerCase(), asset = DEFAULT_ASSETS.find((d) => d.key === key);
+          return asset ? asset.yahoo : key.replace(/\.us$/, "").toUpperCase();
+        },
+        index: () => (lastWorldRows.find((r) => String(r.stooq).toLowerCase() === String(currentDetailSymbol).toLowerCase()) || { yahoo: "^GSPC" }).yahoo,
+      };
+      document.addEventListener("click", (ev) => {
+        const el = ev.target.closest && ev.target.closest("[data-chart]");
+        if (!el) return;
+        const s = own(CARDS, el.dataset.chart) ? CARDS[el.dataset.chart]() : el.dataset.chart;
+        if (s) open(s);
+      });
+
+      new ResizeObserver(() => {
+        if (!chart) return;
+        // Another page is open: the library, told after us, takes it for a
+        // chart without any width and loses its place.
+        if (!box.clientHeight) { leftAt = store.getLastBarRightSideDiffBarCount(); return; }
+        if (leftAt !== null) { store.setLastBarRightSideDiffBarCount(leftAt); leftAt = null; }
+        chart.resize(); fit();
+      }).observe(box);
+      window.addEventListener("kb:theme", () => {
+        if (!chart) return;
+        chart.setStyles(look());
+        EMAS.forEach((n) => chart.overrideIndicator({ id: "ema" + n, styles: { lines: [{ color: emaColor(n), size: 1.2 }] } }));
+        if (volumeOn) chart.overrideIndicator({ id: "volume", styles: volumeLook() });
+        $("ch-lines").textContent = "";
+        showBar(null); renderStyle(); draw();
+      });
+      // Prices of the last minutes, and drawings made on another device.
+      setInterval(() => { if (onPage() && !document.hidden) load(); }, 60 * 1000);   // asks only when they are FRESH_MS old
+      document.addEventListener("visibilitychange", () => { if (onPage() && !document.hidden) { load(); pull(); } });
+
+      window.kbChart = { show: showPage, open, syncList };
+
+      // ═════ Search ═════
+      const finder = $("find-dialog"), field = $("find-input"), found = $("find-list");
+      let hits = [], at = 0, asking = 0, wait = 0, enter = false;
+      const plain = (s) => s.replace(/^\^|-USD$|=[FX]$/g, "");
+      function openFind() {
+        if (finder.open) return;
+        field.value = "";
+        suggest();
+        finder.showModal();
+        field.focus();
+      }
+      function mark(i) {
+        at = i;
+        found.querySelectorAll(".sym-opt").forEach((o, k) => {
+          o.classList.toggle("is-active", k === i);
+          o.setAttribute("aria-selected", String(k === i));
+          if (k === i) o.scrollIntoView({ block: "nearest" });
+        });
+        if (hits[i]) field.setAttribute("aria-activedescendant", "find-" + i); else field.removeAttribute("aria-activedescendant");
+      }
+      function list(items, hint) {
+        hits = items;
+        found.innerHTML = (hint ? `<div class="sym-hint">${_escHtml(hint)}</div>` : "") + items.map((r, i) =>
+          `<div class="sym-opt" role="option" id="find-${i}" data-i="${i}"><b>${_escHtml(plain(r.symbol))}</b>` +
+          `<span class="sym-name">${_escHtml(r.name || "")}</span><span class="sym-ex">${_escHtml(r.exchange || "")}</span></div>`).join("");
+        mark(0);
+      }
+      function suggest() {
+        const q = field.value.trim(), my = ++asking;
+        clearTimeout(wait); enter = false;
+        if (!q) {
+          const seen = prefs.recent.filter((r) => !onPage() || r[0] !== sym).map(([symbol, , name]) => ({ symbol, name }));
+          list(seen, seen.length ? "Recent" : "Type a ticker or a name");
+          return;
+        }
+        hits = [];
+        wait = setTimeout(async () => {
+          let all = null;
+          try { all = (await _symLookup(q, false, "all")).results || []; } catch (e) {}
+          if (my !== asking) return;
+          if (!all) { list([], "Search is unavailable right now, try again in a moment."); return; }
+          const exact = (r) => Number(r.symbol === q.toUpperCase());
+          list([...all].sort((a, b) => exact(b) - exact(a)), all.length ? "" : `Nothing matches "${q}".`);
+          if (enter) choose(0);
+        }, 180);
+      }
+      function choose(i) {
+        if (!hits[i]) { enter = true; return; }   // Enter before the matches came
+        const s = hits[i].symbol;
+        finder.close();
+        open(s);
+      }
+      field.addEventListener("input", suggest);
+      field.addEventListener("keydown", (ev) => {
+        if (composing(ev)) return;
+        const step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+        if (step && hits.length) { ev.preventDefault(); mark((at + step + hits.length) % hits.length); }
+        else if (ev.key === "Enter") { ev.preventDefault(); choose(at); }
+      });
+      found.addEventListener("click", (ev) => { const o = ev.target.closest(".sym-opt"); if (o) choose(Number(o.dataset.i)); });
+      finder.addEventListener("click", (ev) => { if (ev.target === finder) finder.close(); });
+      $("find-x").addEventListener("click", () => finder.close());
+      $("hdr-search").addEventListener("click", openFind);
+
+      document.addEventListener("keydown", (ev) => {
+        if (!ev.key || composing(ev) || document.querySelector("dialog[open]")) return;
+        const typing = ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]");
+        const cmd = ev.metaKey || ev.ctrlKey, key = ev.key.toLowerCase();
+        if ((key === "/" && !typing && !cmd && !ev.altKey) || (key === "k" && cmd && !ev.shiftKey && !ev.altKey)) {
+          ev.preventDefault(); openFind(); return;
+        }
+        if (key === "enter" && ev.target.matches && ev.target.matches('[data-chart][role="link"]')) { ev.target.click(); return; }
+        if (!onPage() || typing) return;
+        if (key === "escape") { if (tool) setTool(""); else pick(""); }
+        else if (key === "delete" || key === "backspace") { if (picked) { ev.preventDefault(); remove(); } }
+        else if (cmd && key === "z") { ev.preventDefault(); undo(!ev.shiftKey); }
+        else if (ev.ctrlKey && key === "y") { ev.preventDefault(); undo(false); }
+      });
     })();
     </script>
 
