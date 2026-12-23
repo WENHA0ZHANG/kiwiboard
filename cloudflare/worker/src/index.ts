@@ -7,6 +7,7 @@ import {
   getLastUpdateTime,
   setLastCronRun,
   getMarketOverviewRows,
+  replacesMarketRow,
   upsertMarketOverviewRows,
   getNewsCacheEntry,
   upsertNewsCache,
@@ -25,8 +26,10 @@ import type { AlertTarget } from "./lib/alerts";
 import { sbDeleteUser, sbSelect, supabaseAdminConfigured } from "./lib/supabase";
 import { computeSignals } from "./lib/signals";
 import { REGIME_SERIES_ID, getRegime, readRegimeSnapshot, refreshRegimeSnapshot } from "./lib/regime-store";
-import { fetchYahooChart, fetchYahooOHLCV, fetchYahooNews, fetchYahooSpark } from "./lib/yahoo";
-import type { YahooBar, YahooChartPoint } from "./lib/yahoo";
+import {
+  fetchIndexDaily, fetchIndexSessions, fetchYahooChart, fetchYahooOHLCV, fetchYahooNews, fetchYahooSpark,
+} from "./lib/yahoo";
+import type { IndexSessions, YahooBar, YahooChartPoint } from "./lib/yahoo";
 import { ASSET_RE, assetLabel, resolveSymbol, searchSymbols, verifySymbol } from "./lib/symbols";
 import type { SymbolKind, SymbolMatch } from "./lib/symbols";
 import { computeMetrics, ema } from "./lib/analysis";
@@ -46,7 +49,8 @@ import { fetchCompanyNews, fetchGeneralNews, newsTickerForYahooSymbol } from "./
 import { DAILY_SOURCES, fetchAllProviders } from "./lib/fetchers";
 import { countSubrequests } from "./lib/subrequests";
 import { fetchNdxBreadth, fetchSp500Breadth } from "./lib/breadth";
-import { WORLD_INDICES, getIndexMeta } from "./lib/world";
+import { WORLD_INDICES, getIndexMeta, mergeWorldQuotes } from "./lib/world";
+import type { WorldIndex, WorldQuote } from "./lib/world";
 
 // ── CORS helpers ─────────────────────────────────────────────────────────────
 // The SPA is served from Pages while the API lives on workers.dev, so every
@@ -114,7 +118,7 @@ const INDICATOR_SOURCE_URLS: Record<string, string> = {
   us_high_yield_spread:   "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
   cnn_fear_greed_index:   "https://edition.cnn.com/markets/fear-and-greed",
   cnn_put_call_options:   "https://edition.cnn.com/markets/fear-and-greed",
-  sp500_pe_ratio:         "https://www.multpl.com/s-p-500-pe-ratio/table/by-month",
+  sp500_pe_ratio:         "https://www.longtermtrends.com/sp500-price-earnings-shiller-pe-ratio/",
   nasdaq100_pe_ratio:     "https://worldperatio.com/index/nasdaq-100/",
   sp500_rsi:              "https://www.investing.com/indices/us-spx-500-technical",
   nasdaq100_above_20d_ma: "https://finance.yahoo.com/quote/%5ENDX/components/",
@@ -162,23 +166,13 @@ const DYNAMIC_TOP: Partial<Record<string, (v: number[], i: number) => number | n
 };
 
 // ── Default market symbols ────────────────────────────────────────────────────
-const DEFAULT_MARKET_SYMBOLS = [
-  "^spx", "^dji", "^ndq",
-  "btc.v", "xauusd", "xagusd",
-  "nvo.us", "aapl.us", "goog.us", "nvda.us", "tsla.us",
-  "meta.us", "msft.us", "hood.us", "mu.us",
-  "brk-b.us", "rklb.us", "amzn.us", "ko.us", "zeta.us", "q.us", "sols.us",
-];
-
+// Rows of the News tab's two tables. Stock indexes aren't here: the Market
+// tab's cards and the Global map both read /api/world-indices.
 // `name` is the display label the SPA uses in the market tables — keep it
-// stable even when Yahoo's own ticker looks different (e.g. ^GSPC vs
-// S&P 500, GC=F vs XAU, BTC-USD vs BTC). Previously we wrote `name: yahooSym`
-// into D1 which caused the Reload button to "rename" rows to their Yahoo
-// slugs. Index labels carry no "^": people read names, not tickers.
+// stable even when Yahoo's own ticker looks different (e.g. GC=F vs XAU,
+// BTC-USD vs BTC). Previously we wrote `name: yahooSym` into D1 which caused
+// the Reload button to "rename" rows to their Yahoo slugs.
 const DEFAULT_ITEMS: Array<{ symbol: string; yahoo: string; name: string }> = [
-  { symbol: "^spx",     yahoo: "^GSPC",   name: "S&P 500"   },
-  { symbol: "^dji",     yahoo: "^DJI",    name: "Dow Jones" },
-  { symbol: "^ndq",     yahoo: "^IXIC",   name: "Nasdaq"    },
   { symbol: "btc.v",    yahoo: "BTC-USD", name: "BTC"   },
   { symbol: "xauusd",   yahoo: "GC=F",    name: "XAU"   },
   { symbol: "xagusd",   yahoo: "SI=F",    name: "XAG"   },
@@ -233,9 +227,9 @@ type MarketItem = { symbol: string; yahoo: string; name: string };
 const MARKET_ROW_FALLBACKS = 3;  // per-symbol chart calls allowed when spark skips a symbol
 
 /**
- * Rows for many symbols with one spark request per 20 symbols (the 22
- * defaults used to cost 22 requests). A symbol spark leaves out is retried
- * with its own chart request, up to MARKET_ROW_FALLBACKS of them.
+ * Rows for many symbols with one spark request per 20 symbols (the 19
+ * defaults take one). A symbol spark leaves out is retried with its own chart
+ * request, up to MARKET_ROW_FALLBACKS of them.
  */
 async function buildMarketRows(items: MarketItem[]): Promise<Record<string, unknown>[]> {
   let series = new Map<string, YahooChartPoint[]>();
@@ -642,9 +636,9 @@ async function logAndGradeSignals(
 const DAILY_SOURCE_HOURS = 6;
 const DAILY_SOURCE_KEY = "providers:last_ok";
 
-async function readJsonKv(env: Env, key: string): Promise<Record<string, number>> {
+async function readJsonKv<T = Record<string, number>>(env: Env, key: string): Promise<Partial<T>> {
   const row = await env.DB.prepare("SELECT value FROM kv_store WHERE key = ?").bind(key).first<{ value: string }>();
-  try { return row ? JSON.parse(row.value) as Record<string, number> : {}; } catch { return {}; }
+  try { return row ? JSON.parse(row.value) as Partial<T> : {}; } catch { return {}; }
 }
 
 async function writeJsonKv(env: Env, key: string, value: unknown): Promise<void> {
@@ -652,6 +646,40 @@ async function writeJsonKv(env: Env, key: string, value: unknown): Promise<void>
     "INSERT INTO kv_store (key, value, updated_at) VALUES (?, ?, datetime('now')) " +
       "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(key, JSON.stringify(value)).run();
+}
+
+// ── World index quotes (Global map, Market tab cards) ────────────────────────
+// The last good quotes stay in kv_store: visits within five minutes share one
+// Yahoo request, and when Yahoo fails the page still has the stored ones.
+const WORLD_QUOTES_KEY = "world:quotes";
+const WORLD_QUOTES_FRESH_MS = 5 * 60 * 1000;
+type WorldQuotes = { fetched_at: number; quotes: Record<string, WorldQuote> };
+
+async function loadWorldQuotes(env: Env, ctx: ExecutionContext, force: boolean): Promise<WorldQuotes> {
+  const kv = await readJsonKv<WorldQuotes>(env, WORLD_QUOTES_KEY).catch(() => ({} as Partial<WorldQuotes>));
+  const stored: WorldQuotes = { fetched_at: kv.fetched_at ?? 0, quotes: kv.quotes ?? {} };
+  if (!force && Date.now() - stored.fetched_at < WORLD_QUOTES_FRESH_MS) return stored;
+  const sessions = await fetchIndexSessions(WORLD_INDICES.map((m) => m.yahoo))
+    .catch(() => new Map<string, IndexSessions>());
+  if (!sessions.size) return stored;
+  const fresh: WorldQuotes = { fetched_at: Date.now(), quotes: mergeWorldQuotes(stored.quotes, sessions) };
+  ctx.waitUntil(writeJsonKv(env, WORLD_QUOTES_KEY, fresh)
+    .catch((e) => console.error("world-indices: D1 write failed", e)));
+  return fresh;
+}
+
+/** The day's headlines for a US index (cached an hour in D1), for the map's tooltip. */
+async function worldHeadlines(env: Env, ctx: ExecutionContext, meta: WorldIndex): Promise<unknown[]> {
+  if (!env.FINNHUB_KEY || !meta.finnhub) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  const cacheKey = `world:${meta.stooq}`;
+  const cached = await getNewsCacheEntry(env.DB, cacheKey, today, 3600).catch(() => null);
+  if (cached) return cached;
+  const from = new Date(Date.now() - 3 * 86400 * 1000).toISOString().slice(0, 10);
+  const news = await fetchCompanyNews(meta.finnhub, from, today, env.FINNHUB_KEY);
+  ctx.waitUntil(upsertNewsCache(env.DB, cacheKey, today, news)
+    .catch((e) => console.error("world-indices: news cache write failed", e)));
+  return news;
 }
 
 // ── After-close jobs (second cron trigger) ───────────────────────────────────
@@ -963,16 +991,13 @@ export default {
         symbolPlan.set(yahoo.toLowerCase(), { yahoo, name: assetLabel(yahoo) });
       }
 
-      // Try cache from D1 first (unless force refresh). A failed read (D1
-      // down or over its daily quota) falls back to fetching everything.
+      // Stored rows from D1 first. A failed read (D1 down or over its daily
+      // quota) falls back to fetching everything.
       let dbRows: Record<string, unknown>[] = [];
-      if (!force) {
-        const syms = [...symbolPlan.keys()];
-        try {
-          dbRows = await getMarketOverviewRows(env.DB, syms);
-        } catch (e) {
-          console.error("market-overview: D1 read failed", e);
-        }
+      try {
+        dbRows = await getMarketOverviewRows(env.DB, [...symbolPlan.keys()]);
+      } catch (e) {
+        console.error("market-overview: D1 read failed", e);
       }
 
       const dbMap = new Map<string, Record<string, unknown>>();
@@ -988,16 +1013,20 @@ export default {
         return !Number.isFinite(t) || Date.now() - t > 30 * 60 * 1000;
       };
 
-      // Fetch missing (or stale) symbols from Yahoo (async, best-effort)
-      const missingSymbols = [...symbolPlan.entries()].filter(([sym]) => {
+      // Fetch missing or stale symbols from Yahoo, or all of them on Reload
+      // (async, best-effort).
+      const toFetch = [...symbolPlan.entries()].filter(([sym]) => {
         const row = dbMap.get(sym);
-        return !row || stale(sym, row);
+        return force || !row || stale(sym, row);
       });
-      if (missingSymbols.length > 0) {
+      if (toFetch.length > 0) {
         const newRows = await buildMarketRows(
-          missingSymbols.map(([sym, plan]) => ({ symbol: sym, yahoo: plan.yahoo, name: plan.name })),
+          toFetch.map(([sym, plan]) => ({ symbol: sym, yahoo: plan.yahoo, name: plan.name })),
         );
-        for (const row of newRows) dbMap.set(String(row.symbol).toLowerCase(), row);
+        for (const row of newRows) {
+          const key = String(row.symbol).toLowerCase();
+          if (replacesMarketRow(row, dbMap.get(key))) dbMap.set(key, row);
+        }
         if (newRows.length) {
           // Cloudflare Workers terminate in-flight async work once the
           // Response is returned unless it's wrapped in ctx.waitUntil.
@@ -1093,54 +1122,30 @@ export default {
 
     // ── /api/world-indices ───────────────────────────────────────────────────
     if (pathname === "/api/world-indices" && request.method === "GET") {
-      const newsEnabled = Boolean(env.FINNHUB_KEY);
-      const todayStr = new Date().toISOString().slice(0, 10);
-
-      const rows = await Promise.allSettled(
-        WORLD_INDICES.map(async (meta) => {
-          const points = await fetchYahooChart(meta.yahoo, "5d", "1d");
-          if (!points.length) return null;
-          const last = points[points.length - 1];
-          const prev = points.length > 1 ? points[points.length - 2] : null;
-          const chg1d = prev ? Math.round((last.close / prev.close - 1) * 10000) / 100 : null;
-
-          let news: unknown[] = [];
-          if (newsEnabled && meta.finnhub) {
-            const cacheKey = `world:${meta.stooq}`;
-            const cached = await getNewsCacheEntry(env.DB, cacheKey, todayStr, 3600);
-            if (cached) {
-              news = cached;
-            } else {
-              const from = new Date(Date.now() - 3 * 86400 * 1000).toISOString().slice(0, 10);
-              news = await fetchCompanyNews(meta.finnhub, from, todayStr, env.FINNHUB_KEY!);
-              ctx.waitUntil(upsertNewsCache(env.DB, cacheKey, todayStr, news));
-            }
-          }
-
-          return {
-            stooq: meta.stooq, yahoo: meta.yahoo, name: meta.name,
-            country: meta.country, iso: meta.iso, lat: meta.lat, lng: meta.lng,
-            close: last.close, as_of: last.date, chg_1d_pct: chg1d,
-            ok: true, is_sample: false, news, headlines: news,
-          };
-        }),
-      );
-
-      const resultRows = rows.map((r, i) => {
-        if (r.status === "fulfilled" && r.value) return r.value;
-        const meta = WORLD_INDICES[i];
-        return { stooq: meta.stooq, name: meta.name, country: meta.country, iso: meta.iso, lat: meta.lat, lng: meta.lng, ok: false, is_sample: true, close: null, chg_1d_pct: null, news: [], headlines: [] };
+      const [{ fetched_at, quotes }, headlines] = await Promise.all([
+        loadWorldQuotes(env, ctx, url.searchParams.get("refresh") === "1"),
+        Promise.all(WORLD_INDICES.map((meta) => worldHeadlines(env, ctx, meta).catch(() => [] as unknown[]))),
+      ]);
+      const rows = WORLD_INDICES.map((meta, i) => {
+        const q = quotes[meta.stooq];
+        return {
+          stooq: meta.stooq, yahoo: meta.yahoo, name: meta.name,
+          country: meta.country, iso: meta.iso, lat: meta.lat, lng: meta.lng,
+          close: q?.close ?? null, as_of: q?.as_of ?? null, chg_1d_pct: q?.chg_1d_pct ?? null,
+          ok: Boolean(q), is_sample: !q,
+          // The tooltip shows three titles with their source.
+          headlines: (headlines[i] as Array<{ title?: string; source?: string }>).slice(0, 3)
+            .map(({ title, source }) => ({ title, source })),
+        };
       });
-
       return json({
-        rows: resultRows,
-        as_of_utc: new Date().toISOString(),
+        rows,
+        as_of_utc: new Date(fetched_at || Date.now()).toISOString(),
         refreshing: false,
-        news_enabled: newsEnabled,
-        real_count: resultRows.filter((r) => r.ok && !r.is_sample).length,
-        sample_count: resultRows.filter((r) => r.ok && r.is_sample).length,
+        news_enabled: Boolean(env.FINNHUB_KEY),
+        real_count: rows.filter((r) => r.ok).length,
+        sample_count: 0,
         total: WORLD_INDICES.length,
-        indices_meta: WORLD_INDICES.map((m) => ({ stooq: m.stooq, name: m.name, country: m.country, iso: m.iso })),
       });
     }
 
@@ -1160,7 +1165,7 @@ export default {
         "5y":  "5y",
         "all": "max",
       };
-      const points = await fetchYahooChart(meta.yahoo, yahooRange[rangeKey] ?? "1y", "1d");
+      const points = await fetchIndexDaily(meta.yahoo, yahooRange[rangeKey] ?? "1y");
 
       // Build series with chg_pct (daily % change)
       const series: Array<{ date: string; close: number; chg_pct: number | null }> = [];
@@ -1513,8 +1518,8 @@ export default {
       }
 
       // Also refresh the market_overview cache so the header "Update"
-      // button brings Indices / Futures & Crypto / default Stocks
-      // forward in addition to the macro indicators.
+      // button brings Futures & Crypto / default Stocks forward in
+      // addition to the macro indicators.
       let marketWrote = 0;
       try {
         const freshRows = await buildMarketRows(DEFAULT_ITEMS);
@@ -1611,12 +1616,12 @@ export default {
           console.error("scheduled: regime / alert failed", e);
         }
 
-        // 3) Refresh the market_overview cache (Indices / Futures & Crypto
-        //    / Stocks). Without this, /api/market-overview keeps returning
-        //    the first-ever snapshot — the endpoint only re-fetches *missing*
+        // 3) Refresh the market_overview cache (Futures & Crypto / Stocks).
+        //    Without this, /api/market-overview keeps returning the
+        //    first-ever snapshot — the endpoint only re-fetches *missing*
         //    symbols, so rows never age forward until a user hits Reload.
         try {
-          const fresh = await buildMarketRows(DEFAULT_ITEMS);   // 2 requests for the 22 rows
+          const fresh = await buildMarketRows(DEFAULT_ITEMS);   // 1 request for the 19 rows
           if (fresh.length) await upsertMarketOverviewRows(env.DB, fresh);
           console.log(
             `scheduled: market_overview wrote=${fresh.length} ` +

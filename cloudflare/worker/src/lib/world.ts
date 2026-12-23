@@ -1,3 +1,5 @@
+import type { IndexSessions } from "./yahoo";
+
 export interface WorldIndex {
   stooq: string;
   yahoo: string;
@@ -30,4 +32,38 @@ export const WORLD_INDICES: WorldIndex[] = [
 export function getIndexMeta(stooqSymbol: string): WorldIndex | undefined {
   const needle = stooqSymbol.toLowerCase();
   return WORLD_INDICES.find((m) => m.stooq.toLowerCase() === needle);
+}
+
+export interface WorldQuote {
+  as_of: string;
+  close: number;
+  chg_1d_pct: number | null;
+  /** When the price was quoted (epoch seconds). */
+  at: number;
+}
+
+/**
+ * The newest sessions over the stored quotes (both by index). A quote never
+ * goes back in time: when Yahoo's official quote drops a day behind for a few
+ * hours, the close stored from it earlier stays.
+ */
+export function mergeWorldQuotes(
+  stored: Record<string, WorldQuote>,
+  sessions: Map<string, IndexSessions>,
+): Record<string, WorldQuote> {
+  const round = (v: number) => Math.round(v * 100) / 100;
+  const out = { ...stored };
+  for (const meta of WORLD_INDICES) {
+    const s = sessions.get(meta.yahoo);
+    if (!s) continue;
+    const last = s.points[s.points.length - 1];
+    const prev = s.points[s.points.length - 2];
+    const old = stored[meta.stooq];
+    if (old && (last.date < old.as_of || (last.date === old.as_of && s.at < old.at))) continue;
+    out[meta.stooq] = {
+      as_of: last.date, close: round(last.close), at: s.at,
+      chg_1d_pct: prev ? round((last.close / prev.close - 1) * 100) : null,
+    };
+  }
+  return out;
 }

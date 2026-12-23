@@ -6,8 +6,10 @@
  * browser (Barron's is a Next.js shell, the CNN F&G *page* is JS-rendered)
  * fall back to simpler HTML/API sources that work from a Worker.
  */
+import type { D1Database } from "@cloudflare/workers-types";
 import type { Observation } from "./types";
-import { fetchYahooSpark } from "./yahoo";
+import { fetchIndexDaily, fetchIndexSessions, fetchYahooSpark, withRecentSessions } from "./yahoo";
+import type { YahooChartPoint } from "./yahoo";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -247,10 +249,14 @@ function computeRsi(closes: number[], period = 14): number | null {
 }
 
 // VIX, CBOE SKEW, the S&P 500 RSI, the MOVE index and the S&P 500's distance
-// from its 252-day closing high all come from one spark request; the free
-// plan allows 50 outbound requests per cron run.
+// from its 252-day closing high all come from one spark request (the free
+// plan allows 50 outbound requests per cron run), plus one for the S&P 500's
+// newest sessions.
 export async function fetchYahooIndexIndicators(): Promise<Observation[]> {
-  const series = await fetchYahooSpark(["^VIX", "^SKEW", "^GSPC", "^MOVE"], "1y", "1d");
+  const [series, sessions] = await Promise.all([
+    fetchYahooSpark(["^VIX", "^SKEW", "^GSPC", "^MOVE"], "1y", "1d"),
+    fetchIndexSessions(["^GSPC"]),
+  ]);
   const insertedAt = today();
   const out: Observation[] = [];
   for (const [symbol, id] of [["^VIX", "vix"], ["^SKEW", "cboe_skew"], ["^MOVE", "move_index"]] as const) {
@@ -262,7 +268,7 @@ export async function fetchYahooIndexIndicators(): Promise<Observation[]> {
     }
   }
   // A year of closes so Wilder smoothing converges to the usual RSI(14).
-  const spx = series.get("^GSPC") ?? [];
+  const spx = withRecentSessions(series.get("^GSPC") ?? [], sessions.get("^GSPC")?.points);
   const rsi = spx.length >= 30 ? computeRsi(spx.map((p) => p.close), 14) : null;
   if (rsi != null) {
     out.push({
@@ -424,47 +430,71 @@ export async function fetchCnnFearGreed(): Promise<Observation[]> {
   return out;
 }
 
-// ── S&P 500 P/E Ratio from multpl.com ────────────────────────────────────────
-// The page's <meta name="description"> always carries a sentence like
-//   "Current S&P 500 PE Ratio is 30.99, a change of +0.31 from previous …"
-// which survives their SSR/JS hydration. Simple + reliable.
-const SP500_PE_URL = "https://www.multpl.com/s-p-500-pe-ratio";
-export async function fetchSp500Pe(): Promise<Observation[]> {
-  const html = await fetchHtml(SP500_PE_URL);
-  if (!html) return [];
+// ── S&P 500 P/E: the index over its trailing earnings ────────────────────────
+// LongtermTrends counts reported earnings of the last four quarters, as the
+// model's P/E levels were tested on (and as multpl.com did, which has refused
+// scripts since 2026-11-23: 295.6 against 293.1 a share). Its page reads
+//   "As of December 17, 2026, the PE Ratio of the S&amp;P 500 stands at
+//    <strong>24.35</strong>"
+// and runs some days late, so it gives the earnings (the close of its date
+// over its P/E) and the P/E follows the index from there. Earnings change once
+// a quarter: while the page is down, the ones stored last carry on.
+const SP500_PE_URL = "https://www.longtermtrends.com/sp500-price-earnings-shiller-pe-ratio/";
+const SP500_EPS_MAX_AGE_DAYS = 120;
+
+interface Sp500Earnings { eps: number; eps_as_of: string }
+
+/** Trailing earnings per share from LongtermTrends' page, or null if it can't be read. */
+export function parseSp500Earnings(html: string, closes: YahooChartPoint[]): Sp500Earnings | null {
   const m = html.match(
-    /content="[^"]*Current\s*S&amp;P\s*500\s*PE\s*Ratio\s*is\s*([0-9]+(?:\.[0-9]+)?)/i,
-  ) ?? html.match(
-    /content="[^"]*Current\s*S&P\s*500\s*PE\s*Ratio\s*is\s*([0-9]+(?:\.[0-9]+)?)/i,
+    /As of\s+([A-Z][a-z]+)\s+(\d{1,2}),\s*(\d{4}),?\s+the\s+PE\s+Ratio\s+of\s+the\s+S(?:&amp;|&)P\s*500\s+stands\s+at\s*(?:<[^>]+>\s*)*(\d+(?:\.\d+)?)/,
   );
-  if (!m) {
-    console.error("fetchSp500Pe: pattern miss on multpl page");
-    return [];
-  }
-  const value = parseFloat(m[1]);
-  if (!(value > 0 && value < 500)) return [];
+  const mon = m && MONTHS[m[1].toLowerCase()];
+  const pe = m ? parseFloat(m[4]) : NaN;
+  if (!m || !mon || !(pe > 5 && pe < 100)) return null;
+  const asOf = `${m[3]}-${mon}-${m[2].padStart(2, "0")}`;
+  const close = closes.filter((p) => p.date <= asOf).pop()?.close;
+  return close ? { eps: Math.round((close / pe) * 100) / 100, eps_as_of: asOf } : null;
+}
 
-  // multpl's #timestamp block reads e.g.  "4:00 PM EDT, Thu Apr 30"  — no
-  // year. Parse the month+day and pin to the most recent past year so
-  // we store the actual observation date rather than "today".
-  let asOf = today();
-  const tsMatch = html.match(
-    /\d{1,2}:\d{2}\s*[AP]M\s+[A-Z]{2,4},\s*[A-Za-z]{3,9}\s+([A-Za-z]{3,9})\s+(\d{1,2})/,
-  );
-  if (tsMatch) {
-    const mon = MONTHS[tsMatch[1].toLowerCase()];
-    if (mon) asOf = inferYearForMonthDay(mon, tsMatch[2].padStart(2, "0"));
-  }
+export async function fetchSp500Pe(db: D1Database): Promise<Observation[]> {
+  const [html, closes, last] = await Promise.all([
+    fetchHtml(SP500_PE_URL),
+    fetchIndexDaily("^GSPC", "3mo"),
+    db.prepare("SELECT as_of, meta_json FROM observations WHERE indicator_id = 'sp500_pe_ratio' ORDER BY as_of DESC LIMIT 1")
+      .first<{ as_of: string; meta_json: string | null }>().catch(() => null),
+  ]);
+  if (!closes.length) return [];
 
-  return [{
+  let stored: Sp500Earnings | null = null;
+  try {
+    const meta = JSON.parse(last?.meta_json ?? "{}") as Partial<Sp500Earnings>;
+    const age = Date.now() - Date.parse(String(meta.eps_as_of));
+    if (meta.eps && meta.eps_as_of && age < SP500_EPS_MAX_AGE_DAYS * 86400_000) stored = { eps: meta.eps, eps_as_of: meta.eps_as_of };
+  } catch { /* no usable earnings stored */ }
+  let earnings = parseSp500Earnings(html, closes);
+  if (!earnings) console.error("fetchSp500Pe: LongtermTrends page unreadable, using stored earnings", stored);
+  // A jump this size within a quarter is far likelier a changed page.
+  else if (stored && Math.abs(earnings.eps / stored.eps - 1) > 0.25) {
+    console.error("fetchSp500Pe: earnings jumped", stored, earnings);
+    earnings = null;
+  }
+  earnings ??= stored;
+  if (!earnings) return [];
+
+  // Every session since the last one stored, and the last five again: a price
+  // read during a session settles later.
+  const recent = closes[Math.max(0, closes.length - 5)].date;
+  const { eps, eps_as_of } = earnings;
+  return closes.filter((p) => p.date >= recent || (last && p.date > last.as_of)).map((p) => ({
     indicator_id: "sp500_pe_ratio",
-    as_of: asOf,
-    value,
+    as_of: p.date,
+    value: Math.round((p.close / eps) * 100) / 100,
     unit: "x",
-    source: "multpl.com",
-    meta_json: JSON.stringify({ url: SP500_PE_URL }),
+    source: "LongtermTrends",
+    meta_json: JSON.stringify({ eps, eps_as_of, url: SP500_PE_URL }),
     inserted_at: today(),
-  }];
+  }));
 }
 
 // ── Nasdaq 100 P/E from worldperatio.com ─────────────────────────────────────
@@ -473,8 +503,8 @@ export async function fetchSp500Pe(): Promise<Observation[]> {
 //   P/E Ratio: <b class="w3-text-black -f14">31.96</b>
 //   … font class="...">30 April 2026</font> · P/E Ratio: <b...>31.96</b>
 const NDX_PE_URL = "https://worldperatio.com/index/nasdaq-100/";
-// Month lookup accepts both 3-letter abbreviations (YCharts, multpl) AND full
-// names (worldperatio). "may" appears in both forms so a single entry works.
+// Month lookup accepts both 3-letter abbreviations and full names. "may"
+// appears in both forms so a single entry works.
 const MONTHS: Record<string, string> = {
   jan: "01", january: "01",
   feb: "02", february: "02",
@@ -497,19 +527,6 @@ function parseEnglishDate(s: string): string | null {
   const mon = MONTHS[m[2].toLowerCase()];
   if (!mon) return null;
   return `${m[3]}-${mon}-${day}`;
-}
-/** Given a (month, day) with no year, pick the most recent past year that
- *  makes the date be ≤ today. Example: on 2026-05-01, "Apr 30" → 2026-04-30;
- *  on 2026-01-02, "Dec 31" → 2025-12-31. */
-function inferYearForMonthDay(monIso: string, dayIso: string): string {
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  const candidate = new Date(`${y}-${monIso}-${dayIso}T00:00:00Z`);
-  if (candidate.getTime() > now.getTime() + 24 * 3600 * 1000) {
-    // Future → must be from previous year.
-    return `${y - 1}-${monIso}-${dayIso}`;
-  }
-  return `${y}-${monIso}-${dayIso}`;
 }
 export async function fetchNasdaq100Pe(): Promise<Observation[]> {
   const html = await fetchHtml(NDX_PE_URL, "https://worldperatio.com/");
@@ -551,7 +568,7 @@ export async function fetchNasdaq100Pe(): Promise<Observation[]> {
 export const DAILY_SOURCES: ReadonlySet<string> = new Set(["sp500_pe", "ndx_pe", "hy_oas", "yc_10y2y", "dfii10", "dgs10", "nfci"]);
 
 export async function fetchAllProviders(
-  env: { FRED_API_KEY?: string },
+  env: { DB: D1Database; FRED_API_KEY?: string },
   due: (name: string) => boolean = () => true,
 ): Promise<{ ok: string[]; err: string[]; observations: Observation[]; counts: Record<string, number> }> {
   const ok: string[] = [];
@@ -562,7 +579,7 @@ export async function fetchAllProviders(
   const tasks: Array<[string, () => Promise<Observation[]>]> = [
     ["cnn",            fetchCnnFearGreed],
     ["vix_skew_rsi",   fetchYahooIndexIndicators],
-    ["sp500_pe",       fetchSp500Pe],
+    ["sp500_pe",       () => fetchSp500Pe(env.DB)],
     ["ndx_pe",         fetchNasdaq100Pe],
     // Retired 2026-11-28: Barchart ($NDTW) and YCharts (AAII) stopped serving
     // scripts. NDX breadth is now computed from Yahoo in the after-close cron

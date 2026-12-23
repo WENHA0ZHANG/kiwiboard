@@ -191,12 +191,27 @@ export async function getMarketOverviewRows(
   return rows.results;
 }
 
+// Yahoo sometimes drops its newest daily bar for a few hours and serves the
+// day before again; that must not overwrite the newer row stored earlier. A
+// stored row nothing has replaced for this long is taken over regardless, so a
+// bad date can't stick.
+const MARKET_ROW_HOLD_DAYS = 5;
+
+/** False if `row` is from an earlier day than the stored one, as in the upsert below. */
+export function replacesMarketRow(row: Record<string, unknown>, stored?: Record<string, unknown>): boolean {
+  if (!stored || String(row.as_of) >= String(stored.as_of)) return true;
+  const written = Date.parse(String(stored.updated_at ?? "").replace(" ", "T"));
+  return !(Date.now() - written < MARKET_ROW_HOLD_DAYS * 86400_000);
+}
+
 export async function upsertMarketOverviewRows(
   db: D1Database,
   rows: Record<string, unknown>[],
 ): Promise<void> {
   if (!rows.length) return;
-  const now = new Date().toISOString().replace("T", " ").slice(0, 19) + "Z";
+  const stamp = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19) + "Z";
+  const now = stamp(Date.now());
+  const heldSince = stamp(Date.now() - MARKET_ROW_HOLD_DAYS * 86400_000);
   const stmts = rows.map((r) =>
     db
       .prepare(
@@ -207,13 +222,14 @@ export async function upsertMarketOverviewRows(
            name=excluded.name, as_of=excluded.as_of, close=excluded.close,
            chg_1w_pct=excluded.chg_1w_pct, chg_1m_pct=excluded.chg_1m_pct,
            chg_3m_pct=excluded.chg_3m_pct, chg_1y_pct=excluded.chg_1y_pct,
-           source_url=excluded.source_url, updated_at=excluded.updated_at`,
+           source_url=excluded.source_url, updated_at=excluded.updated_at
+         WHERE excluded.as_of >= market_overview.as_of OR market_overview.updated_at < ?`,
       )
       .bind(
         r.symbol, r.name, r.as_of, r.close,
         r.chg_1w_pct ?? null, r.chg_1m_pct ?? null,
         r.chg_3m_pct ?? null, r.chg_1y_pct ?? null,
-        r.source_url ?? null, now,
+        r.source_url ?? null, now, heldSince,
       ),
   );
   await db.batch(stmts);
