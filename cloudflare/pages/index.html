@@ -85,6 +85,7 @@
         --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         --radius: 8px;
         --radius-sm: 6px;
+        --hdr-h: 0px;   /* header height that stays on screen while scrolling */
         /* Older names still used by inline styles in the scripts. The
            tints are mixed with --bg so they stay opaque (sticky table
            cells need that). */
@@ -135,7 +136,10 @@
 
       /* ═══════════════════ Base ═══════════════════ */
       * { box-sizing: border-box; }
-      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); }
+      html {
+        -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg);
+        scroll-padding: calc(var(--hdr-h) + 12px) 0 12px;
+      }
       body {
         margin: 0;
         font-family: var(--font);
@@ -254,6 +258,20 @@
       }
       @media (min-width: 1100px) {
         .tabs .tab-label { position: relative; top: calc((23px - 1em) * 0.45); }
+      }
+
+      /* The tabs stay on screen while the page scrolls (phones have the
+         bottom bar). Once it sticks, the desktop row shrinks from 88px to
+         60px; the margin makes up the difference, so nothing under it moves. */
+      @media (min-width: 1100px) {
+        :root { --hdr-h: 61px; }
+        .site-header { position: sticky; top: 0; }
+        .site-header.is-stuck { margin-bottom: 28px; }
+        .site-header.is-stuck .hdr-inner { min-height: 60px; }
+      }
+      @media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+        .site-header { transition: margin-bottom 160ms ease; }
+        .hdr-inner { transition: min-height 160ms ease; }
       }
 
       .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 14px; flex: none; align-self: center; }
@@ -705,7 +723,7 @@
       .stocks-card .market-row.drop-above { box-shadow: inset 0 2px 0 0 var(--brand-ink); }
       .stocks-card .market-row.drop-below { box-shadow: inset 0 -2px 0 0 var(--brand-ink); }
 
-      .stock-detail-card { position: sticky; top: 16px; align-self: start; }
+      .stock-detail-card { position: sticky; top: calc(var(--hdr-h) + 16px); align-self: start; }
       .stock-detail-card .stock-detail-empty { padding: 56px 32px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; }
       .stock-detail-header { padding: 24px 26px 14px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
       .stock-detail-header .sd-name { font-size: 26px; font-weight: 700; color: var(--text-strong); letter-spacing: -0.02em; }
@@ -1115,6 +1133,7 @@
       .sr-table :is(th, td) { padding: 9px 10px; font-size: 13.5px; white-space: nowrap; }
       .sr-table :is(th, td):first-child { padding-left: 22px; }
       .sr-table :is(th, td):last-child { padding-right: 22px; text-align: right; }
+      .sr-table tr[data-sym] { cursor: pointer; }
       .sr-table .sr-r.up { color: var(--bull); font-weight: 600; }
       .sr-table .sr-r.down { color: var(--bear); font-weight: 600; }
       .sr-table .sr-r.wait { color: var(--muted); }
@@ -1230,19 +1249,44 @@
         vertical-align: middle;
       }
       .wl-detail-controls { display: flex; padding: 14px 22px 0; }
-      .wl-detail-chart-wrap { padding: 8px 16px 6px; }
-      #wl-detail-chart { width: 100%; height: 390px; }
-      #wl-detail-vol { width: 100%; height: 176px; margin-top: -8px; }
-      .wl-legend { display: flex; gap: 14px; padding: 4px 26px 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
-      .wl-legend .lg-dot { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 4px; }
-      .wl-legend .lg-dot.e8 { background: var(--blue); }
-      .wl-legend .lg-dot.e21 { background: var(--warning); }
-      .wl-legend .lg-dot.e50 { background: var(--violet); }
-      .wl-legend .lg-dot.stop { background: var(--bear); }
-      .wl-legend .lg-dot.tp { background: var(--bull); }
-      .wl-legend .lg-dot.pivot { background: var(--muted); }
-      .wl-legend-hint { padding: 6px 26px 18px; font-size: 13px; color: var(--muted); line-height: 1.55; }
-      .wl-legend-hint b { color: var(--text); font-weight: 600; }
+      .wl-detail-chart-wrap { padding: 8px 16px 6px; container-type: inline-size; }
+      .wl-detail-chart-wrap.is-loading { animation: none; opacity: 0.35; }
+      /* Above the chart: the bar under the pointer (else the latest one),
+         then the lines, each a button that shows or hides it. Fixed-width
+         values, so nothing shifts while the pointer moves. */
+      .wl-bar, .wl-lines { --row: 21px; display: flex; padding: 0 10px; font-size: 12.5px; line-height: var(--row); color: var(--muted); white-space: nowrap; }
+      .wl-bar { gap: 12px; min-height: 21px; overflow: hidden; }
+      .wl-bar b { font-weight: 600; color: var(--text-strong); }
+      .wl-bar b.up { color: var(--bull); }
+      .wl-bar b.down { color: var(--bear); }
+      .wl-lines { flex-wrap: wrap; gap: 0 14px; min-height: var(--row); }
+      .wl-lines > span { display: flex; gap: 11px; }
+      /* No room for every line on one row: two rows for every stock, so the
+         chart stays put from one to the next. */
+      @container (max-width: 724px) {
+        .wl-lines { min-height: calc(2 * var(--row)); }
+        .wl-lines > span { flex: 0 0 100%; }
+      }
+      .wl-line {
+        display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0; border: 0; background: none;
+        font: inherit; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent;
+      }
+      .wl-line i { width: 12px; border-top: 2px solid var(--c); }
+      .wl-line i.is-level { border-top-style: dashed; }
+      .wl-line b { min-width: 3.3em; font-weight: 600; text-align: left; }
+      .wl-line:hover { color: var(--text-strong); }
+      .wl-line[aria-pressed="false"] { color: var(--muted); }
+      .wl-line[aria-pressed="false"] i { border-top-color: var(--border-strong); }
+      .wl-chart-box { position: relative; }
+      #wl-detail-chart { width: 100%; height: 528px; }
+      /* The volume under the pointer, in the gap above its pane (JS sets
+         where that is). */
+      .wl-vol-note {
+        position: absolute; display: flex; gap: 10px; pointer-events: none;
+        font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap;
+      }
+      .wl-vol-note b { font-weight: 600; color: var(--text-strong); }
+      .wl-legend-hint { padding: 6px 26px 18px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .wl-intro { padding: 20px 22px; color: var(--muted); font-size: 14px; line-height: 1.6; }
       .wl-intro b { color: var(--text); font-weight: 600; }
       /* One term per line: the codes sit in an 84px column so the
@@ -1449,6 +1493,9 @@
 
       /* Tablets: brand + actions on top, the tab row underneath. */
       @media (min-width: 721px) and (max-width: 1099px) {
+        /* The brand row (66px) scrolls away, the tab row stays. */
+        :root { --hdr-h: 53px; }
+        .site-header { position: sticky; top: -66px; }
         .hdr-inner { flex-wrap: wrap; row-gap: 10px; min-height: 0; padding-top: 18px; }
         .brand { order: 1; }
         .hdr-right { order: 2; }
@@ -1464,6 +1511,7 @@
         /* Charts loading after a tab switch made scroll anchoring drag the
            page down; tabs should open at the top. */
         html, body { overflow-anchor: none; }
+        html { scroll-padding-bottom: calc(70px + env(safe-area-inset-bottom)); }   /* the tab bar */
         body { font-size: 14.5px; }
         .wrap {
           padding-top: 18px;
@@ -1656,7 +1704,7 @@
         .wl-table-card tr.wl-row.is-active td:first-child { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand), inset -1px 0 0 var(--border); }
 
         /* Markets: the per-row Date column is the least useful on a phone. */
-        table[data-table-key] :is(th, td):nth-child(2) { display: none; }
+        .market-tables table :is(th, td):nth-child(2) { display: none; }
         .stock-controls { padding: 0 16px 12px; }
         .market-tables .card:is(.stocks-card, .assets-card) { flex: none; min-height: 0; }
         .stock-detail-card { position: static; }
@@ -1682,7 +1730,15 @@
         .world-meta { padding: 10px 16px 16px; }
         .index-detail-chart-wrap { padding: 4px 6px 6px; }
         #index-detail-chart, #stock-detail-chart { height: 260px; }
-        #wl-detail-chart { height: 300px; }
+        #wl-detail-chart { height: 418px; }
+        .wl-bar, .wl-lines { padding: 0 12px; }
+        .wl-bar { justify-content: space-between; gap: 4px; font-size: 11px; }
+        .wl-bar span { display: inline-flex; gap: 2px; }
+        .wl-lines { --row: 24px; gap: 0 10px; font-size: 11px; }
+        .wl-lines > span { gap: 7px; }
+        .wl-line { gap: 3px; }
+        .wl-line i { width: 9px; }
+        .wl-vol-note { font-size: 11px; }
 
         /* Signals / Watchlist spacing */
         .regime-method { padding: 2px 16px 18px; gap: 22px; }
@@ -1751,7 +1807,6 @@
         /* The chart explains itself; the hint text only cost space. */
         .wl-legend-hint { display: none; }
         .wl-detail-chart-wrap { padding: 4px 4px 12px; }
-        #wl-detail-vol { height: 158px; }
         .wl-table-card .wl-add-row input { flex: 1 1 auto; min-width: 0; }
         /* Market Timing: name, price and status; tap a tile for the EMAs. */
         .wl-timing-tile[data-m-toggle] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -1808,8 +1863,6 @@
           color: var(--text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
           -webkit-tap-highlight-color: transparent;
         }
-        .news-item { scroll-margin: 16px 0 calc(84px + env(safe-area-inset-bottom)); }
-        .trend-card { scroll-margin-top: 12px; }
 
         /* Key Indicators: a compact two-line row per reading. */
         .indicator-table thead { display: none; }
@@ -2359,7 +2412,7 @@
           <h2><span class="wl-focus-icon"></span>Today's Special Focus
             <span class="meta" id="wl-focus-meta" style="float:right; font-weight:400;">—</span>
           </h2>
-          <div id="wl-focus-empty" class="wl-focus-empty">No watchlist names trigger the focus criteria right now.</div>
+          <div id="wl-focus-empty" class="wl-focus-empty">Loading…</div>
           <div id="wl-focus-list" class="wl-focus-list" style="display:none;"></div>
         </div>
 
@@ -2406,10 +2459,14 @@
               <button data-tf="w1">Weekly</button>
             </div>
             <div class="wl-detail-chart-wrap">
-              <div id="wl-detail-chart"></div>
-              <div id="wl-detail-vol"></div>
+              <div class="wl-bar" id="wl-bar"></div>
+              <div class="wl-lines" id="wl-lines" role="group" aria-label="Lines on the chart"></div>
+              <div class="wl-chart-box">
+                <div id="wl-detail-chart"></div>
+                <div class="wl-vol-note" id="wl-vol-note"></div>
+              </div>
             </div>
-            <div class="wl-legend-hint">EMA 8 / 21 / 50 shown by default · click <b>Entry</b>, <b>Stop</b>, <b>TP1</b>, <b>TP2</b>, <b>Pivot</b> in the legend to toggle · drag the bar under volume to zoom the time range</div>
+            <div class="wl-legend-hint">Click a name to show its line · Zoom with the bar, a pinch or Ctrl/⌘ + scroll</div>
           </div>
         </div>
       </div>
@@ -2435,17 +2492,17 @@
             <a href="#" class="wl-reload" id="wl-reload-link" onclick="loadWatchlist(true); return false;">Reload</a>
           </div>
           <div class="wl-table-scroll">
-          <table>
+          <table data-table-key="watchlist">
             <thead>
               <tr>
                 <th>Symbol</th>
                 <th>Price</th>
-                <th>1D</th>
-                <th>1W</th>
-                <th>1M</th>
-                <th>VolR</th>
-                <th>ADR%</th>
-                <th>RSI</th>
+                <th class="th-sortable" data-sort-col="chg_1d_pct"><span class="th-sort-label">1D <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                <th class="th-sortable" data-sort-col="chg_1w_pct"><span class="th-sort-label">1W <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                <th class="th-sortable" data-sort-col="chg_1m_pct"><span class="th-sort-label">1M <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                <th class="th-sortable" data-sort-col="vol_ratio"><span class="th-sort-label">VolR <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                <th class="th-sortable" data-sort-col="adr_pct"><span class="th-sort-label">ADR% <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                <th class="th-sortable" data-sort-col="rsi"><span class="th-sort-label">RSI <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
                 <th></th>
               </tr>
             </thead>
@@ -2518,8 +2575,8 @@
         <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
         <script>
         let indicatorChart = null;
-        let currentIndicatorId = null;
-        let currentIndicatorName = null;
+        let currentIndicatorId = "market_regime";
+        let currentIndicatorName = "Market Regime";
         let currentRangeDays = 365;
 
         // ── Theme palette for the charts ──────────────────────────────────
@@ -2580,6 +2637,13 @@
             extraCssText: `max-width: 340px; white-space: normal; word-break: break-word; box-shadow: ${T.shadow}; border-radius: 8px;`,
           }, extra || {});
         }
+        // The wheel scrolls the page over a chart or the map, as anywhere else;
+        // with Ctrl or ⌘ held it zooms. A trackpad pinch arrives as Ctrl + wheel.
+        function _wheelScrollsPage(el) {
+          el.addEventListener("wheel", (ev) => {
+            if (!ev.ctrlKey && !ev.metaKey) ev.stopPropagation();
+          }, { capture: true, passive: true });
+        }
         // Charts fade in instead of growing / drawing in. Restarting the CSS
         // animation on every render keeps range switches smooth as well.
         function _fadeIn(el) {
@@ -2601,6 +2665,30 @@
           const el = document.getElementById(id);
           const w = el ? el.clientWidth : 0;
           return w > 0 ? w < 560 : _isPhone();
+        }
+        // What each detail pane shows ("NVDA 1y"). Refreshing the same thing
+        // leaves it on screen until the new data is there, or if that fails.
+        const _shown = {};
+        function _again(pane, key) {
+          if (_shown[pane] === key) return true;
+          _shown[pane] = null;
+          return false;
+        }
+        // A row or marker was picked: scroll its chart's card to the top of
+        // the screen, unless that wouldn't show more of the chart.
+        function _showChart(cardSel, chartId) {
+          const card = document.querySelector(cardSel);
+          const chart = document.getElementById(chartId);
+          if (!card || !chart) return;
+          const pad = getComputedStyle(document.documentElement);
+          const top = parseFloat(pad.scrollPaddingTop) || 0;
+          const bottom = window.innerHeight - (parseFloat(pad.scrollPaddingBottom) || 0);
+          const r = chart.getBoundingClientRect();
+          const seen = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+          const then = bottom - (top + r.top - card.getBoundingClientRect().top);
+          if (seen >= Math.min(then, r.height * 0.75)) return;
+          const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          card.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
         }
         // Short indicator names for phone rows (same as the regime drivers).
         const IND_SHORT = {
@@ -2715,10 +2803,9 @@
         if (typeof Chart !== "undefined") Chart.defaults.font.family = _tc().font;
 
         // ── Overview KPI cards (real data only) ───────────────────────────
-        // Index cards use the world-indices feed (1-day change); if that is
-        // missing or older, the market-overview row and its 1-week change.
-        // VIX and Fear & Greed come from /api/latest.
-        const _kpi = { world: {}, market: {}, ind: {} };
+        // The index cards read the same feed as the Global map (1-day change),
+        // VIX and Fear & Greed /api/latest.
+        const _kpi = { world: {}, ind: {} };
         function _kpiNum(v) {
           return Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
@@ -2739,16 +2826,10 @@
         }
         function renderKpis() {
           for (const [id, sym] of [["kpi-spx", "^spx"], ["kpi-ndq", "^ndq"]]) {
-            const w = _kpi.world[sym];
-            const m = _kpi.market[sym];
-            const wOk = Boolean(w && w.ok && !w.is_sample && w.close != null);
-            const mOk = Boolean(m && m.close != null);
-            const useWorld = wOk && (!mOk || String(w.as_of || "") >= String(m.as_of || ""));
-            const r = useWorld ? w : (mOk ? m : null);
-            if (!r) continue;
-            const chg = Number(useWorld ? r.chg_1d_pct : r.chg_1w_pct);
-            const span = useWorld ? "1D" : "1W";
-            const chgHtml = Number.isFinite(chg) ? `<b class="${chg >= 0 ? "up" : "down"}">${_kpiPct(chg)}</b> ${span}` : span;
+            const r = _kpi.world[sym];
+            if (!r || !r.ok || r.is_sample || r.close == null) continue;
+            const chg = r.chg_1d_pct == null ? NaN : Number(r.chg_1d_pct);
+            const chgHtml = Number.isFinite(chg) ? `<b class="${chg >= 0 ? "up" : "down"}">${_kpiPct(chg)}</b> 1D` : "1D";
             _kpiSet(id, _kpiNum(r.close), `${chgHtml} · ${_kpiDate(r.as_of)}`, `${r.name || sym} close, ${r.as_of || ""}`);
           }
           const signal = (r) => r.is_top ? '<b class="bear">Top signal</b>' : r.is_bottom ? '<b class="bull">Bottom signal</b>' : "Normal";
@@ -2953,14 +3034,14 @@
           return (n >= 0 ? "color: var(--bull);" : "color: var(--bear);") + "font-weight: 600;";
         }
         // Per-table sort state. Cycles null → desc → asc → null on each click.
-        const _tableSortState = { indices: null, assets: null, stocks: null };
+        const _tableSortState = { assets: null, stocks: null, watchlist: null };
 
-        function _sortRows(rows, state) {
+        function _sortRows(rows, state, values = (r) => r) {
           if (!state || !state.col || !state.dir) return rows.slice();
           const col = state.col;
           const dir = state.dir;
           const decorated = rows.map((r, i) => {
-            const v = r[col];
+            const v = values(r)[col];
             const isNum = typeof v === "number" && !Number.isNaN(v);
             return { r, i, v: isNum ? v : null };
           });
@@ -3044,6 +3125,7 @@
             `;
             tr.addEventListener("click", () => {
               loadStockDetail(symKey, r.name || symKey, r.fullName || "");
+              _showChart("#stock-detail-card", "stock-detail-chart");
             });
             if (opts.assetActions) {
               const key = symKey.toLowerCase();
@@ -3084,10 +3166,6 @@
             const key = String(r.symbol || "").toLowerCase();
             if (key) rowMap.set(key, r);
           }
-          // The S&P 500 / Nasdaq cards on the Market tab read this feed too.
-          for (const sym of ["^spx", "^ndq"]) { if (rowMap.has(sym)) _kpi.market[sym] = rowMap.get(sym); }
-          renderKpis();
-
           const tbodyAssets = document.getElementById("market-body-assets");
           const tbodyStocks = document.getElementById("market-body-stocks");
           if (!tbodyAssets || !tbodyStocks) return;
@@ -3147,16 +3225,20 @@
             const key = tbl.getAttribute("data-table-key");
             const state = _tableSortState[key];
             tbl.querySelectorAll("th.th-sortable").forEach((th) => {
-              th.classList.remove("sort-desc", "sort-asc");
-              if (state && state.col === th.dataset.sortCol) {
-                th.classList.add(state.dir === "desc" ? "sort-desc" : "sort-asc");
-              }
+              const dir = state && state.col === th.dataset.sortCol ? state.dir : null;
+              th.classList.toggle("sort-desc", dir === "desc");
+              th.classList.toggle("sort-asc", dir === "asc");
+              th.setAttribute("aria-sort", dir === "desc" ? "descending" : dir === "asc" ? "ascending" : "none");
             });
           });
         }
 
         function _initSortableHeaders() {
           document.querySelectorAll("table[data-table-key] th.th-sortable").forEach((th) => {
+            th.tabIndex = 0;
+            th.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); th.click(); }
+            });
             th.addEventListener("click", () => {
               const tbl = th.closest("table[data-table-key]");
               const key = tbl?.getAttribute("data-table-key");
@@ -3168,10 +3250,12 @@
               else if (cur.dir === "desc")        next = { col, dir: "asc" };
               else                                next = null;
               _tableSortState[key] = next;
+              if (key === "watchlist") return renderWatchlistTable();
               const cached = getMarketCache();
               if (cached) renderMarketRows(cached);
             });
           });
+          _refreshSortHeaders();
         }
 
         // Move a single ticker to position 0 of the manually saved order.
@@ -3575,19 +3659,16 @@
             const qs = params.toString();
             const url = `${window.API_BASE||""}/api/market-overview${qs ? "?" + qs : ""}`;
             const resp = await fetch(url, { cache: "no-store" });
-            if (!resp.ok) return;
+            if (!resp.ok) throw new Error(String(resp.status));
             const data = await resp.json();
             const rows = data.rows || [];
-            if (rows.length > 0) {
-              saveMarketCache(rows);
-              renderMarketRows(rows);
-            } else {
-              const cached = getMarketCache();
-              renderMarketRows(cached || []);
-            }
+            if (!rows.length) throw new Error("no rows");
+            saveMarketCache(rows);
+            renderMarketRows(rows);
           } catch (e) {
             const cached = getMarketCache();
             renderMarketRows(cached || []);
+            return false;
           }
         }
 
@@ -3602,10 +3683,17 @@
 
         let lastStockData = null;
 
+        // The stock last picked, or Bitcoin to start with.
+        const loadStockPane = () => currentStockSymbol
+          ? loadStockDetail(currentStockSymbol, currentStockName, currentStockFullName)
+          : loadStockDetail("btc.v", "BTC", "Bitcoin");
+
         async function loadStockDetail(symbol, displayName, fullName = "") {
           if (!symbol) return;
           // Index tickers read as names here: "^SPX" shows as "SPX".
           displayName = String(displayName || symbol).replace(/^\^/, "");
+          const range = currentStockRange;
+          const again = _again("stock", `${symbol} ${range}`);
           currentStockSymbol = symbol;
           currentStockName = displayName;
           currentStockFullName = fullName;
@@ -3623,21 +3711,25 @@
           bodyEl.style.display = "block";
 
           nameEl.textContent = displayName || symbol;
-          priceEl.textContent = "Loading…";
-          chgEl.textContent = "";
-          chgEl.className = "sd-chg";
-          metaEl.textContent = "";
-          metaEl.title = "";
+          if (!again) {
+            priceEl.textContent = "Loading…";
+            chgEl.textContent = "";
+            chgEl.className = "sd-chg";
+            metaEl.textContent = "";
+            metaEl.title = "";
+          }
+          const failed = (msg) => {
+            if (!again) { priceEl.textContent = "—"; metaEl.textContent = msg; }
+            return false;
+          };
 
           try {
-            const url = `${window.API_BASE||""}/api/stock-detail?symbol=${encodeURIComponent(symbol)}&range=${encodeURIComponent(currentStockRange)}`;
+            const url = `${window.API_BASE||""}/api/stock-detail?symbol=${encodeURIComponent(symbol)}&range=${encodeURIComponent(range)}`;
             const resp = await fetch(url);
-            if (!resp.ok) {
-              priceEl.textContent = "—";
-              metaEl.textContent = "Failed to load.";
-              return;
-            }
-            const data = await resp.json();
+            const data = resp.ok ? await resp.json() : null;
+            if (symbol !== currentStockSymbol || range !== currentStockRange) return;   // another pick meanwhile
+            if (!data) return failed("Failed to load.");
+            _shown.stock = `${symbol} ${range}`;
             lastStockData = data;
             const series = data.series || [];
             if (data.latest_close !== null && data.latest_close !== undefined) {
@@ -3657,8 +3749,7 @@
             renderStockChart(series, displayName || symbol);
             renderStockNews(newsEl, data);
           } catch (e) {
-            priceEl.textContent = "—";
-            metaEl.textContent = "Network error.";
+            return failed("Network error.");
           }
         }
 
@@ -3699,7 +3790,7 @@
 
         function renderStockChart(series, label) {
           const el = document.getElementById("stock-detail-chart");
-          if (!el || typeof echarts === "undefined") return;
+          if (!el || typeof echarts === "undefined" || _drawLater("stock")) return;
           const T = _tc();
           if (!stockDetailChart) {
             stockDetailChart = echarts.init(el, null, { renderer: "canvas" });
@@ -3919,8 +4010,15 @@
           if (!titleEl || !metaEl || !emptyEl || !canvas) return;
 
           titleEl.textContent = indicatorName || indicatorId;
-          metaEl.textContent = "Loading...";
-          emptyEl.style.display = "none";
+          const again = _again("indicator", `${indicatorId} ${days}`);
+          if (!again) {
+            metaEl.textContent = "Loading...";
+            emptyEl.style.display = "none";
+          }
+          const failed = () => {
+            if (!again) { metaEl.textContent = "Failed to load history."; emptyEl.style.display = "block"; }
+            return false;
+          };
 
           if (typeof Chart === "undefined") {
             metaEl.textContent = "Chart library unavailable.";
@@ -3930,12 +4028,10 @@
 
           try {
             const resp = await fetch(`${window.API_BASE||""}/api/indicator-history?indicator_id=${encodeURIComponent(indicatorId)}&days=${days}`);
-            if (!resp.ok) {
-              metaEl.textContent = "Failed to load history.";
-              emptyEl.style.display = "block";
-              return;
-            }
-            const data = await resp.json();
+            const data = resp.ok ? await resp.json() : null;
+            if (indicatorId !== currentIndicatorId || days !== currentRangeDays) return;   // another pick meanwhile
+            if (!data) return failed();
+            _shown.indicator = `${indicatorId} ${days}`;
             const T = _tc();
             const series = data.series || [];
             const unit = data.unit || "";
@@ -4194,61 +4290,41 @@
               : `${series.length} points · ${rangeText}`;
             emptyEl.style.display = "none";
           } catch (e) {
-            metaEl.textContent = "Failed to load history.";
-            emptyEl.style.display = "block";
+            return failed();
           }
         }
 
-        function setRange(days) {
-          currentRangeDays = days;
-          const controls = document.getElementById("indicator-chart-controls");
-          if (controls) {
-            controls.querySelectorAll("button").forEach(btn => {
-              btn.classList.toggle("active", Number(btn.dataset.days) === days);
-            });
-          }
-          if (currentIndicatorId) {
-            loadIndicatorHistory(currentIndicatorId, currentIndicatorName, currentRangeDays);
-          }
-        }
+        const loadIndicatorChart = () => loadIndicatorHistory(currentIndicatorId, currentIndicatorName, currentRangeDays);
 
         function initIndicatorRanges() {
-          const controls = document.getElementById("indicator-chart-controls");
-          if (!controls) return;
-          controls.querySelectorAll("button").forEach(btn => {
-            btn.addEventListener("click", () => {
-              const days = Number(btn.dataset.days);
-              if (!Number.isNaN(days)) {
-                setRange(days);
-              }
-            });
-          });
-          setRange(currentRangeDays);
+          const buttons = document.querySelectorAll("#indicator-chart-controls button");
+          const mark = () => buttons.forEach(b => b.classList.toggle("active", Number(b.dataset.days) === currentRangeDays));
+          buttons.forEach(btn => btn.addEventListener("click", () => {
+            currentRangeDays = Number(btn.dataset.days);
+            mark();
+            loadIndicatorChart();
+          }));
+          mark();
         }
 
-        function initIndicatorChart() {
-          const rows = Array.from(document.querySelectorAll(".indicator-row"));
-          if (!rows.length) return;
-          rows.forEach(row => {
-            row.addEventListener("click", (ev) => {
-              rows.forEach(r => r.classList.remove("active"));
-              row.classList.add("active");
-              const id = row.getAttribute("data-indicator-id");
-              const name = row.getAttribute("data-indicator-name");
-              if (id) {
-                currentIndicatorId = id;
-                currentIndicatorName = name || id;
-                loadIndicatorHistory(currentIndicatorId, currentIndicatorName, currentRangeDays);
-                // Phones: the chart sits above this table, so bring it into view
-                // (only for real taps, not the automatic first-row click).
-                if (ev && ev.isTrusted && _isPhone()) {
-                  const card = document.querySelector(".trend-card");
-                  if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-                }
-              }
-            });
-          });
-          (rows.find(r => r.getAttribute("data-indicator-id") === currentIndicatorId) || rows[0]).click();
+        // Key Indicators: a click (or Enter) on a row charts it.
+        function initIndicatorTable() {
+          const tbody = document.querySelector(".indicator-table tbody");
+          const pick = (ev) => {
+            const row = ev.target.closest(".indicator-row");
+            if (!row || ev.target.closest("a")) return;
+            currentIndicatorId = row.dataset.indicatorId;
+            currentIndicatorName = row.dataset.indicatorName;
+            markIndicatorRow();
+            loadIndicatorChart();
+            _showChart(".trend-card", "indicator-chart");
+          };
+          tbody.addEventListener("click", pick);
+          tbody.addEventListener("keydown", (ev) => { if (ev.key === "Enter") pick(ev); });
+        }
+        function markIndicatorRow() {
+          document.querySelectorAll(".indicator-row").forEach(r =>
+            r.classList.toggle("active", r.dataset.indicatorId === currentIndicatorId));
         }
 
         // ===================== World map + Index detail =====================
@@ -4349,7 +4425,7 @@
           try {
             const url = force ? `${window.API_BASE||""}/api/world-indices?refresh=1` : `${window.API_BASE||""}/api/world-indices`;
             const resp = await fetch(url);
-            if (!resp.ok) return;
+            if (!resp.ok) throw new Error(String(resp.status));
             const data = await resp.json();
             const rows = data.rows || [];
             lastWorldRows = rows;
@@ -4361,10 +4437,9 @@
             const warnEl = document.getElementById("world-news-warning");
             if (warnEl) warnEl.style.display = data.news_enabled ? "none" : "block";
             if (!rows.length) {
-              if (asofEl) asofEl.textContent = data.refreshing ? "Refreshing..." : "No data";
+              if (asofEl) asofEl.textContent = "No data";
               if (noteEl) noteEl.textContent = "";
-              setTimeout(() => loadWorldIndices(false), 4000);
-              return;
+              return false;
             }
             if (asofEl) {
               const at = data.as_of_utc ? new Date(data.as_of_utc) : null;
@@ -4377,7 +4452,7 @@
                 asofEl.innerHTML = `as of <span class="d-only">${_escHtml(at.toLocaleString())}</span>` +
                   `<span class="m-only">${_escHtml(short)}</span>`;
               } else {
-                asofEl.textContent = data.refreshing ? "Refreshing..." : "";
+                asofEl.textContent = "";
               }
             }
             if (noteEl) {
@@ -4391,37 +4466,37 @@
               }
             }
             await renderWorldMap(rows);
-            // Default selection: pick the top US index that has data; falls back to ^spx.
-            if (!currentDetailSymbol) {
-              const usPriority = ["^spx", "^dji", "^ndq"];
-              const haveData = new Set(rows.filter(r => r.ok).map(r => String(r.stooq).toLowerCase()));
-              const pick = usPriority.find(s => haveData.has(s)) || "^spx";
-              onIndexSelect(pick);
-            }
           } catch (e) {
             if (asofEl) asofEl.textContent = "Failed to load";
+            return false;
           }
         }
 
         async function renderWorldMap(rows) {
           const el = document.getElementById("world-map");
-          if (!el) return;
+          if (!el || _drawLater("world")) return;
+          _syncIndexDetail(rows);
           if (typeof echarts === "undefined") {
             el.innerHTML = '<div class="empty">ECharts library unavailable.</div>';
             return;
           }
           const ok = await ensureWorldMapRegistered();
+          if (_drawLater("world")) return;   // left the page meanwhile
           if (!ok) {
             el.innerHTML = '<div class="empty">Failed to load world map data.</div>';
             return;
           }
           const T = _tc();
+          // New prices keep the view the user zoomed or dragged to.
+          const view = worldMapChart ? (worldMapChart.getOption().geo || [])[0] : null;
 
           if (!worldMapChart) {
             worldMapChart = echarts.init(el, null, { renderer: "canvas" });
+            _wheelScrollsPage(el);
             worldMapChart.on("click", (params) => {
               if (params && params.data && params.data.stooq) {
                 onIndexSelect(params.data.stooq);
+                _showChart("#index-detail-card", "index-detail-chart");
               }
             });
             window.addEventListener("resize", () => {
@@ -4486,9 +4561,9 @@
               map: "world",
               roam: true,
               silent: true,
-              zoom: 1.2,
+              zoom: view ? view.zoom : MAP_DEFAULT_VIEW.zoom,
               scaleLimit: { min: 0.6, max: 8 },
-              center: [15, 15],
+              center: view ? view.center : MAP_DEFAULT_VIEW.center.slice(),
               itemStyle: {
                 areaColor: T.mapLand,
                 borderColor: T.mapLine,
@@ -4544,7 +4619,18 @@
           }, true);
           // Resize once after first paint so the map fills the container.
           setTimeout(() => { if (worldMapChart) worldMapChart.resize(); }, 50);
-          _fadeIn(el);
+          if (!view) _fadeIn(el);
+        }
+
+        // The chart beside the map: the S&P 500 first, and again when the map
+        // has a newer price than the chart ends with, or the chart has none.
+        function _syncIndexDetail(rows) {
+          if (!currentDetailSymbol) return onIndexSelect("^spx");
+          const row = rows.find(r => String(r.stooq).toLowerCase() === String(currentDetailSymbol).toLowerCase());
+          const last = lastIndexHistory && (lastIndexHistory.series || []).slice(-1)[0];
+          if (row && row.close != null && !(last && Math.abs(last.close - row.close) <= 0.005)) {
+            loadIndexHistory(currentDetailSymbol, currentDetailRange);
+          }
         }
 
         function onIndexSelect(stooqSymbol) {
@@ -4562,16 +4648,18 @@
           const metaEl = document.getElementById("index-detail-meta");
           const newsEl = document.getElementById("index-detail-news");
           if (!stooqSymbol) return;
-          if (metaEl) metaEl.textContent = "Loading...";
-          if (newsEl) newsEl.innerHTML = '<div class="empty" style="grid-column: 1; padding: 0;">Loading significant moves...</div>';
-          _mFold(newsEl, [], "", null);
+          const again = _again("index", `${stooqSymbol} ${range}`);
+          if (!again) {
+            if (metaEl) metaEl.textContent = "Loading...";
+            if (newsEl) newsEl.innerHTML = '<div class="empty" style="grid-column: 1; padding: 0;">Loading significant moves...</div>';
+            _mFold(newsEl, [], "", null);
+          }
           try {
             const resp = await fetch(`${window.API_BASE||""}/api/index-history?symbol=${encodeURIComponent(stooqSymbol)}&range=${encodeURIComponent(range)}`);
-            if (!resp.ok) {
-              if (metaEl) metaEl.textContent = "Failed to load history.";
-              return;
-            }
-            const data = await resp.json();
+            const data = resp.ok ? await resp.json() : null;
+            if (stooqSymbol !== currentDetailSymbol || range !== currentDetailRange) return;   // another pick meanwhile
+            if (!data) throw new Error("no data");
+            _shown.index = `${stooqSymbol} ${range}`;
             lastIndexHistory = data;
             const series = data.series || [];
             const sig = data.significant || [];
@@ -4582,13 +4670,13 @@
             renderIndexChart(data);
             renderSignificantNewsList(data);
           } catch (e) {
-            if (metaEl) metaEl.textContent = "Failed to load history.";
+            if (metaEl && !again) metaEl.textContent = "Failed to load history.";
           }
         }
 
         function renderIndexChart(data) {
           const el = document.getElementById("index-detail-chart");
-          if (!el) return;
+          if (!el || _drawLater("index")) return;
           if (typeof echarts === "undefined") {
             el.innerHTML = '<div class="empty">ECharts library unavailable.</div>';
             return;
@@ -4801,7 +4889,6 @@
             if (item.getAttribute("data-date") === dateStr) {
               item.classList.add("is-selected");
               if (item.classList.contains("m-extra")) _mUnfold(item.parentElement);
-              if (_isPhone()) item.scrollIntoView({ behavior: "smooth", block: "nearest" });
               const extras = item.querySelectorAll(".news-extra");
               extras.forEach(e => e.remove());
               const list = (articles || []).slice(0, 8).map(a => {
@@ -4813,6 +4900,7 @@
               if (list) {
                 item.insertAdjacentHTML("beforeend", list);
               }
+              item.scrollIntoView({ behavior: "smooth", block: "nearest" });
             } else {
               item.classList.remove("is-selected");
             }
@@ -4837,16 +4925,13 @@
         // ============================================================
         // ---- Page 05: Watchlist (Swing-trading assistant) ----------
         // ============================================================
-        let wlData = { rows: [], focus: [] };
+        let wlData = { rows: null, focus: [] };   // rows: null until the list has loaded
         let wlDetailChart = null;
-        let wlVolChart = null;
         let _wlNarrow = null;          // phone layout used for the last chart render
-        let wlLastChartData = null;   // last /api/stock-analysis payload (theme redraw)
+        let wlLastChartData;          // last /api/stock-analysis answer (null: it failed), for redraws
         let wlCurrentSymbol = null;
-        let wlCurrentName = null;
         let wlCurrentTf = "d1y";
         let wlCurrentInterval = "1d";
-        let wlInited = false;
 
         // Which list this tab shows (see window.ptAuth in the sign-in script):
         //   "public"   signed out → the default list (the owner's), read-only
@@ -5027,12 +5112,26 @@
           if (!isPoll) _wlPolls = 0;
           if (mode !== _wlShownMode) {
             _wlShownMode = mode;
-            wlData = { rows: [], focus: [] };
+            wlData = { rows: null, focus: [] };
           }
           _wlApplyModeUI(mode);
-          if (!wlData.rows.length) {
+          if (!wlData.rows) {
             tbody.innerHTML = `<tr><td colspan="9" class="meta">Loading…</td></tr>`;
           }
+          // A failed refresh keeps the rows on screen. With none yet, Special
+          // Focus and the Trade Plan, which come from the list, say so too.
+          const failed = (msg) => {
+            if (!wlData.rows) {
+              tbody.innerHTML = `<tr><td colspan="9" class="meta">${msg}</td></tr>`;
+              document.getElementById("wl-focus-empty").textContent = "The watchlist didn't load.";
+              document.getElementById("tp-body").innerHTML = `<div class="tp-empty">The watchlist didn't load.</div>`;
+            } else if (force) {
+              const link = document.getElementById("wl-reload-link");
+              link.textContent = "Failed";
+              setTimeout(() => { link.textContent = "Reload"; }, 3000);
+            }
+            return false;
+          };
           try {
             let data;
             if (mode === "personal") {
@@ -5040,10 +5139,7 @@
             } else {
               const url = `${window.API_BASE||""}/api/watchlist${force ? "?refresh=1" : ""}`;
               const resp = await fetch(url);
-              if (!resp.ok) {
-                if (seq === _wlLoadSeq) tbody.innerHTML = `<tr><td colspan="9" class="meta">Failed to load watchlist.</td></tr>`;
-                return;
-              }
+              if (!resp.ok) return seq === _wlLoadSeq ? failed("Failed to load watchlist.") : undefined;
               data = await resp.json();
             }
             if (seq !== _wlLoadSeq) return;   // signed in/out meanwhile
@@ -5068,10 +5164,9 @@
             _wlSyncHeights();
           } catch (e) {
             if (seq !== _wlLoadSeq) return;
-            const msg = mode === "personal"
+            return failed(mode === "personal"
               ? `Could not load your list${e && e.message ? ` (${_escHtml(e.message)})` : ""}.`
-              : "Network error.";
-            tbody.innerHTML = `<tr><td colspan="9" class="meta">${msg}</td></tr>`;
+              : "Network error.");
           }
         }
 
@@ -5095,6 +5190,7 @@
           // first load swaps "Loading…" for a message.
           const unavailable = () => {
             if (!list.querySelector(".mn-item")) list.innerHTML = `<div class="mn-empty">Headlines are unavailable right now.</div>`;
+            return false;
           };
           try {
             const resp = await fetch(`${window.API_BASE||""}/api/market-news`);
@@ -5121,7 +5217,7 @@
                 <div class="mn-sub">${sub}</div>
               </a>`;
             }).join("");
-          } catch (e) { unavailable(); }
+          } catch (e) { return unavailable(); }
         }
 
         async function loadMarketTiming() {
@@ -5130,7 +5226,7 @@
           if (!grid) return;
           try {
             const resp = await fetch(`${window.API_BASE||""}/api/market-timing`);
-            if (!resp.ok) return;
+            if (!resp.ok) return false;
             const data = await resp.json();
             const rows = data.rows || [];
             // The subtitle stays "Daily · 8 / 21 / 50 EMA" so it fits on the
@@ -5170,7 +5266,7 @@
               </div>`;
             }).join("");
             _wlSyncHeights();
-          } catch (e) { /* ignore */ }
+          } catch (e) { return false; }
         }
 
         // ── Trade Plan (next session) ──────────────────────────────────────
@@ -5222,7 +5318,7 @@
         function renderTradePlan() {
           const body = document.getElementById("tp-body");
           const meta = document.getElementById("tp-meta");
-          if (!body) return;
+          if (!body || !wlData.rows) return;   // no list yet: "Loading…" stays
           if (meta) meta.textContent = _usSessionOpen() ? "Today" : "Next session";
           const rg = window._regime;
           const stress = rg && typeof rg.stress_count === "number" ? rg.stress_count : null;
@@ -5235,7 +5331,7 @@
               : x.state === "triggered" ? ["s-triggered", "Triggered"]
               : x.state === "forming" ? ["s-forming", "Forming"] : ["", x.atClose ? "At close" : "Buy-stop"];
             const buy = x.atClose ? `At close <b>${_wlFmt(x.entry)}</b>` : `Buy <b>&gt; ${_wlFmt(x.entry)}</b>`;
-            return `<div class="tp-row${x.warn ? " is-muted" : ""}" data-sym="${_escHtml(x.sym)}">
+            return `<div class="tp-row${x.warn ? " is-muted" : ""}" data-sym="${_escHtml(x.sym)}" tabindex="0">
               <div class="tp-name"><span class="tp-sym">${_escHtml(x.sym)}</span><span class="tp-setup">${_escHtml(x.label)}</span></div>
               <span class="tp-state ${state[0]}">${state[1]}</span>
               <div class="tp-levels"><span>${buy}</span><span>Stop <b>${_wlFmt(x.stop)}</b><span class="tp-pct"> −${pct}%</span></span>${sh != null ? `<span><b>${sh.toLocaleString()}</b> sh</span>` : ""}</div>
@@ -5248,7 +5344,6 @@
             : `<div class="tp-empty">No setups or bases ready. New ones show after the close.</div>`) + warn +
             `<div class="tp-acct"><label for="tp-acct">Account $</label><input id="tp-acct" type="number" min="0" step="1000" inputmode="numeric" placeholder="e.g. 50000" value="${prefs.acct ?? ""}" />
               <label for="tp-risk">Risk</label><input id="tp-risk" class="tp-risk" type="number" min="0.1" max="5" step="0.25" inputmode="decimal" value="${_tpRiskPct()}" />%</div>`;
-          body.querySelectorAll(".tp-row").forEach(el => el.addEventListener("click", () => loadWatchlistDetail(el.dataset.sym)));
           const save = () => {
             const acct = Number(document.getElementById("tp-acct").value);
             const risk = Number(document.getElementById("tp-risk").value);
@@ -5292,11 +5387,12 @@
                 res = `<span class="sr-r ${r.r_plan > 0 ? "up" : "down"}" title="+3R plan exit ${fmtR(r.r_plan)} · 21 EMA trail ${r.r_trend == null ? "—" : fmtR(r.r_trend)}">${fmtR(r.r_plan)}</span>`;
               }
               const src = r.source === "scan" ? `<span class="sr-dot" title="Special Focus from the market scan"></span>` : "";
-              return `<tr><td>${_escHtml(String(r.signal_date || "").slice(5))}</td><td><b>${_escHtml(r.symbol)}</b>${src}</td><td>${_escHtml(SR_SETUP[r.setup] || r.setup)}</td><td>${res}</td></tr>`;
+              return `<tr data-sym="${_escHtml(r.symbol)}" tabindex="0"><td>${_escHtml(String(r.signal_date || "").slice(5))}</td><td><b>${_escHtml(r.symbol)}</b>${src}</td><td>${_escHtml(SR_SETUP[r.setup] || r.setup)}</td><td>${res}</td></tr>`;
             }).join("");
             body.innerHTML = summary + `<div class="table-scroll"><table class="sr-table"><thead><tr><th>Date</th><th>Symbol</th><th>Setup</th><th>Result</th></tr></thead><tbody>${tr}</tbody></table></div>`;
           } catch (e) {
-            body.innerHTML = `<div class="tp-empty">Signal record unavailable.</div>`;
+            if (!body.querySelector(".sr-table")) body.innerHTML = `<div class="tp-empty">Signal record unavailable.</div>`;
+            return false;
           }
           _wlSyncHeights();
         }
@@ -5373,7 +5469,9 @@
             if (!resp.ok) throw new Error(String(resp.status));
             _msData = await resp.json();
           } catch (e) {
-            _msData = { error: true };
+            if (!_msData) _msData = { error: true };   // a failed refresh keeps the last scan
+            renderMarketScan();
+            return false;
           }
           renderMarketScan();
         }
@@ -5422,14 +5520,6 @@
           renderMarketScan();
         }));
 
-        function _msOpen(sym, ev) {
-          loadWatchlistDetail(sym);
-          // Phones: the chart sits far above, so bring it into view.
-          if (ev && ev.isTrusted && _isPhone()) {
-            const detail = document.getElementById("wl-detail-card");
-            if (detail) detail.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        }
         function _msMore(n) {
           return n > 0 ? `<button type="button" class="m-more" id="ms-more" aria-expanded="${_msAll}">${_msAll ? "Show less" : `Show ${n} more`}</button>` : "";
         }
@@ -5444,7 +5534,7 @@
             const focus = c.score >= 4 ? " is-focus" : "";
             const risk = c.risk_pct != null ? Number(c.risk_pct).toFixed(1) + "%" : "—";
             const buy = c.entry_type === "close" ? `At close <b>${_wlFmt(c.buy)}</b>` : `Buy <b>&gt; ${_wlFmt(c.buy)}</b>`;
-            return `<tr class="ms-row${muted}${extra}" data-sym="${_escHtml(c.symbol)}">
+            return `<tr class="ms-row${muted}${extra}" data-sym="${_escHtml(c.symbol)}" tabindex="0">
               <td class="ms-sym">${_escHtml(c.symbol)}</td>
               <td class="ms-setup" title="${_escHtml(why)}">${_escHtml(_msSetup(c))}</td>
               <td>${_wlFmt(c.buy)}</td>
@@ -5480,7 +5570,7 @@
             const rsi = r.rsi12 != null ? Math.round(r.rsi12) : "—";
             const cap = r.market_cap ? `Market cap ${_msMoney(r.market_cap)}` : "";
             const ind = _msInd(r.industry);
-            return `<tr class="ms-row ms-srow${extra}" data-sym="${_escHtml(r.symbol)}">
+            return `<tr class="ms-row ms-srow${extra}" data-sym="${_escHtml(r.symbol)}" tabindex="0">
               <td class="ms-sym">${_escHtml(r.symbol)}${flag}</td>
               <td class="ms-ind" title="${_escHtml([ind, cap].filter(Boolean).join(" · "))}">${_escHtml(ind || "—")}</td>
               <td class="ms-chg ${_wlChgClass(r.chg_3m_pct)}">${chg}</td>
@@ -5555,7 +5645,6 @@
             const stale = d.stale ? `<div class="tp-note warn">Last scan ${_escHtml(_msDay(st.scan_date))}; it hasn't run since.</div>` : "";
             body.innerHTML = stale + (_msTab === "setups" ? _msSetupsHtml(d, st)
               : _msTab === "themes" ? _msThemesHtml(d) : _msScreenHtml(d, _msTab));
-            body.querySelectorAll("tr.ms-row").forEach(row => row.addEventListener("click", (ev) => _msOpen(row.dataset.sym, ev)));
             body.querySelectorAll(".ms-theme").forEach(el => {
               const go = () => { _msIndustry = el.dataset.ind; _msTab = "momentum"; _msAll = false; renderMarketScan(); };
               el.addEventListener("click", go);
@@ -5580,6 +5669,7 @@
           meta.textContent = `Updated ${computed} · ${focus.length} flagged`;
           if (!focus.length) {
             wrap.style.display = "none";
+            empty.textContent = "No watchlist names trigger the focus criteria right now.";
             empty.style.display = "block";
             return;
           }
@@ -5591,16 +5681,13 @@
             const hot = (m.setups || []).some(x => !(x.code === "PB21" && x.stress_warning));
             const chg = m.chg_1d_pct;
             const chgCls = _wlChgClass(chg);
-            return `<div class="wl-focus-item ${hot ? "is-hot" : ""}" data-sym="${r.symbol}">
+            return `<div class="wl-focus-item ${hot ? "is-hot" : ""}" data-sym="${r.symbol}" tabindex="0">
               <div class="wl-sym">${r.symbol}<span class="wl-price">${_wlFmt(m.price)}</span></div>
               <div class="wl-tags">${_wlBuildTags(reasons)}</div>
               <div class="wl-chg ${chgCls}">${_wlFmtPct(chg)}
                 <span class="wl-volr">VolR ${_wlFmt(m.vol_ratio, 2)}×</span></div>
             </div>`;
           }).join("");
-          wrap.querySelectorAll(".wl-focus-item").forEach(el => {
-            el.addEventListener("click", () => loadWatchlistDetail(el.dataset.sym));
-          });
         }
 
         function renderWatchlistTable() {
@@ -5617,10 +5704,14 @@
             if (copy) copy.addEventListener("click", (ev) => { ev.preventDefault(); _wlCopyShared(); });
             return;
           }
-          // Render in the persisted (drag) order. Signed out, the default list
-          // is read-only: no drag handle, no remove button.
+          // In the saved (drag) order, unless a column header sorts what's
+          // shown; wlData.rows keeps the saved order either way. Signed out,
+          // the default list is read-only: no drag handle, no remove button.
+          const sort = _tableSortState.watchlist;
+          const draggable = editable && !sort;
           const pendingSyms = new Set(wlData.pending || []);
-          tbody.innerHTML = rows.map(r => {
+          _refreshSortHeaders();
+          tbody.innerHTML = _sortRows(rows, sort, (r) => r.metrics || {}).map(r => {
             const m = r.metrics || {};
             // Scored but nothing came back: usually a ticker that doesn't exist.
             const noData = !r.metrics && !pendingSyms.has(r.symbol);
@@ -5630,8 +5721,8 @@
             const chg1w = m.chg_1w_pct;
             const chg1m = m.chg_1m_pct;
             const sym = _escHtml(r.symbol);
-            return `<tr class="wl-row ${isActive ? "is-active" : ""} ${isHot ? "is-hot" : ""}" data-sym="${sym}" draggable="${editable}">
-              <td class="wl-sym-cell">${editable ? `<span class="wl-grip" title="Drag to reorder">⠿</span>` : ""}${sym}${noData ? `<small class="wl-nodata" title="No prices found for this ticker. Remove it with × at the end of the row.">no data</small>` : ""}${r.note ? `<small>${_escHtml(r.note)}</small>` : ""}</td>
+            return `<tr class="wl-row ${isActive ? "is-active" : ""} ${isHot ? "is-hot" : ""}" data-sym="${sym}" tabindex="0" draggable="${draggable}">
+              <td class="wl-sym-cell">${draggable ? `<span class="wl-grip" title="Drag to reorder">⠿</span>` : ""}${sym}${noData ? `<small class="wl-nodata" title="No prices found for this ticker. Remove it with × at the end of the row.">no data</small>` : ""}${r.note ? `<small>${_escHtml(r.note)}</small>` : ""}</td>
               <td>${_wlFmt(m.price)}</td>
               <td class="${_wlChgClass(chg1d)}">${_wlFmtPct(chg1d)}</td>
               <td class="${_wlChgClass(chg1w)}">${_wlFmtPct(chg1w)}</td>
@@ -5642,13 +5733,7 @@
               <td>${editable ? `<span class="stock-row-actions"><button type="button" class="stock-move-top-btn" title="Move to top" aria-label="Move ${sym} to top" data-top="${sym}">${ICON_MOVE_TOP}</button><button type="button" class="stock-remove-btn" title="Remove" aria-label="Remove ${sym}" data-rm="${sym}">${ICON_REMOVE}</button></span>` : ""}</td>
             </tr>`;
           }).join("");
-          tbody.querySelectorAll(".wl-row").forEach(tr => {
-            tr.addEventListener("click", (ev) => {
-              if (ev.target && ev.target.closest && ev.target.closest("button")) return;
-              loadWatchlistDetail(tr.dataset.sym);
-            });
-            if (editable) _wlWireDrag(tr);
-          });
+          if (draggable) tbody.querySelectorAll(".wl-row").forEach(_wlWireDrag);
           // Same buttons as the News tables: move to top, remove.
           tbody.querySelectorAll("button[data-top]").forEach(btn => {
             btn.addEventListener("click", (ev) => {
@@ -5665,15 +5750,16 @@
         }
 
         // Move-to-top button: the same change as dragging the row to the
-        // top, saved the same way. The list scrolls up so the row stays in
-        // view.
+        // top, saved the same way. A column sort ends, so the saved order is
+        // what shows, and the list scrolls up so the row stays in view.
         function _wlMoveToTop(sym) {
           const rows = wlData.rows || [];
           const from = rows.findIndex(r => r.symbol === sym);
-          if (from <= 0) return;
+          if (from < 0) return;
+          _tableSortState.watchlist = null;
           rows.unshift(rows.splice(from, 1)[0]);
           renderWatchlistTable();
-          _wlPersistOrder();
+          if (from > 0) _wlPersistOrder();
           const scroller = document.querySelector(".wl-table-scroll");
           if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
         }
@@ -5876,7 +5962,7 @@
             ["ADR",  m.adr_pct == null ? "—" : _wlFmt(m.adr_pct, 2) + "%", "20-day range"],
             ["ATR",  _wlFmt(m.atr, 2),              m.atr_pct == null ? "" : `${_wlFmt(m.atr_pct, 1)}%`],
             ["RSI",  _wlFmt(m.rsi, 1),              "14-day"],
-            ["VolR", m.vol_ratio == null ? "—" : _wlFmt(m.vol_ratio, 2) + "×", `Today vs prior 21d avg`],
+            ["VolR", m.vol_ratio == null ? "—" : _wlFmt(m.vol_ratio, 2) + "×", `vs 21-day avg`],
             ["Vol Today", _wlVolCell(m.vol_today),   "Shares"],
             ["Avg $ Vol", _wlVolCell(m.dollar_vol),  "Liquidity proxy"],
           ].map(([label, value, sub]) => `<div class="kv">
@@ -5887,6 +5973,7 @@
 
           // Plan banner: entry, stop, +3R, +5R, then size and management.
           const pb = document.getElementById("wl-plan-banner");
+          pb.style.minHeight = r.loading ? pb.offsetHeight + "px" : "";   // the chart below stays put
           // Rows cached before the v2 plan have no entry: they used today's price.
           if (m.entry == null && m.stop != null) m = { ...m, entry: m.price, plan_kind: m.plan_kind || "generic" };
           if (m.entry != null && m.stop != null && m.tp1 != null) {
@@ -5923,67 +6010,85 @@
               </div>
               <div class="pb-foot">${foot}</div>`;
           } else {
-            pb.innerHTML = `<div class="pb-cell" style="grid-column: 1/-1; color: var(--muted); text-align: center;">No price data — plan unavailable.</div>`;
+            pb.innerHTML = `<div class="pb-cell" style="grid-column: 1/-1; color: var(--muted); text-align: center;">${r.loading ? "Loading…" : "No price data, so no plan."}</div>`;
           }
         }
 
+        const loadWatchlistChart = () => wlCurrentSymbol ? loadWatchlistDetail(wlCurrentSymbol) : undefined;
+        let _wlDetailSeq = 0;
         async function loadWatchlistDetail(symbol, tf) {
           if (!symbol) return;
+          const seq = ++_wlDetailSeq;
+          const changed = symbol !== wlCurrentSymbol || Boolean(tf && tf !== wlCurrentTf);
           wlCurrentSymbol = symbol;
           if (tf) { wlCurrentTf = tf; wlCurrentInterval = WL_TF_INTERVAL[tf] || "1d"; }
           document.getElementById("wl-detail-empty").style.display = "none";
           document.getElementById("wl-detail-body").style.display = "block";
 
-          // Highlight active row & focus card
           document.querySelectorAll(".wl-row").forEach(tr =>
             tr.classList.toggle("is-active", tr.dataset.sym === symbol));
-
-          // Initial header from cached metrics (fast paint)
-          const cached = (wlData.rows || []).find(r => r.symbol === symbol);
-          if (cached) {
-            renderWatchlistDetailHeader(cached);
-            wlCurrentName = cached.name || symbol;
-          }
-
-          // Timeframe buttons
           document.querySelectorAll("#wl-detail-controls button").forEach(b =>
             b.classList.toggle("active", b.dataset.tf === wlCurrentTf));
 
+          // The list's numbers right away; a stock outside the list has none
+          // until the answer is here. The chart on screen dims meanwhile.
+          const listed = () => (wlData.rows || []).find(r => r.symbol === symbol);
+          if (changed) {
+            renderWatchlistDetailHeader(listed() || { symbol, loading: true });
+            document.querySelector(".wl-detail-chart-wrap").classList.add("is-loading");
+          }
+          let data = null;
           try {
-            const url = `${window.API_BASE||""}/api/stock-analysis?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(wlCurrentTf)}`;
-            const resp = await fetch(url);
-            if (!resp.ok) return;
-            const data = await resp.json();
-            const m = data.metrics;
-            if (m) {
-              if (cached) {
-                // Merge fresh metrics into the cached row's display
-                cached.metrics = m;
-                renderWatchlistDetailHeader(cached);
-              } else {
-                // Symbol not in the watchlist (e.g. the SPY fallback): build a
-                // header straight from the analysis payload.
-                renderWatchlistDetailHeader({ symbol, name: symbol, metrics: m });
-              }
-            }
-            renderWatchlistChart(data);
-          } catch (e) { /* ignore */ }
+            const resp = await fetch(`${window.API_BASE||""}/api/stock-analysis?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(wlCurrentTf)}`);
+            if (resp.ok) data = await resp.json();
+          } catch (e) { /* offline: handled below */ }
+          if (seq !== _wlDetailSeq) return;   // another stock or timeframe was picked meanwhile
+          document.querySelector(".wl-detail-chart-wrap").classList.remove("is-loading");
+          if (!data && !changed) return false;   // a refresh failed: keep what's on screen
+          const row = listed() || { symbol };
+          if (data && data.metrics) row.metrics = data.metrics;
+          renderWatchlistDetailHeader(row);
+          renderWatchlistChart(data);
+          return Boolean(data);
         }
 
-        function _wlInitCharts() {
-          if (wlInited) return;
+        // ── Stock chart ────────────────────────────────────────────────────
+        // Candles with the EMAs and the plan's levels, volume under them: one
+        // chart with two panes that share the dates, crosshair and zoom. The
+        // numbers are written above it, never in a box over the candles.
+        const _WL_LEVELS = ["Entry", "Stop", "TP1", "TP2", "Pivot"];
+        const _wlLinesOff = new Set(_WL_LEVELS);   // kept from stock to stock
+        let _wlShowBar = null;     // writes bar i above the chart (null: the latest)
+        let _wlDateLabels = null;  // picks month or day labels after a zoom
+        let _wlChartKey = "";      // stock and timeframe drawn: a redraw keeps its zoom
+        // A level's name and price are written right of the last bar.
+        const _wlRight = () => _wlNarrow ? 12 : _WL_LEVELS.some((n) => !_wlLinesOff.has(n)) ? 86 : 28;
+
+        function _wlInitChart() {
           const el = document.getElementById("wl-detail-chart");
-          const elV = document.getElementById("wl-detail-vol");
-          if (!el || !elV || typeof echarts === "undefined") return;
+          if (wlDetailChart || !el || typeof echarts === "undefined") return;
           wlDetailChart = echarts.init(el, null, { renderer: "canvas" });
-          wlVolChart = echarts.init(elV, null, { renderer: "canvas" });
+          _wheelScrollsPage(el);
+          wlDetailChart.on("updateAxisPointer", (ev) => {
+            const x = (ev.axesInfo || []).find((a) => a.axisDim === "x");
+            if (_wlShowBar) _wlShowBar(x ? x.value : null);
+          });
+          wlDetailChart.on("globalout", () => { if (_wlShowBar) _wlShowBar(null); });
+          wlDetailChart.on("datazoom", () => { if (_wlDateLabels) _wlDateLabels(); });
+          document.getElementById("wl-lines").addEventListener("click", (ev) => {
+            const btn = ev.target.closest(".wl-line");
+            if (!btn) return;
+            const name = btn.dataset.line;
+            if (!_wlLinesOff.delete(name)) _wlLinesOff.add(name);
+            btn.setAttribute("aria-pressed", String(!_wlLinesOff.has(name)));
+            const right = _wlRight();
+            wlDetailChart.setOption({ legend: { selected: { [name]: !_wlLinesOff.has(name) } }, grid: [{ right }, { right }] });
+          });
           window.addEventListener("resize", () => {
-            try { wlDetailChart && wlDetailChart.resize(); } catch (e) {}
-            try { wlVolChart && wlVolChart.resize(); } catch (e) {}
+            wlDetailChart.resize();
             // Crossing the phone width (rotation, window resize) changes the
-            // legend/axis layout, so rebuild the options while visible.
-            const box = document.getElementById("wl-detail-chart");
-            if (wlLastChartData && box && box.clientWidth > 0 && (box.clientWidth < 560) !== _wlNarrow) {
+            // axis layout, so rebuild the options while visible.
+            if (wlLastChartData && el.clientWidth > 0 && (el.clientWidth < 560) !== _wlNarrow) {
               try { renderWatchlistChart(wlLastChartData); } catch (e) {}
             }
             _wlSyncHeights();
@@ -5996,23 +6101,48 @@
             if (detail) ro.observe(detail);
             if (side) ro.observe(side);
           }
-          // Link cursors across the price/volume panes.
-          echarts.connect([wlDetailChart, wlVolChart]);
-          wlInited = true;
         }
 
+        // Prices above the chart, six characters at most.
+        function _wlPrice(v) {
+          if (v == null || Number.isNaN(Number(v))) return "—";
+          const n = Number(v);
+          return n.toFixed(n >= 10000 ? 0 : n >= 1000 ? 1 : 2);
+        }
+        // Intraday bars come in UTC; show the exchange's time.
+        const _wlNyTime = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/New_York", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+        });
+        const _wlDay = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+        // short: phones, where the crosshair's label has the rest.
+        function _wlBarDate(d, short) {
+          if (d.length > 10) {
+            const t = _wlNyTime.format(new Date(d.replace(" ", "T") + "Z"));
+            return short ? t.split(", ")[1] : t + " ET";
+          }
+          if (short) return _wlDay.format(new Date(d + "T12:00:00Z"));
+          return new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+        }
+
+        // data: a /api/stock-analysis answer, or null when it couldn't load.
         function renderWatchlistChart(data) {
-          _wlInitCharts();
-          if (!wlDetailChart || !wlVolChart) return;
           wlLastChartData = data;
+          if (_drawLater("wl")) return;
+          _wlInitChart();
+          if (!wlDetailChart) return;
           const T = _tc();
           const bars = (data && data.bars) || [];
           const m = (data && data.metrics) || {};
+          const barEl = document.getElementById("wl-bar");
+          const linesEl = document.getElementById("wl-lines");
+          const volEl = document.getElementById("wl-vol-note");
           if (!bars.length) {
+            _wlShowBar = _wlDateLabels = null;
+            _wlChartKey = "";
+            barEl.textContent = linesEl.textContent = volEl.textContent = "";
             wlDetailChart.clear();
-            wlVolChart.clear();
             wlDetailChart.setOption({
-              title: { text: "No price data", left: "center", top: "middle",
+              title: { text: data ? "No price data" : "Couldn't load the chart", left: "center", top: "middle",
                        textStyle: { color: T.muted, fontSize: 14, fontWeight: 500, fontFamily: T.font } },
             });
             return;
@@ -6023,45 +6153,38 @@
             value: b.volume || 0,
             itemStyle: { color: (b.close >= b.open) ? _alpha(T.bull, 0.5) : _alpha(T.bear, 0.5) },
           }));
-          const ema8  = bars.map(b => b.ema8  != null && !Number.isNaN(b.ema8)  ? Math.round(b.ema8  * 100) / 100 : null);
-          const ema21 = bars.map(b => b.ema21 != null && !Number.isNaN(b.ema21) ? Math.round(b.ema21 * 100) / 100 : null);
-          const ema50 = bars.map(b => b.ema50 != null && !Number.isNaN(b.ema50) ? Math.round(b.ema50 * 100) / 100 : null);
+          const emas = [["EMA 8", "ema8", T.ema8], ["EMA 21", "ema21", T.ema21], ["EMA 50", "ema50", T.ema50]];
 
-          // Avg-volume reference line over the visible window (20-bar rolling).
-          const volAvg = [];
-          for (let i = 0; i < bars.length; i++) {
-            const lo = Math.max(0, i - 19);
-            const slice = bars.slice(lo, i + 1);
-            const valid = slice.map(b => b.volume || 0).filter(v => v > 0);
-            volAvg.push(valid.length ? Math.round(valid.reduce((s, v) => s + v, 0) / valid.length) : null);
-          }
+          // Average volume line (20 bars).
+          const volAvg = bars.map((_, i) => {
+            const valid = bars.slice(Math.max(0, i - 19), i + 1).map(b => b.volume || 0).filter(v => v > 0);
+            return valid.length ? Math.round(valid.reduce((s, v) => s + v, 0) / valid.length) : null;
+          });
 
-          // Stop / TP / pivot levels become their own horizontal line series so
-          // they can be toggled from the legend (hidden by default). Each is a
-          // flat array spanning every bar with an end label showing the price.
-          const flatLine = (val) => dates.map(() => val);
-          const overlaySeries = [];
+          const narrow = _narrowChart("wl-detail-chart");
+          const touch = window.matchMedia("(pointer: coarse)").matches;
+          _wlNarrow = narrow;
+
+          // The plan's levels: a flat line across every bar, its price at the
+          // right end.
+          const overlays = [];
           const mkLevel = (name, val, color, dash) => {
             if (val == null) return;
-            overlaySeries.push({
-              name, type: "line", data: flatLine(val), showSymbol: false,
+            overlays.push({
+              name, type: "line", data: dates.map(() => val), symbol: "none",
               lineStyle: { color, type: dash, width: 1 }, itemStyle: { color }, silent: true,
               // Phones have no right margin to spare: the label sits just
               // above the line's right end instead of past it.
-              endLabel: _narrowChart("wl-detail-chart")
-                ? { show: true, formatter: `${name} ${val}`, color, fontSize: 11, align: "right", offset: [-6, -9] }
-                : { show: true, formatter: `${name} ${val}`, color, fontSize: 11 },
+              endLabel: narrow
+                ? { show: true, formatter: `${name} ${_wlPrice(val)}`, color, fontSize: 11, align: "right", offset: [-6, -9],
+                    backgroundColor: _alpha(T.bg, 0.8), padding: [1, 2] }
+                : { show: true, formatter: `${name} ${_wlPrice(val)}`, color, fontSize: 11 },
               // Close levels (e.g. TP1/TP2 on a wide price range) would print
               // their labels on top of each other; nudge them apart.
               labelLayout: { moveOverlap: "shiftY" },
               emphasis: { disabled: true },
             });
           };
-          mkLevel("Entry", m.entry, T.text, "dashed");
-          mkLevel("Stop", m.stop, T.bear, "dashed");
-          mkLevel("TP1", m.tp1, T.bull, "dashed");
-          mkLevel("TP2", m.tp2, T.bull, "dotted");
-          mkLevel("Pivot", m.pivot, T.muted, "dotted");
 
           // Highlight the detected base region. The pattern dates are daily
           // (YYYY-MM-DD), so the shaded band only lines up on the daily charts.
@@ -6101,7 +6224,7 @@
             }
           }
           if (shape.some((v) => v)) {
-            overlaySeries.push({
+            overlays.push({
               name: "Pattern", type: "line", data: shape, connectNulls: true,
               symbol: "circle", symbolSize: 6,
               lineStyle: { color: T.amber, width: 1, type: "dashed" },
@@ -6109,21 +6232,37 @@
               emphasis: { disabled: true },
             });
           }
+          mkLevel("Entry", m.entry, T.text, "dashed");
+          mkLevel("Stop", m.stop, T.bear, "dashed");
+          mkLevel("TP1", m.tp1, T.bull, "dashed");
+          mkLevel("TP2", m.tp2, T.bull, "dotted");
+          mkLevel("Pivot", m.pivot, T.muted, "dotted");
 
-          // x-axis label formatter adapts to the timeframe.
-          const xLabelFmt = (v) => {
-            if (!v) return "";
-            if (isIntraday) return v.length > 10 ? v.slice(5, 16) : v; // MM-DD HH:MM
-            return v.slice(0, 7); // YYYY-MM
+          // Above the chart: the lines (EMAs first, then pattern and levels) and
+          // the bar under the pointer.
+          const lineBtn = (name, color, level) =>
+            `<button type="button" class="wl-line" data-line="${name}" aria-pressed="${!_wlLinesOff.has(name)}" style="--c:${color}"><i${level ? ' class="is-level"' : ""}></i>${name}${level ? "" : "<b></b>"}</button>`;
+          linesEl.innerHTML = `<span>${emas.map(([name, , color]) => lineBtn(name, color, false)).join("")}</span>` +
+            (overlays.length ? `<span>${overlays.map((o) => lineBtn(o.name, o.itemStyle.color, true)).join("")}</span>` : "");
+          const emaEls = linesEl.querySelectorAll("b");
+          _wlShowBar = (i) => {
+            const b = bars[i] || bars[i = bars.length - 1];
+            const prev = bars[i - 1];
+            const chg = prev && prev.close ? (b.close / prev.close - 1) * 100 : null;
+            barEl.innerHTML = `<span>${_wlBarDate(b.date, narrow)}</span>` +
+              [["O", b.open], ["H", b.high], ["L", b.low], ["C", b.close]].map(([k, v]) => `<span>${k} <b>${_wlPrice(v)}</b></span>`).join("") +
+              (chg == null ? "" : `<b class="${_wlChgClass(chg)}">${_wlFmtPct(chg)}</b>`);
+            emas.forEach(([, key], k) => { emaEls[k].textContent = _wlPrice(b[key]); });
+            volEl.innerHTML = `<span>Vol <b>${_wlFmtVol(b.volume)}</b></span><span>Avg <b>${_wlFmtVol(volAvg[i])}</b></span>`;
           };
+          _wlShowBar(null);
 
-          // Phones: the legend gets two fixed rows (it used to wrap onto the
-          // price axis), fewer axis labels, dates only under the volume pane
-          // and a thumb-sized zoom bar. On touch screens a one-finger drag
-          // scrolls the page instead of panning the chart (pinch still zooms).
-          const narrow = _narrowChart("wl-detail-chart");
-          const touch = window.matchMedia("(pointer: coarse)").matches;
-          _wlNarrow = narrow;
+          // Panes, measured from the bottom: zoom bar and dates, volume, the
+          // gap with the volume's numbers, and the candles take the rest.
+          const left = narrow ? 44 : 55, right = _wlRight();
+          const foot = narrow ? 70 : 68, volH = narrow ? 76 : 92, gap = narrow ? 22 : 28;
+          volEl.style.left = left + "px";
+          volEl.style.bottom = foot + volH + 4 + "px";
           const volAxisFmt = (v) => {
             const n = Number(v);
             if (!n) return "";
@@ -6132,75 +6271,100 @@
             if (n >= 1e3) return +(n / 1e3).toFixed(0) + "K";
             return String(Math.round(n));
           };
+          const dateAxis = {
+            type: "category", data: dates,
+            axisLine: { lineStyle: { color: T.axis } },
+            splitLine: { show: false },
+            axisTick: { show: false },
+          };
+          const pointerLabel = { backgroundColor: T.text, color: T.bg, fontSize: 11, fontFamily: T.font, padding: [3, 5] };
+          const key = `${data.symbol} ${data.tf}`;
+          const was = key === _wlChartKey ? (wlDetailChart.getOption().dataZoom || [])[0] : null;
+          _wlChartKey = key;
+          const zoom = { xAxisIndex: [0, 1], filterMode: "filter", ...(was ? { start: was.start, end: was.end } : {}) };
+          // Months along the bottom; days once less than a year is in view,
+          // where a month would be written twice.
+          let byDay = null;
+          const pickLabels = (z) => {
+            const at = (pct) => Date.parse(dates[Math.round((dates.length - 1) * pct / 100)].slice(0, 10));
+            const days = at(z ? z.end : 100) - at(z ? z.start : 0) < 330 * 864e5;
+            if (days === byDay) return false;
+            byDay = days;
+            return true;
+          };
+          pickLabels(was);
+          const dateLabel = (v) => {
+            if (!v) return "";
+            if (isIntraday) return _wlNyTime.format(new Date(v.replace(" ", "T") + "Z"));
+            return byDay ? _wlDay.format(new Date(v + "T12:00:00Z")) : v.slice(0, 7);
+          };
+          _wlDateLabels = () => {
+            if (pickLabels(wlDetailChart.getOption().dataZoom[0])) {
+              wlDetailChart.setOption({ xAxis: [{}, { axisLabel: { formatter: (v) => dateLabel(v) } }] });
+            }
+          };
 
           wlDetailChart.setOption({
             backgroundColor: "transparent",
             animation: false,
             textStyle: { fontFamily: T.font },
-            legend: {
-              show: true, top: 0, left: "center",
-              itemWidth: narrow ? 14 : 18, itemHeight: 2, itemGap: narrow ? 10 : 12,
-              textStyle: { color: T.muted, fontSize: narrow ? 11.5 : 12 },
-              inactiveColor: T.faint,
-              // "" starts a new legend row: EMAs first, then the levels.
-              data: ["EMA 8", "EMA 21", "EMA 50", "Pattern", ...(narrow ? [""] : []), "Entry", "Stop", "TP1", "TP2", "Pivot"],
-              selected: { "Entry": false, "Stop": false, "TP1": false, "TP2": false, "Pivot": false },
+            legend: {   // the buttons above the chart stand in for it
+              show: false,
+              data: [...emas.map((e) => e[0]), ...overlays.map((o) => o.name)],
+              selected: Object.fromEntries([..._wlLinesOff].map((n) => [n, false])),
             },
-            tooltip: _ecTip(T, {
-              trigger: "axis",
-              confine: narrow,
-              axisPointer: { type: "cross", lineStyle: { color: T.faint, type: "dashed" } },
-              formatter: (params) => {
-                if (!params || !params.length) return "";
-                const date = params[0].axisValue;
-                let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${date}</div>`;
-                params.forEach(p => {
-                  if (p.seriesName === "OHLC") {
-                    const v = p.data;
-                    const op = v[1], cp = v[2], lo = v[3], hi = v[4];
-                    const color = cp >= op ? "var(--bull)" : "var(--bear)";
-                    html += `<div style="display:flex;justify-content:space-between;gap:14px;">
-                      <span>O</span><span>${op.toFixed(2)}</span></div>
-                      <div style="display:flex;justify-content:space-between;gap:14px;">
-                      <span>H</span><span>${hi.toFixed(2)}</span></div>
-                      <div style="display:flex;justify-content:space-between;gap:14px;">
-                      <span>L</span><span>${lo.toFixed(2)}</span></div>
-                      <div style="display:flex;justify-content:space-between;gap:14px;font-weight:600;">
-                      <span>C</span><span style="color:${color};">${cp.toFixed(2)}</span></div>`;
-                  } else if (p.value != null) {
-                    html += `<div style="display:flex;justify-content:space-between;gap:14px;">
-                      <span style="color:${p.color};">${p.seriesName}</span>
-                      <span>${Number(p.value).toFixed(2)}</span></div>`;
-                  }
-                });
-                return html;
-              },
-            }),
-            grid: narrow ? { left: 44, right: 12, top: 48, bottom: 8 } : { left: 55, right: 52, top: 30, bottom: 28 },
-            // echarts.connect() passes zoom changes between the two panes by
-            // dataZoom id, so this pane carries a hidden twin of the volume
-            // pane's slider; without it, dragging the slider only moved the
-            // volume bars.
-            dataZoom: [
-              { id: "wl-zoom-inside", type: "inside", xAxisIndex: [0], filterMode: "filter", moveOnMouseMove: !touch },
-              { id: "wl-zoom-slider", type: "slider", show: false, xAxisIndex: [0], filterMode: "filter" },
+            tooltip: {   // the crosshair only
+              trigger: "axis", showContent: false,
+              axisPointer: { type: "cross", lineStyle: { color: T.faint, type: "dashed" }, crossStyle: { color: T.faint }, label: pointerLabel },
+            },
+            axisPointer: { link: [{ xAxisIndex: "all" }] },
+            grid: [
+              { left, right, top: 8, bottom: foot + volH + gap },
+              { left, right, height: volH, bottom: foot },
             ],
-            xAxis: {
-              type: "category", data: dates,
-              axisLine: { lineStyle: { color: T.axis } },
-              axisLabel: { show: !narrow, color: T.muted, fontSize: 12, hideOverlap: true,
-                formatter: xLabelFmt },
-              splitLine: { show: false },
-              axisTick: { show: false },
-            },
-            yAxis: {
-              // Phones: ~4 price labels; the bottom one would sit on the
-              // volume pane's top label.
-              type: "value", scale: true, splitNumber: narrow ? 3 : 5,
-              axisLine: { show: false },
-              axisLabel: { color: T.muted, fontSize: narrow ? 11 : 12, ...(narrow ? { showMinLabel: false } : {}) },
-              splitLine: { lineStyle: { color: T.grid } },
-            },
+            // On touch screens a one-finger drag scrolls the page instead of
+            // panning the chart (a pinch still zooms).
+            dataZoom: [
+              { type: "inside", moveOnMouseMove: !touch, ...zoom },
+              { type: "slider", ...zoom, height: narrow ? 32 : 28, bottom: narrow ? 4 : 10,
+                brushSelect: false, borderColor: T.border,
+                fillerColor: _alpha(T.brand, 0.18),
+                // Wide rounded grips, easy to catch with a thumb or a mouse.
+                handleIcon: "path://M4,0h8a4,4,0,0,1,4,4v24a4,4,0,0,1-4,4h-8a4,4,0,0,1-4-4v-24a4,4,0,0,1,4-4z",
+                handleSize: "100%",
+                handleStyle: { color: T.bg, borderColor: T.brandInk, borderWidth: 1.5 },
+                moveHandleStyle: { color: T.brandInk },
+                ...(narrow ? { moveHandleSize: 10 } : {}),
+                dataBackground: { lineStyle: { color: T.axis }, areaStyle: { color: T.surface } },
+                selectedDataBackground: { lineStyle: { color: T.chart }, areaStyle: { color: _alpha(T.chart, 0.14) } },
+                labelFormatter: (_, v) => _wlBarDate(v),
+                textStyle: { color: T.muted, fontSize: 10 } },
+            ],
+            xAxis: [
+              { ...dateAxis, axisLabel: { show: false }, axisPointer: { label: { show: false } } },
+              { ...dateAxis, gridIndex: 1,
+                axisLabel: { color: T.muted, fontSize: narrow ? 10.5 : 11, hideOverlap: true, formatter: dateLabel },
+                axisPointer: { label: { formatter: (p) => _wlBarDate(String(p.value)) } } },
+            ],
+            yAxis: [
+              {
+                // Phones: ~4 price labels; the bottom one would sit on the
+                // volume pane's numbers.
+                type: "value", scale: true, splitNumber: narrow ? 3 : 5,
+                axisLine: { show: false },
+                axisLabel: { color: T.muted, fontSize: narrow ? 11 : 12, ...(narrow ? { showMinLabel: false } : {}) },
+                splitLine: { lineStyle: { color: T.grid } },
+                axisPointer: { label: { formatter: (p) => _wlPrice(p.value) } },
+              },
+              {
+                // Two or three labels from zero ("300M", "600M").
+                type: "value", gridIndex: 1, splitNumber: 2,
+                axisLine: { show: false },
+                axisLabel: { color: T.muted, fontSize: narrow ? 10.5 : 11, formatter: volAxisFmt },
+                splitLine: { lineStyle: { color: T.grid } },
+                axisPointer: { label: { formatter: (p) => volAxisFmt(p.value) || "0" } },
+              },
+            ],
             series: [
               {
                 name: "OHLC", type: "candlestick", data: ohlc,
@@ -6213,78 +6377,20 @@
                   data: markAreas,
                 },
               },
-              { name: "EMA 8",  type: "line", data: ema8,  showSymbol: false, lineStyle: { color: T.ema8, width: 1.2 },  itemStyle: { color: T.ema8 },  smooth: false },
-              { name: "EMA 21", type: "line", data: ema21, showSymbol: false, lineStyle: { color: T.ema21, width: 1.2 }, itemStyle: { color: T.ema21 }, smooth: false },
-              { name: "EMA 50", type: "line", data: ema50, showSymbol: false, lineStyle: { color: T.ema50, width: 1.2 }, itemStyle: { color: T.ema50 }, smooth: false },
-              ...overlaySeries,
-            ],
-          }, true);
-
-          wlVolChart.setOption({
-            backgroundColor: "transparent",
-            animation: false,
-            textStyle: { fontFamily: T.font },
-            tooltip: _ecTip(T, {
-              trigger: "axis",
-              axisPointer: { type: "line", lineStyle: { color: T.faint, type: "dashed" } },
-              formatter: (params) => {
-                if (!params || !params.length) return "";
-                const date = params[0].axisValue;
-                let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${date}</div>`;
-                params.forEach(p => {
-                  if (p.value != null) {
-                    html += `<div style="display:flex;justify-content:space-between;gap:14px;">
-                      <span style="color:${p.color};">${p.seriesName}</span>
-                      <span>${_wlFmtVol(p.value)}</span></div>`;
-                  }
-                });
-                return html;
-              },
-            }),
-            // The zoom bar sits a clear 12px below the dates, not on them.
-            grid: narrow ? { left: 44, right: 12, top: 12, bottom: 70 } : { left: 55, right: 52, top: 12, bottom: 72 },
-            dataZoom: [
-              { id: "wl-zoom-inside", type: "inside", xAxisIndex: [0], filterMode: "filter", moveOnMouseMove: !touch },
-              { id: "wl-zoom-slider", type: "slider", xAxisIndex: [0], height: narrow ? 32 : 28, bottom: narrow ? 4 : 10,
-                brushSelect: false, borderColor: T.border,
-                fillerColor: _alpha(T.brand, 0.18),
-                // Wide rounded grips, easy to catch with a thumb or a mouse.
-                handleIcon: "path://M4,0h8a4,4,0,0,1,4,4v24a4,4,0,0,1-4,4h-8a4,4,0,0,1-4-4v-24a4,4,0,0,1,4-4z",
-                handleSize: "100%",
-                handleStyle: { color: T.bg, borderColor: T.brandInk, borderWidth: 1.5 },
-                moveHandleStyle: { color: T.brandInk },
-                ...(narrow ? { moveHandleSize: 10 } : {}),
-                dataBackground: { lineStyle: { color: T.axis }, areaStyle: { color: T.surface } },
-                selectedDataBackground: { lineStyle: { color: T.chart }, areaStyle: { color: _alpha(T.chart, 0.14) } },
-                textStyle: { color: T.muted, fontSize: 10 } },
-            ],
-            xAxis: {
-              type: "category", data: dates,
-              axisLine: { lineStyle: { color: T.axis } },
-              axisLabel: { color: T.muted, fontSize: narrow ? 10.5 : 11, hideOverlap: true,
-                formatter: xLabelFmt },
-              splitLine: { show: false },
-              axisTick: { show: false },
-            },
-            yAxis: {
-              // Two or three labels from zero ("300M", "600M"), not six or
-              // seven crammed into the short pane.
-              type: "value", scale: false, splitNumber: 2,
-              axisLine: { show: false },
-              axisLabel: { color: T.muted, fontSize: narrow ? 10.5 : 11,
-                formatter: volAxisFmt },
-              splitLine: { lineStyle: { color: T.grid } },
-            },
-            series: [
-              { name: "Volume", type: "bar", data: vols, barCategoryGap: "20%" },
-              { name: "Avg(20)", type: "line", data: volAvg, showSymbol: false,
+              ...emas.map(([name, k, color]) => ({
+                name, type: "line", showSymbol: false, smooth: false,
+                data: bars.map(b => b[k] != null && !Number.isNaN(b[k]) ? Math.round(b[k] * 100) / 100 : null),
+                lineStyle: { color, width: 1.2 }, itemStyle: { color },
+              })),
+              ...overlays,
+              { name: "Volume", type: "bar", xAxisIndex: 1, yAxisIndex: 1, data: vols, barCategoryGap: "20%" },
+              { name: "Avg(20)", type: "line", xAxisIndex: 1, yAxisIndex: 1, data: volAvg, showSymbol: false,
                 lineStyle: { color: T.amber, width: 1, type: "dashed" }, itemStyle: { color: T.amber } },
             ],
           }, true);
           wlDetailChart.resize();
-          wlVolChart.resize();
           _wlSyncHeights();
-          _fadeIn(document.querySelector(".wl-detail-chart-wrap"));
+          if (!was) _fadeIn(document.querySelector(".wl-detail-chart-wrap"));
         }
 
         // Lock the Watchlist cards so each row's two columns end level:
@@ -6335,6 +6441,17 @@
         }
 
         function initWatchlist() {
+          // Special Focus, Market Scan, My Watchlist, Trade Plan and Signal
+          // Record: a click (or Enter) on a stock opens its chart.
+          const page = document.querySelector('[data-page="watchlist"]');
+          const openStock = (ev) => {
+            const row = ev.target.closest("[data-sym]");
+            if (!row || ev.target.closest("button, a")) return;
+            loadWatchlistDetail(row.dataset.sym);
+            _showChart("#wl-detail-card", "wl-detail-chart");
+          };
+          page.addEventListener("click", openStock);
+          page.addEventListener("keydown", (ev) => { if (ev.key === "Enter") openStock(ev); });
           // Timeframe buttons
           document.querySelectorAll("#wl-detail-controls button").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -6359,9 +6476,17 @@
         // ---- Tab navigation ----
         const TAB_IDS = ["prediction", "watchlist", "market", "global", "signals"];
         const DEFAULT_TAB = "prediction";
+        let currentTab = null;
 
+        // push: the user picked the tab, so it opens from its top.
         function switchTab(name, push) {
           if (!TAB_IDS.includes(name)) name = DEFAULT_TAB;
+          const changed = name !== currentTab;
+          currentTab = name;
+          // Each pick is a step in the browser's history, so Back returns to
+          // the tab being left. It comes before the page changes: that's when
+          // the browser notes the scroll position to go back to.
+          if (push && changed) history.pushState(null, "", `#${name}`);
           document.querySelectorAll(".tab-btn").forEach(btn => {
             const isActive = btn.dataset.tab === name;
             btn.classList.toggle("active", isActive);
@@ -6370,14 +6495,8 @@
           document.querySelectorAll(".page").forEach(pg => {
             pg.classList.toggle("active", pg.dataset.page === name);
           });
-          if (push && location.hash !== `#${name}`) {
-            history.replaceState(null, "", `#${name}`);
-          }
-          // Phone layout: the tabs sit in a fixed bottom bar, so a tap should
-          // open the new page from its top instead of mid-scroll.
-          if (push && window.matchMedia("(max-width: 720px)").matches) {
-            window.scrollTo(0, 0);
-          }
+          if (push) window.scrollTo(0, 0);
+          if (!changed) return;
           // ECharts/Chart.js need a resize after the page becomes visible
           // (the chart may have been initialised in display:none and have 0 width).
           requestAnimationFrame(() => {
@@ -6386,27 +6505,53 @@
             try { if (indicatorChart) indicatorChart.resize(); } catch (e) {}
             try { if (stockDetailChart) stockDetailChart.resize(); } catch (e) {}
             try { if (wlDetailChart) wlDetailChart.resize(); } catch (e) {}
-            try { if (wlVolChart) wlVolChart.resize(); } catch (e) {}
             if (name === "watchlist") { try { _wlSyncHeights(); } catch (e) {} }
             try { _redrawStaleCharts(); } catch (e) {}
           });
-          // Lazy-init watchlist charts the first time the tab is shown so
-          // ECharts measures the correct container dimensions.
-          if (name === "watchlist" && wlCurrentSymbol) {
-            requestAnimationFrame(() => loadWatchlistDetail(wlCurrentSymbol));
-          }
+          refreshPage();
+        }
+
+        // ---- Loading ----
+        // A page asks for its own data when it opens, and again once that is
+        // five minutes old: on opening it, on coming back to the browser tab,
+        // and every 20 minutes. All of it is what the 30-minute cron has
+        // stored; only the "Update" link makes the Worker fetch anew.
+        const FRESH_MS = 5 * 60 * 1000;
+        const _loadedAt = new Map();   // loader → when it last ran (not if it failed)
+        function _pageLoaders(name) {
+          return [
+            loadIndicators, loadSignalsAndRegime,   // the header shows these on every page
+            ...({
+              prediction: [loadWorldIndices, loadIndicatorChart],
+              watchlist: [loadWatchlist, loadWatchlistChart, loadMarketTiming, loadSignalRecord, loadMarketScan],
+              global: [loadWorldIndices],
+              market: [loadMarketOverview, loadMarketNews, loadStockPane],
+            }[name] || []),
+          ];
+        }
+        function refreshPage() {
+          return Promise.allSettled(_pageLoaders(currentTab).map(async (load) => {
+            if (Date.now() - (_loadedAt.get(load) || 0) < FRESH_MS) return;
+            _loadedAt.set(load, Date.now());   // now, so nothing asks twice
+            if (await load() === false) _loadedAt.delete(load);
+          }));
         }
 
         function initTabs() {
           document.querySelectorAll(".tab-btn").forEach(btn => {
             btn.addEventListener("click", () => switchTab(btn.dataset.tab, true));
           });
-          window.addEventListener("hashchange", () => {
-            const name = (location.hash || "").replace(/^#/, "") || DEFAULT_TAB;
-            switchTab(name, false);
-          });
-          const initial = (location.hash || "").replace(/^#/, "") || DEFAULT_TAB;
-          switchTab(initial, false);
+          // Back and Forward (popstate comes first, in time for the browser to
+          // restore the scroll position), and an address edited by hand.
+          const fromAddress = () => switchTab((location.hash || "").replace(/^#/, "") || DEFAULT_TAB, false);
+          window.addEventListener("popstate", fromAddress);
+          window.addEventListener("hashchange", fromAddress);
+          fromAddress();
+          // Desktop: the header row shrinks once the page scrolls (see .site-header).
+          const header = document.querySelector(".site-header");
+          const stick = () => header.classList.toggle("is-stuck", window.scrollY > 28);
+          window.addEventListener("scroll", stick, { passive: true });
+          stick();
         }
 
         // ---- World map zoom toolbar ----
@@ -6438,109 +6583,73 @@
           if (reset) reset.addEventListener("click", _mapReset);
         }
 
-        // Theme switched (see the theme script): redraw the canvas charts in
-        // the new colors. HTML (tables, tooltips) follows CSS by itself.
-        // Only charts on screen redraw now: ECharts laid out in a hidden
-        // (0×0) tab mis-places the map markers, so hidden charts are marked
-        // stale and redrawn by switchTab() once their tab is visible.
-        const _THEME_CHARTS = {
+        // Charts are drawn while their page is open. ECharts laid out in a
+        // hidden (0×0) page misplaces things, so a chart whose data or colors
+        // change after its page was left is marked here, and switchTab() draws
+        // it when the page is back.
+        const _CHARTS = {
           indicator: "indicator-chart",
           stock: "stock-detail-chart",
           world: "world-map",
           index: "index-detail-chart",
           wl: "wl-detail-chart",
         };
-        const _themeStale = new Set();
+        const _staleCharts = new Set();
         // "Shown" = its tab is the active page. (Chart.js shrinks a hidden
         // canvas to 0×0, so the canvas's own size isn't a reliable signal.)
         function _chartShown(key) {
-          const el = document.getElementById(_THEME_CHARTS[key]);
+          const el = document.getElementById(_CHARTS[key]);
           const page = el && el.closest(".page");
           return Boolean(page && page.classList.contains("active"));
         }
-        function _redrawForTheme(key) {
-          if (key === "indicator" && currentIndicatorId) {
-            loadIndicatorHistory(currentIndicatorId, currentIndicatorName, currentRangeDays);
-          } else if (key === "stock" && lastStockData && stockDetailChart) {
+        function _drawLater(key) {
+          if (_chartShown(key)) return false;
+          _staleCharts.add(key);
+          return true;
+        }
+        function _redrawChart(key) {
+          if (key === "indicator" && indicatorChart) {
+            loadIndicatorChart();
+          } else if (key === "stock" && lastStockData) {
             renderStockChart(lastStockData.series || [], currentStockName || currentStockSymbol || "");
-          } else if (key === "world" && worldMapChart && lastWorldRows.length) {
+          } else if (key === "world" && lastWorldRows.length) {
             renderWorldMap(lastWorldRows);
-          } else if (key === "index" && lastIndexHistory && indexDetailChart) {
+          } else if (key === "index" && lastIndexHistory) {
             renderIndexChart(lastIndexHistory);
-          } else if (key === "wl" && wlLastChartData && wlDetailChart) {
+          } else if (key === "wl" && wlLastChartData !== undefined) {
             renderWatchlistChart(wlLastChartData);
           }
         }
         function _redrawStaleCharts() {
-          for (const key of [..._themeStale]) {
+          for (const key of [..._staleCharts]) {
             if (!_chartShown(key)) continue;
-            _themeStale.delete(key);
-            try { _redrawForTheme(key); } catch (e) {}
+            _staleCharts.delete(key);
+            try { _redrawChart(key); } catch (e) {}
           }
         }
+        // Theme switched (see the theme script): redraw the canvas charts in
+        // the new colors. HTML (tables, tooltips) follows CSS by itself.
         window.addEventListener("kb:theme", () => {
           _tcCache = null;
           if (typeof Chart !== "undefined") Chart.defaults.font.family = _tc().font;
-          for (const key of Object.keys(_THEME_CHARTS)) {
-            if (_chartShown(key)) { try { _redrawForTheme(key); } catch (e) {} }
-            else _themeStale.add(key);
+          for (const key of Object.keys(_CHARTS)) {
+            if (!_drawLater(key)) { try { _redrawChart(key); } catch (e) {} }
           }
         });
 
         window.addEventListener("load", () => {
-          initTabs();
-          loadMarketOverview();
           initStockSearch();
           initAssetSearch();
           _initSortableHeaders();
           initIndicatorRanges();
-          initIndicatorChart();
+          initIndicatorTable();
           initIndexDetailControls();
           initMapToolbar();
           initStockDetail();
-          loadStockDetail("btc.v", "BTC", "Bitcoin");
-          loadWorldIndices(false);
-          loadIndicators();
-          loadSignalsAndRegime();
           initWatchlist();
-          loadWatchlist(false);
-          loadMarketTiming();
-          loadSignalRecord();
-          loadMarketScan();
-          loadMarketNews();
-
-          // ── Background auto-refresh ───────────────────────────────────────
-          // Pull whatever the Worker (cron) has already written into D1.
-          // This is read-only — does NOT call /api/refresh — so it ignores
-          // the manual cooldown and just keeps the page in sync with the
-          // backend's own update cadence (currently every 30 min).
-          const AUTO_REFRESH_MS = 20 * 60 * 1000; // poll every 20 minutes
-          let _autoBusy = false;
-          async function autoRefreshTick() {
-            if (_autoBusy) return;
-            if (document.hidden) return;
-            _autoBusy = true;
-            try {
-              await Promise.allSettled([
-                typeof loadIndicators === "function" ? loadIndicators() : null,
-                typeof loadSignalsAndRegime === "function" ? loadSignalsAndRegime() : null,
-                typeof loadMarketOverview === "function" ? loadMarketOverview() : null,
-                typeof loadWatchlist === "function" ? loadWatchlist(false) : null,
-                typeof loadMarketTiming === "function" ? loadMarketTiming() : null,
-                typeof loadSignalRecord === "function" ? loadSignalRecord() : null,
-                typeof loadMarketScan === "function" ? loadMarketScan() : null,
-                typeof loadMarketNews === "function" ? loadMarketNews() : null,
-              ]);
-            } catch (e) {
-              console.error("autoRefreshTick:", e);
-            } finally {
-              _autoBusy = false;
-            }
-          }
-          setInterval(autoRefreshTick, AUTO_REFRESH_MS);
-          document.addEventListener("visibilitychange", () => {
-            if (!document.hidden) autoRefreshTick();
-          });
+          initTabs();   // opens the first page, which loads its data
+          setInterval(() => { if (!document.hidden) refreshPage(); }, 20 * 60 * 1000);
+          document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshPage(); });
 
           // ── Navbar clock ──────────────────────────────────────────────────
           // Local-only ticking clock at the far right of the tab bar.
@@ -6649,7 +6758,9 @@
             const resp = await fetch(`${window.API_BASE||""}/api/refresh`, { method: "POST" });
             if (resp.ok) {
               setLastRefreshTs();
-              await Promise.all([loadIndicators(), loadSignalsAndRegime(), loadMarketOverview(), loadWorldIndices(true)]);
+              _loadedAt.clear();   // the other pages reload when they open
+              _loadedAt.set(loadWorldIndices, Date.now());
+              await Promise.all([loadWorldIndices(true), refreshPage()]);
               if (btn) btn.textContent = "Updated";
               setTimeout(() => { if (btn) { btn.textContent = "Update"; btn.style.pointerEvents = ""; } }, 3000);
             } else {
@@ -6694,7 +6805,7 @@
             // Cache-bust so we never see a stale `last_update` from a
             // browser or edge cache.
             const resp = await fetch(`${API_BASE}/api/latest?_=${Date.now()}`, { cache: "no-store" });
-            if (!resp.ok) { _lastFetchFailed = true; _updateLiveStatus(); return; }
+            if (!resp.ok) { _lastFetchFailed = true; _updateLiveStatus(); return false; }
             const data = await resp.json();
             _lastFetchFailed = false;
             const rows = data.rows || [];
@@ -6731,15 +6842,16 @@
               tr.className = "indicator-row";
               tr.dataset.indicatorId = r.id;
               tr.dataset.indicatorName = r.name;
+              tr.tabIndex = 0;
               tr.innerHTML = `<td class="ind-name"><span class="d-only">${r.name}</span><span class="m-only">${_indShort(r.id, r.name)}</span></td><td class="ind-val ${tone}">${r.value !== null && r.value !== undefined ? r.value : "—"}</td><td class="ind-status">${status}</td><td class="ind-date">${r.as_of || "—"}</td><td class="ind-src">${srcCell}</td>`;
               tbody.appendChild(tr);
             }
-            // Re-attach click handlers for indicator chart
-            if (typeof initIndicatorChart === "function") initIndicatorChart();
+            markIndicatorRow();
           } catch (e) {
             console.error("loadIndicators:", e);
             _lastFetchFailed = true;
             _updateLiveStatus();
+            return false;
           }
         }
 
@@ -6866,8 +6978,10 @@
                 _fitRegimePill();
               }
             }
+            if (!alertsResp.ok || !regimeResp.ok) return false;
           } catch (e) {
             console.error("loadSignalsAndRegime:", e);
+            return false;
           }
         }
 
@@ -6906,7 +7020,7 @@
           Indicator Sources:
           <a href="https://tradingeconomics.com/united-states/bofa-merrill-lynch-us-high-yield-option-adjusted-spread-fed-data.html" target="_blank" rel="noopener">US HY OAS</a> /
           <a href="https://edition.cnn.com/markets/fear-and-greed" target="_blank" rel="noopener">CNN Fear &amp; Greed</a> /
-          <a href="https://www.multpl.com/s-p-500-pe-ratio/table/by-month" target="_blank" rel="noopener">S&amp;P 500 PE</a> /
+          <a href="https://www.longtermtrends.com/sp500-price-earnings-shiller-pe-ratio/" target="_blank" rel="noopener">S&amp;P 500 PE</a> /
           <a href="https://worldperatio.com/index/nasdaq-100/" target="_blank" rel="noopener">Nasdaq 100 PE</a> /
           <a href="https://finance.yahoo.com/quote/%5ENDX/components/" target="_blank" rel="noopener">NDX &gt; 20d MA</a> /
           <a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2" target="_blank" rel="noopener">FRED HY OAS</a> /

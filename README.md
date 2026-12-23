@@ -189,10 +189,13 @@ The home page. It shows:
   volume; a trade plan with the entry, a structural stop (the signal day's
   low, or the pivot less one ATR, at most 7–8% away), +2R / +3R / +5R levels
   and hints if you already hold it; and a chart with EMA 8/21/50, volume and
-  detected bases, from 30-minute to weekly bars.
+  detected bases, from 30-minute to weekly bars. The prices of the bar you
+  point at show above the chart, and a click on a line's name shows or hides
+  it.
 - **Market Timing** checks SPY, QQQ and DIA against their 8/21/50-day EMAs
   (risk-on or risk-off).
-- Drag rows to reorder, and add stocks by ticker or company name.
+- Sort the list by any change, VolR, ADR% or RSI, drag rows to reorder, and
+  add stocks by ticker or company name.
 
 ### Global
 A world map of 15 major indices coloured by the day's move (tap one for its
@@ -237,10 +240,10 @@ The six stress series feed the stress inputs below:
 | **S&P 500 % Above 50-Day MA** and **S&P 500 vs 52-Week High** | A narrow market: the index near its high while most members lag. |
 
 All values come from public sources (FRED, Yahoo Finance, CNN dataviz,
-multpl, WorldPERatio). Nasdaq 100 and S&P 500 breadth are computed from the
-members' daily closes after each US close. Each reading is timestamped,
-stored in D1, and drawn on the front end with the top and bottom lines the
-score uses today.
+LongtermTrends, WorldPERatio). Nasdaq 100 and S&P 500 breadth are computed
+from the members' daily closes after each US close. Each reading is
+timestamped, stored in D1, and drawn on the front end with the top and bottom
+lines the score uses today.
 Rules that track a change rather than a level (HY widening, the yield rate
 shock, NFCI) get a moving "Top trigger" line, so a reading is a top exactly
 where it crosses that line. A reading that stops updating is marked stale
@@ -328,8 +331,9 @@ replaying this model on the stored readings
 ## Platform
 
 - **Fresh data.** A Cloudflare cron pulls every source every 30 minutes and
-  writes a heartbeat, so *Updated* always shows the latest run. The
-  **Update** link pulls fresh data on demand (rate-limited).
+  writes a heartbeat, so *Updated* always shows the latest run. A page asks
+  only for its own data, when it opens and again once that is five minutes
+  old. The **Update** link pulls fresh data on demand (rate-limited).
 - **Phone app.** Installable as a PWA. A small service worker makes the site
   installable, shows the last page when you're offline and delivers
   notifications; it never caches market data.
@@ -360,7 +364,7 @@ replaying this model on the stored readings
 
 ```
                   every 30 min (cron)
-  ┌──────────────┐ ───────────────▶ FRED · Yahoo · CNN · multpl · Finnhub …
+  ┌──────────────┐ ───────────────▶ FRED · Yahoo · CNN · LongtermTrends · Finnhub …
   │  Cloudflare  │
   │    Worker    │ ── D1 (SQLite): observations, market_overview, watchlist,
   │ (TypeScript) │    watchlist_metrics, signal_log, market_scan, news_cache,
@@ -455,7 +459,7 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
 (`1-5` would run Sunday to Thursday).
 
 - **Every 30 minutes:** indicators (VIX, SKEW, RSI, MOVE and the S&P 500's
-  distance from its high in one Yahoo request; FRED series at most every 6
+  distance from its high in two Yahoo requests; FRED series at most every 6
   hours), market rows, the default watchlist and its signal log, then the
   regime score and its push alerts. Each run logs its outbound requests
   against the free plan's 50.
