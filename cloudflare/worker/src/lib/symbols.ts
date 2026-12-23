@@ -1,30 +1,39 @@
+import { WORLD_INDICES } from "./world";
 import { fetchYahooQuote } from "./yahoo";
 
 // ── Ticker / company-name lookup for the "add" boxes ───────────────────────
 // People type "google" or "apple" as often as "GOOG". Yahoo Finance's public
-// search endpoint maps both to listings. Two kinds of lookup:
+// search endpoint maps both to listings. Three kinds of lookup:
 //   stocks — stocks and ETFs, US listings (no ".XX" exchange suffix) first;
 //   assets — crypto priced in US dollars (ETH-USD) and futures (GC=F), for
-//            the Futures & Crypto table.
+//            the Futures & Crypto table;
+//   all    — both, and indexes (^GSPC), for the search box in the header.
 // Results are kept in memory per isolate: the Cache API is a no-op on
 // workers.dev.
 
-export type SymbolKind = "stocks" | "assets";
+export type SymbolKind = "stocks" | "assets" | "all";
 
 export interface SymbolMatch {
   symbol: string;
   name: string;
-  exchange: string;          // e.g. "NASDAQ"; "Crypto" or "Futures" for assets
-  type: "EQUITY" | "ETF" | "CRYPTOCURRENCY" | "FUTURE";
+  exchange: string;          // e.g. "NASDAQ"; else "Crypto", "Futures" or "Index"
+  type: "EQUITY" | "ETF" | "CRYPTOCURRENCY" | "FUTURE" | "INDEX";
 }
 
 export const TICKER_RE = /^[A-Z0-9][A-Z0-9.-]{0,9}$/;
 export const ASSET_RE = /^[A-Z0-9]{1,10}(?:-USD|=F)$/;
+const INDEX_RE = /^\^?[A-Z0-9][A-Z0-9.-]{0,13}$/;
+
+// The site's own names for the indexes it follows ("DAX", not "DAX P").
+const INDEX_NAMES = new Map(WORLD_INDICES.map((m) => [m.yahoo, m.name]));
 
 const KIND_TYPES: Record<SymbolKind, Set<string>> = {
   stocks: new Set(["EQUITY", "ETF"]),
   assets: new Set(["CRYPTOCURRENCY", "FUTURE"]),
+  all: new Set(["EQUITY", "ETF", "CRYPTOCURRENCY", "FUTURE", "INDEX"]),
 };
+
+const TYPE_LABEL: Record<string, string> = { CRYPTOCURRENCY: "Crypto", FUTURE: "Futures", INDEX: "Index" };
 
 // "Gold Dec 26" → "Gold", "Micro Gold Futures,Dec-2026" → "Micro Gold",
 // "Ethereum USD" → "Ethereum": the contract month and the quote currency
@@ -91,28 +100,35 @@ export async function searchSymbols(
   if (!answered) return null;
 
   const allowed = KIND_TYPES[kind];
-  const symbolRe = kind === "assets" ? ASSET_RE : TICKER_RE;
   const out: SymbolMatch[] = [];
   const seen = new Set<string>();
   for (const q of quotes) {
     const symbol = String(q.symbol ?? "").trim().toUpperCase();
     const type = String(q.quoteType ?? "").toUpperCase();
+    const isAsset = type === "CRYPTOCURRENCY" || type === "FUTURE";
+    const symbolRe = isAsset ? ASSET_RE : type === "INDEX" ? INDEX_RE : TICKER_RE;
     if (!symbol || seen.has(symbol) || !allowed.has(type) || !symbolRe.test(symbol)) continue;
-    seen.add(symbol);
+    if (symbol === "^SPX") continue;   // the S&P 500 a second time (^GSPC)
     const name = String(q.longname || q.shortname || symbol).trim();
+    // Futures on one stock ("Apple Inc Single Stock") only repeat the stock.
+    if (kind === "all" && type === "FUTURE" && /\bstock\b/i.test(name)) continue;
+    seen.add(symbol);
     out.push({
       symbol,
-      name: kind === "assets" ? cleanAssetName(name, type) : name,
-      exchange: kind === "assets"
-        ? (type === "FUTURE" ? "Futures" : "Crypto")
-        : String(q.exchDisp || q.exchange || "").trim(),
+      name: isAsset ? cleanAssetName(name, type) : INDEX_NAMES.get(symbol) ?? name,
+      exchange: TYPE_LABEL[type] ?? String(q.exchDisp || q.exchange || "").trim(),
       type: type as SymbolMatch["type"],
     });
   }
-  // Stocks: US listings first; otherwise keep Yahoo's relevance order (the
-  // sort is stable).
-  if (kind === "stocks") {
-    out.sort((a, b) => Number(a.symbol.includes(".")) - Number(b.symbol.includes(".")));
+  // US listings first, then futures the text doesn't name in full ("gold" is
+  // GC=F, "micro" isn't Micro Gold), then listings abroad; otherwise keep
+  // Yahoo's relevance order (the sort is stable).
+  if (kind !== "assets") {
+    const text = query.trim().toLowerCase();
+    const named = (m: SymbolMatch) => [m.name, assetLabel(m.symbol)].some((v) => v.toLowerCase() === text);
+    const place = (m: SymbolMatch) =>
+      m.type === "INDEX" ? 0 : m.symbol.includes(".") ? 2 : m.type === "FUTURE" && !named(m) ? 1 : 0;
+    out.sort((a, b) => place(a) - place(b));
   }
   const value = out.slice(0, limit);
 

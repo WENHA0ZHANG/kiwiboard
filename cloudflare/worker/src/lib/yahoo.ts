@@ -12,6 +12,13 @@ interface YahooChartMeta {
   regularMarketChangePercent?: number | null;
   /** The exchange's offset from UTC, in seconds. */
   gmtoffset?: number | null;
+  exchangeTimezoneName?: string | null;
+  currentTradingPeriod?: { regular?: { start?: number | null } } | null;
+  longName?: string | null;
+  shortName?: string | null;
+  currency?: string | null;
+  /** Decimals Yahoo shows the price with. */
+  priceHint?: number | null;
 }
 
 interface YahooQuoteArrays {
@@ -26,6 +33,8 @@ interface YahooChartResult {
   meta?: YahooChartMeta;
   timestamp?: number[];
   indicators?: { quote?: YahooQuoteArrays[] };
+  /** Further symbols on the same timestamps: prices, no volume. */
+  comparisons?: Array<YahooQuoteArrays & { symbol?: string }>;
 }
 
 const INTERVAL_UNIT_SECONDS: Record<string, number> = {
@@ -216,17 +225,39 @@ async function sparkResults(
 }
 
 /**
+ * Puts back the close before the newest one when Yahoo left that session out
+ * (see "Sessions Yahoo leaves out" below): the quote's daily change is
+ * measured from it.
+ */
+function withPreviousClose(points: YahooChartPoint[], meta: YahooChartMeta = {}): YahooChartPoint[] {
+  const { regularMarketPrice: price, regularMarketChangePercent: chg } = meta;
+  const [prev, last] = points.slice(-2);
+  if (!last || typeof price !== "number" || typeof chg !== "number" || chg <= -100) return points;
+  const close = price / (1 + chg / 100);
+  if (Math.abs(prev.close - close) < 0.011 + close * 1e-5) return points;   // spark rounds to cents
+  for (let t = Date.parse(last.date) - 86400_000; t > Date.parse(prev.date); t -= 86400_000) {
+    const d = new Date(t);
+    if (d.getUTCDay() % 6 === 0) continue;   // a weekend is no gap
+    return [...points.slice(0, -1), { date: d.toISOString().slice(0, 10), close }, last];
+  }
+  return points;
+}
+
+/**
  * Closes for many symbols at once from Yahoo's spark endpoint: one request
  * per 20 symbols instead of one each, which matters under the free plan's
  * 50 outbound requests per invocation. Same series as fetchYahooChart
  * (checked on all 22 default market rows on 2026-11-28; spark rounds to two
  * decimals), with the same patch for a newest bar that has no close yet.
- * Symbols Yahoo doesn't return are simply missing from the map.
+ * Symbols Yahoo doesn't return are simply missing from the map. `whole` puts
+ * back a stock's previous close when Yahoo lacks it, for changes counted in
+ * sessions.
  */
 export async function fetchYahooSpark(
   symbols: readonly string[],
   range = "1y",
   interval = "1d",
+  whole = false,
 ): Promise<Map<string, YahooChartPoint[]>> {
   const out = new Map<string, YahooChartPoint[]>();
   for (const [symbol, result] of await sparkResults(symbols, range, interval)) {
@@ -239,7 +270,7 @@ export async function fetchYahooSpark(
       if (c == null) continue;
       points.push({ date: new Date(ts[i] * 1000).toISOString().slice(0, 10), close: c });
     }
-    if (points.length) out.set(symbol, points);
+    if (points.length) out.set(symbol, whole && !ALL_DAY_RE.test(symbol) ? withPreviousClose(points, result.meta) : points);
   }
   return out;
 }
@@ -355,6 +386,67 @@ export interface YahooBar {
   low: number;
   close: number;
   volume: number;
+  /** Yahoo's daily series lacked the session: made from intraday bars, which miss part of the volume. */
+  volumeEstimated?: boolean;
+}
+
+/** A price bar with the time it starts (epoch seconds). */
+type TimedBar = Omit<YahooBar, "date"> & { t: number };
+
+function chartRequest(symbol: string, params: Record<string, string>): Promise<Response> {
+  const url = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  url.searchParams.set("includePrePost", "false");
+  return fetch(url.toString(), {
+    headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
+    cf: { cacheTtl: 300, cacheEverything: false },
+  });
+}
+
+async function chartResult(resp: Response): Promise<YahooChartResult | undefined> {
+  const data = await resp.json() as { chart?: { result?: YahooChartResult[] } };
+  return data?.chart?.result?.[0];
+}
+
+const isIntraday = (interval: string) => /\d+\s*m$|h$/i.test(interval);   // 30m, 60m, 1h; not 1mo
+
+/** Days since 1970, and the month, at the exchange. Yahoo gives one UTC offset
+ *  for a whole series, so a midnight from before a clock change can read as
+ *  23:00: add an hour (3600) to the start of a week or month. */
+const dayAt = (t: number, meta?: YahooChartMeta) => Math.floor((t + (meta?.gmtoffset ?? 0)) / 86400);
+const monthAt = (t: number, meta?: YahooChartMeta) => new Date(dayAt(t, meta) * 86400_000).toISOString().slice(0, 7);
+
+/** Whole bars, oldest first; bars Yahoo left a price out of are dropped. */
+function timedBars(result: YahooChartResult, interval: string): TimedBar[] {
+  patchLastBarFromMeta(result, interval);
+  const ts = result.timestamp ?? [];
+  const q = result.indicators?.quote?.[0] ?? {};
+  const out: TimedBar[] = [];
+  for (let i = 0; i < ts.length; i++) {
+    const open = q.open?.[i], high = q.high?.[i], low = q.low?.[i], close = q.close?.[i];
+    if (close == null || high == null || low == null || open == null) continue;
+    out.push({ t: ts[i], open, high, low, close, volume: q.volume?.[i] ?? 0 });
+  }
+
+  // Monthly, weekly and intraday series end with the quote as a bar of its
+  // own, stamped with the quote's time: the current week came as two candles
+  // (its settled days, then today), a 30-minute chart ended in a flat bar at
+  // 16:00. Fold it into the bar it belongs to. (A week is an hour short when
+  // the clocks change, hence 0.99.)
+  const n = out.length;
+  if (interval !== "1d" && n > 1) {
+    const last = out[n - 1], prev = out[n - 2];
+    const gap = (last.t - prev.t) / intervalSeconds(interval);
+    const closingPrint = isIntraday(interval) && last.volume === 0 && last.high === last.low;
+    if (interval === "1mo" ? monthAt(last.t, result.meta) === monthAt(prev.t + 3600, result.meta) : gap < 0.99 || (closingPrint && gap < 1.1)) {
+      prev.high = Math.max(prev.high, last.high);
+      prev.low = Math.min(prev.low, last.low);
+      prev.close = last.close;
+      prev.volume += last.volume;
+      out.pop();
+    }
+  }
+  return out;
 }
 
 /**
@@ -368,70 +460,262 @@ export async function fetchYahooOHLCV(
   range = "1y",
   interval = "1d",
 ): Promise<YahooBar[]> {
-  const url = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`);
-  url.searchParams.set("range", range);
-  url.searchParams.set("interval", interval);
-  url.searchParams.set("includePrePost", "false");
-
-  const resp = await fetch(url.toString(), {
-    headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
-    cf: { cacheTtl: 300, cacheEverything: false },
-  });
+  const resp = await chartRequest(symbol, { range, interval });
   if (!resp.ok) return [];
-
   try {
-    const data = await resp.json() as { chart?: { result?: YahooChartResult[] } };
-    const result = data?.chart?.result?.[0];
+    const result = await chartResult(resp);
     if (!result) return [];
-    patchLastBarFromMeta(result, interval);
-    const ts = result.timestamp ?? [];
-    const q = result.indicators?.quote?.[0] ?? {};
-    const opens = q.open ?? [];
-    const highs = q.high ?? [];
-    const lows = q.low ?? [];
-    const closes = q.close ?? [];
-    const vols = q.volume ?? [];
-
-    // Intraday intervals (e.g. 30m, 60m, 1h, 90m) need the time-of-day kept
-    // on the label; daily / weekly / monthly only need the calendar date.
-    const isIntraday = /\d+\s*m$|h$/i.test(interval) && interval !== "1mo" && interval !== "3mo";
-
-    const out: YahooBar[] = [];
-    const at: number[] = [];   // start time of each bar kept
-    for (let i = 0; i < ts.length; i++) {
-      const c = closes[i];
-      const h = highs[i];
-      const l = lows[i];
-      const o = opens[i];
-      if (c == null || h == null || l == null || o == null) continue;
-      const iso = new Date(ts[i] * 1000).toISOString();
-      at.push(ts[i]);
-      out.push({
-        date: isIntraday ? iso.slice(0, 16).replace("T", " ") : iso.slice(0, 10),
-        open: o, high: h, low: l, close: c,
-        volume: vols[i] ?? 0,
-      });
-    }
-
-    // Weekly and intraday series end with the quote as a bar of its own,
-    // stamped with the quote's time: the current week came as two candles
-    // (its settled days, then today), a 30-minute chart ended in a flat bar at
-    // 16:00. Fold it into the bar it belongs to.
-    const n = out.length;
-    if (interval !== "1d" && n > 1) {
-      const last = out[n - 1], prev = out[n - 2];
-      const gap = (at[n - 1] - at[n - 2]) / intervalSeconds(interval);
-      const closingPrint = isIntraday && last.volume === 0 && last.high === last.low;
-      if (gap < 0.9 || (closingPrint && gap < 1.1)) {
-        prev.high = Math.max(prev.high, last.high);
-        prev.low = Math.min(prev.low, last.low);
-        prev.close = last.close;
-        prev.volume += last.volume;
-        out.pop();
-      }
-    }
-    return out;
+    // Intraday bars need the time of day on the label; daily / weekly /
+    // monthly ones only the calendar date.
+    const intraday = isIntraday(interval);
+    return timedBars(result, interval).map(({ t, ...bar }) => {
+      const iso = new Date(t * 1000).toISOString();
+      return { date: intraday ? iso.slice(0, 16).replace("T", " ") : iso.slice(0, 10), ...bar };
+    });
   } catch {
     return [];
+  }
+}
+
+// ── Sessions Yahoo leaves out ────────────────────────────────────────────────
+// For hours at a time Yahoo's daily series has an empty row where a recent
+// session belongs. On 2026-12-23, from the opening bell on, every US stock
+// lacked the day before: RKLB's 1-day change read -8.6% instead of +0.4%, and
+// buy points logged that evening couldn't be found. The 30-minute bars stay
+// complete, so the session is rebuilt from them.
+
+/** Traded around the clock: no sessions to miss. */
+const ALL_DAY_RE = /(-USD|=F|=X)$/;
+const SESSION_BATCH = 6;   // Yahoo answers for one symbol and five `comparisons`
+
+/** Bars added up into longer ones: a day, a week or a month each. */
+function combine<K>(bars: TimedBar[], key: (t: number) => K): Map<K, TimedBar> {
+  const out = new Map<K, TimedBar>();
+  for (const b of bars) {
+    const sum = out.get(key(b.t));
+    if (!sum) { out.set(key(b.t), { ...b }); continue; }
+    sum.high = Math.max(sum.high, b.high);
+    sum.low = Math.min(sum.low, b.low);
+    sum.close = b.close;
+    sum.volume += b.volume;
+  }
+  return out;
+}
+
+/**
+ * Daily bars, and the days near the end that Yahoo has no prices for: rows
+ * without an open, or the quote's own day when the series stops before it.
+ */
+function dailySeries(symbol: string, result: YahooChartResult): { bars: TimedBar[]; missing: number[] } {
+  const { meta, timestamp = [] } = result;
+  const open = result.indicators?.quote?.[0]?.open ?? [];
+  // Looked up first: timedBars patches the newest row, with the price for an open.
+  const have = new Set(timestamp.filter((_, i) => open[i] != null).slice(-6).map((t) => dayAt(t, meta)));
+  const bars = timedBars(result, "1d");
+  if (!bars.length || ALL_DAY_RE.test(symbol)) return { bars, missing: [] };
+  const quoted = dayAt(meta?.regularMarketTime ?? bars[bars.length - 1].t, meta);
+  const days = new Set([...timestamp.slice(-5).map((t) => dayAt(t, meta)), quoted]);
+  return { bars, missing: [...days].filter((day) => !have.has(day) && day <= quoted) };
+}
+
+/** The last five sessions, by day, of up to six symbols that trade at the same hours. Only the first one's have a volume. */
+async function fetchSessions(symbols: readonly string[]): Promise<Map<string, Map<number, TimedBar>>> {
+  const [first, ...others] = symbols;
+  const resp = await chartRequest(first, {
+    range: "5d", interval: "30m", ...(others.length ? { comparisons: others.join(",") } : {}),
+  });
+  const result = resp.ok ? await chartResult(resp) : undefined;
+  const out = new Map<string, Map<number, TimedBar>>();
+  if (!result) return out;
+  const byDay = (r: YahooChartResult) => combine(timedBars(r, "30m"), (t) => dayAt(t, result.meta));
+  out.set(first, byDay(result));
+  for (const c of result.comparisons ?? []) {
+    if (c.symbol) out.set(c.symbol, byDay({ timestamp: result.timestamp, indicators: { quote: [c] } }));
+  }
+  return out;
+}
+
+/**
+ * Daily bars with the `missing` days put in. Intraday bars lack the closing
+ * auction: the official closes come from the quote and its daily change. They
+ * also lack part of the volume, so it is scaled by what they lacked on the
+ * days around (6% off in the middle of 561 cases, 16% unscaled); without any
+ * volume it is the average of the last 20 sessions.
+ */
+function withSessions(
+  bars: TimedBar[], missing: number[], sessions: Map<number, TimedBar>, meta: YahooChartMeta = {},
+): TimedBar[] {
+  const { regularMarketPrice: price, regularMarketTime: at, regularMarketChangePercent: chg, regularMarketVolume } = meta;
+  const today = typeof at === "number" ? dayAt(at, meta) : NaN;
+  const before = Math.max(...[...sessions.keys()].filter((day) => day < today));
+  const ratios = bars.slice(-10).flatMap((b) => {
+    const day = dayAt(b.t, meta), seen = sessions.get(day)?.volume;
+    return seen && day !== today ? [b.volume / seen] : [];
+  }).sort((x, y) => x - y);
+  const recent = bars.slice(-21, -1);
+  const made = new Map<number, TimedBar>();
+  for (const day of missing) {
+    const s = sessions.get(day);
+    if (!s) continue;   // no trading that day
+    let close = s.close;
+    if (typeof price === "number" && day === today) close = price;
+    else if (typeof price === "number" && typeof chg === "number" && chg > -100 && day === before) close = price / (1 + chg / 100);
+    const official = day === today ? regularMarketVolume : null;
+    const volume = official || s.volume * (ratios[ratios.length >> 1] ?? 1) ||
+      recent.reduce((sum, b) => sum + b.volume, 0) / (recent.length || 1);
+    made.set(day, {
+      ...s, close, high: Math.max(s.high, close), low: Math.min(s.low, close), volume: Math.round(volume),
+      ...(official ? {} : { volumeEstimated: true }),
+    });
+  }
+  if (!made.size) return bars;
+  return [...bars.filter((b) => !made.has(dayAt(b.t, meta))), ...made.values()].sort((x, y) => x.t - y.t);
+}
+
+/**
+ * Daily bars of several stocks with no session missing: one request each, and
+ * one more per six of those that lack one. A stock that got no answer to
+ * either request is left out: old numbers are better than a day short.
+ */
+export async function fetchDailyBars(symbols: readonly string[], range = "1y"): Promise<Map<string, YahooBar[]>> {
+  const series = new Map<string, { bars: TimedBar[]; missing: number[]; meta?: YahooChartMeta }>();
+  await Promise.allSettled(symbols.map(async (symbol) => {
+    const resp = await chartRequest(symbol, { range, interval: "1d" });
+    const result = resp.ok ? await chartResult(resp) : undefined;
+    const daily = result && dailySeries(symbol, result);
+    if (daily?.bars.length) series.set(symbol, { ...daily, meta: result?.meta });
+  }));
+
+  const byZone = new Map<string, string[]>();
+  for (const [symbol, { missing, meta }] of series) {
+    const zone = meta?.exchangeTimezoneName ?? symbol;
+    if (missing.length) byZone.set(zone, [...(byZone.get(zone) ?? []), symbol]);
+  }
+  const sessions = new Map<string, Map<number, TimedBar>>();
+  const batches: Promise<void>[] = [];
+  for (const list of byZone.values()) {
+    for (let i = 0; i < list.length; i += SESSION_BATCH) {
+      batches.push(fetchSessions(list.slice(i, i + SESSION_BATCH)).then((got) => {
+        for (const [symbol, s] of got) sessions.set(symbol, s);
+      }));
+    }
+  }
+  await Promise.allSettled(batches);
+
+  const out = new Map<string, YahooBar[]>();
+  for (const [symbol, { bars, missing, meta }] of series) {
+    const found = sessions.get(symbol);
+    if (missing.length && !found) continue;
+    const whole = found ? withSessions(bars, missing, found, meta) : bars;
+    out.set(symbol, whole.map(({ t, ...bar }) => ({ date: new Date(t * 1000).toISOString().slice(0, 10), ...bar })));
+  }
+  return out;
+}
+
+// ── Chart page ───────────────────────────────────────────────────────────────
+
+export interface ChartSeries {
+  name: string;
+  currency: string;
+  /** The exchange's time zone, e.g. "America/New_York". */
+  tz: string;
+  price: number | null;
+  /** The quote's official daily change. */
+  chg_pct: number | null;
+  /** Decimals to show prices with. */
+  dp: number;
+  /** [start (epoch seconds), open, high, low, close, volume], oldest first. */
+  bars: number[][];
+}
+
+// How far back each timeframe goes. Yahoo has 60 days of 30-minute bars.
+// Markets open around the clock (crypto, futures, currencies) have three to
+// five times the bars of a stock; `allDay` keeps them within the Worker's CPU
+// time. With range=max Yahoo answers in quarters whatever the interval, so
+// the long ones ask for dates.
+const CHART_TF: Record<string, { interval: string; range?: string; allDay?: string; years?: number }> = {
+  "30m": { interval: "30m", range: "60d", allDay: "1mo" },
+  "1h":  { interval: "60m", range: "1y", allDay: "3mo" },
+  "1d":  { interval: "1d", range: "5y" },
+  "1w":  { interval: "1wk", years: 20 },
+  "1m":  { interval: "1mo", years: 50 },
+};
+
+/**
+ * Candles for the chart page. `bars` is empty for a symbol Yahoo doesn't
+ * know; null means Yahoo didn't answer.
+ */
+export async function fetchChartSeries(symbol: string, tf: string): Promise<ChartSeries | null> {
+  const { interval, range, allDay, years } = CHART_TF[tf] ?? CHART_TF["1d"];
+  const now = Math.floor(Date.now() / 1000);
+  const span: Record<string, string> = years
+    // Rounded to the hour, so the edge cache can answer a repeat.
+    ? { period1: String(Math.max(0, Math.floor(now / 3600) * 3600 - years * 31_557_600)), period2: String(Math.ceil(now / 3600) * 3600) }
+    : { range: (allDay && ALL_DAY_RE.test(symbol) ? allDay : range) as string };
+  // Weeks and months lack the sessions that the daily series lacks.
+  const [resp, recent] = await Promise.all([
+    chartRequest(symbol, { ...span, interval }),
+    years && !ALL_DAY_RE.test(symbol) ? chartRequest(symbol, { range: "3mo", interval: "1d" }) : null,
+  ]);
+  const result = resp.ok ? await chartResult(resp) : undefined;
+  if (!result && resp.status !== 404) return null;
+
+  const meta = result?.meta ?? {};
+  let bars: TimedBar[] = [];
+  if (result) bars = interval === "1d" ? (await wholeDaily(symbol, result)).bars : timedBars(result, interval);
+  if (recent?.ok) await fillPeriods(symbol, bars, await chartResult(recent), interval);
+  // Weeks and months are stamped with midnight at the exchange, days with the
+  // open. Use the open for all, so a line keeps its bars across timeframes.
+  if (years) {
+    const offset = meta.gmtoffset ?? 0;
+    const timeOfDay = (t: number) => (((t + offset) % 86400) + 86400) % 86400;
+    const open = timeOfDay(meta.currentTradingPeriod?.regular?.start ?? -offset);
+    for (const b of bars) {
+      const at = timeOfDay(b.t);
+      // 1:00 and 23:00 are midnights from the other side of a clock change;
+      // any other time is a quote that got a bar of its own.
+      b.t += (at === 0 || at === 3600 || at === 82800 ? 0 : -at) + open;
+    }
+  }
+
+  // Yahoo's hint is too short for coins worth tiny fractions of a dollar:
+  // show at least four digits of the price itself.
+  const last = meta.regularMarketPrice ?? bars[bars.length - 1]?.close ?? 1;
+  const dp = Math.min(10, Math.max(0, meta.priceHint ?? 2, last > 0 && last < 1 ? Math.ceil(-Math.log10(last)) + 3 : 0));
+  const scale = 10 ** Math.max(4, dp + 1);
+  const round = (v: number) => Math.round(v * scale) / scale;
+  return {
+    name: (meta.longName || meta.shortName || "").replace(/\s+/g, " ").trim(),
+    currency: meta.currency ?? "",
+    tz: meta.exchangeTimezoneName ?? "UTC",
+    price: meta.regularMarketPrice ?? null,
+    chg_pct: meta.regularMarketChangePercent ?? null,
+    dp,
+    // Some old bars have an open or close outside their range.
+    bars: bars.map((b) => [
+      b.t, round(b.open), round(Math.max(b.high, b.open, b.close)), round(Math.min(b.low, b.open, b.close)),
+      round(b.close), b.volume,
+    ]),
+  };
+}
+
+/** One symbol's daily bars with the sessions Yahoo left out, and which days those were. */
+async function wholeDaily(symbol: string, result: YahooChartResult): Promise<{ bars: TimedBar[]; missing: number[] }> {
+  const { bars, missing } = dailySeries(symbol, result);
+  const sessions = missing.length ? (await fetchSessions([symbol]).catch(() => null))?.get(symbol) : null;
+  return sessions ? { bars: withSessions(bars, missing, sessions, result.meta), missing } : { bars, missing: [] };
+}
+
+/** Adds up the weeks or months again that lack a session, from three months of daily bars. */
+async function fillPeriods(symbol: string, bars: TimedBar[], recent: YahooChartResult | undefined, interval: string): Promise<void> {
+  if (!recent || !bars.length) return;
+  const { bars: daily, missing } = await wholeDaily(symbol, recent);
+  const period = (t: number) => interval === "1mo" ? monthAt(t, recent.meta) : Math.floor((dayAt(t, recent.meta) + 3) / 7);   // Monday to Sunday
+  const lacking = new Set(daily.filter((b) => missing.includes(dayAt(b.t, recent.meta))).map((b) => period(b.t)));
+  if (!lacking.size) return;
+  for (const [key, sum] of combine(daily, period)) {
+    if (!lacking.has(key)) continue;
+    const i = bars.findIndex((b) => period(b.t + 3600) === key);
+    if (i < 0) bars.push(sum); else bars[i] = { ...sum, t: bars[i].t };
   }
 }

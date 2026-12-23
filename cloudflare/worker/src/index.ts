@@ -27,10 +27,10 @@ import { sbDeleteUser, sbSelect, supabaseAdminConfigured } from "./lib/supabase"
 import { computeSignals } from "./lib/signals";
 import { REGIME_SERIES_ID, getRegime, readRegimeSnapshot, refreshRegimeSnapshot } from "./lib/regime-store";
 import {
-  fetchIndexDaily, fetchIndexSessions, fetchYahooChart, fetchYahooOHLCV, fetchYahooNews, fetchYahooSpark,
+  fetchChartSeries, fetchDailyBars, fetchIndexDaily, fetchIndexSessions, fetchYahooChart, fetchYahooOHLCV, fetchYahooNews, fetchYahooSpark,
 } from "./lib/yahoo";
 import type { IndexSessions, YahooBar, YahooChartPoint } from "./lib/yahoo";
-import { ASSET_RE, assetLabel, resolveSymbol, searchSymbols, verifySymbol } from "./lib/symbols";
+import { ASSET_RE, assetLabel, cleanAssetName, resolveSymbol, searchSymbols, verifySymbol } from "./lib/symbols";
 import type { SymbolKind, SymbolMatch } from "./lib/symbols";
 import { computeMetrics, ema } from "./lib/analysis";
 import type { MetricsContext, ScreenMeta } from "./lib/analysis";
@@ -47,7 +47,7 @@ import { startScanIfBehind } from "./lib/scan-dispatch";
 import { fetchStooqDailyCloses, fetchStooqQuote } from "./lib/stooq";
 import { fetchCompanyNews, fetchGeneralNews, newsTickerForYahooSymbol } from "./lib/finnhub";
 import { DAILY_SOURCES, fetchAllProviders } from "./lib/fetchers";
-import { countSubrequests } from "./lib/subrequests";
+import { countSubrequests, requestsSoFar } from "./lib/subrequests";
 import { fetchNdxBreadth, fetchSp500Breadth } from "./lib/breadth";
 import { WORLD_INDICES, getIndexMeta, mergeWorldQuotes } from "./lib/world";
 import type { WorldIndex, WorldQuote } from "./lib/world";
@@ -234,7 +234,7 @@ const MARKET_ROW_FALLBACKS = 3;  // per-symbol chart calls allowed when spark sk
 async function buildMarketRows(items: MarketItem[]): Promise<Record<string, unknown>[]> {
   let series = new Map<string, YahooChartPoint[]>();
   try {
-    series = await fetchYahooSpark(items.map((i) => i.yahoo), "1y", "1d");
+    series = await fetchYahooSpark(items.map((i) => i.yahoo), "1y", "1d", true);
   } catch (e) {
     console.error("buildMarketRows: spark failed", e);
   }
@@ -325,8 +325,7 @@ async function seedDefaultWatchlistIfEmpty(env: Env): Promise<boolean> {
 // Generic trend read on SPY & QQQ (price vs 21 EMA, 8/21/50 EMA stack) — the
 // "is this a friendly environment?" gauge at the top of the page. No
 // proprietary methodology text is reproduced.
-async function buildMarketTiming(yahooSym: string, name: string) {
-  const bars = await fetchYahooOHLCV(yahooSym, "1y", "1d");
+function buildMarketTiming(yahooSym: string, name: string, bars: YahooBar[] = []) {
   if (bars.length < 60) return { symbol: yahooSym, name, ok: false } as Record<string, unknown>;
   const closes = bars.map((b) => b.close);
   const e8 = ema(closes, 8);
@@ -362,19 +361,28 @@ async function buildMarketTiming(yahooSym: string, name: string) {
 }
 
 // ── Watchlist metric builder (page 05) ───────────────────────────────────────
-// Pull ~2y of daily OHLCV from Yahoo for a single symbol and run the analysis
-// library over it. Returns null on a hard fetch failure.
-async function scoreSymbol(symbol: string, name: string | null, wctx: WatchContext) {
-  const yahooSym = symbol; // watchlist symbols are stored as plain Yahoo tickers
-  const bars = await fetchYahooOHLCV(yahooSym, "2y", "1d");
-  if (!bars.length) return null;
-  const complete = lastBarComplete(bars);
-  const m = computeMetrics(symbol, bars, metricsContext(wctx, symbol, complete));
-  return { metrics: { ...m, name: name ?? symbol }, bars, complete };
-}
+type ScoredSymbol = { metrics: WatchMetrics & { name: string }; bars: YahooBar[]; complete: boolean };
 
-async function buildWatchMetrics(symbol: string, name: string | null, wctx: WatchContext) {
-  return (await scoreSymbol(symbol, name, wctx))?.metrics ?? null;
+// Pull ~2y of daily OHLCV from Yahoo for some symbols (watchlist symbols are
+// stored as plain Yahoo tickers) and run the analysis library over them.
+// Symbols Yahoo gave nothing for are left out.
+async function scoreSymbols(
+  entries: Array<{ symbol: string; name: string | null }>, wctx: WatchContext,
+): Promise<ScoredSymbol[]> {
+  const all = await fetchDailyBars(entries.map((e) => e.symbol), "2y");
+  const out: ScoredSymbol[] = [];
+  for (const { symbol, name } of entries) {
+    const bars = all.get(symbol);
+    if (!bars) continue;
+    const complete = lastBarComplete(bars);
+    try {
+      const m = computeMetrics(symbol, bars, metricsContext(wctx, symbol, complete));
+      out.push({ metrics: { ...m, name: name ?? symbol }, bars, complete });
+    } catch (e) {
+      console.error("scoring failed", symbol, e);   // one odd history must not stop the rest
+    }
+  }
+  return out;
 }
 
 // What the watchlist scoring needs besides the stock's own bars: the regime
@@ -480,14 +488,10 @@ async function scoreWatchlist(
   const targets = personal ? needs.slice(0, MAX_SCORED_PER_REQUEST) : needs;
   if (targets.length) {
     const wctx = await loadWatchContext(env);
-    const settled = await Promise.allSettled(targets.map((w) => buildWatchMetrics(w.symbol, w.name, wctx)));
     const writes: Array<{ symbol: string; focus_score: number; payload: unknown }> = [];
-    for (let i = 0; i < settled.length; i++) {
-      const r = settled[i];
-      if (r.status === "fulfilled" && r.value) {
-        map[targets[i].symbol] = r.value;
-        writes.push({ symbol: targets[i].symbol, focus_score: r.value.focus_score ?? 0, payload: r.value });
-      }
+    for (const { metrics } of await scoreSymbols(targets, wctx)) {
+      map[metrics.symbol] = metrics;
+      writes.push({ symbol: metrics.symbol, focus_score: metrics.focus_score ?? 0, payload: metrics });
     }
     if (writes.length) {
       ctx.waitUntil(upsertWatchlistMetrics(env.DB, writes));
@@ -519,12 +523,17 @@ async function scoreWatchlist(
 }
 
 // Default-watchlist pacing for the */30 cron. Each symbol costs one Yahoo
-// chart request (OHLCV has no batch endpoint), so a run refreshes at most
-// WATCHLIST_REFRESH_MAX symbols, stalest first, and a longer list simply
-// takes more than one run. Daily bars only move while the US market is open;
-// outside that window each symbol is refreshed every 6 hours, which keeps the
-// cached rows well under the 24 hours /api/watchlist accepts.
+// chart request (OHLCV has no batch endpoint), plus one per six symbols while
+// Yahoo lacks a session, so a run refreshes at most WATCHLIST_REFRESH_MAX
+// symbols (fewer when the sources before them used up more of the 50 requests),
+// stalest first, and a longer list simply takes more than one run.
+// Daily bars only move while the US market is open; outside that window each
+// symbol is refreshed every 6 hours, which keeps the cached rows well under
+// the 24 hours /api/watchlist accepts.
 const WATCHLIST_REFRESH_MAX = 20;
+const REQUESTS_KEPT_FREE = 10;   // for signals on symbols off the list (4) and push alerts
+const watchlistBudget = () =>
+  Math.max(5, Math.min(WATCHLIST_REFRESH_MAX, Math.floor(((50 - REQUESTS_KEPT_FREE - requestsSoFar()) * 6) / 7)));
 const WATCHLIST_MIN_AGE_OPEN_SEC = 25 * 60;
 const WATCHLIST_MIN_AGE_CLOSED_SEC = 6 * 3600;
 
@@ -556,18 +565,8 @@ async function refreshWatchlistMetrics(
       .slice(0, pace.max);
   }
   const wctx = await loadWatchContext(env);
-  const settled = await Promise.allSettled(
-    targets.map((w) => scoreSymbol(w.symbol, w.name, wctx)),
-  );
-  const out: Array<{ symbol: string; focus_score: number; payload: unknown }> = [];
-  const scored: Array<{ metrics: WatchMetrics; bars: YahooBar[]; complete: boolean }> = [];
-  for (let i = 0; i < settled.length; i++) {
-    const r = settled[i];
-    if (r.status === "fulfilled" && r.value) {
-      out.push({ symbol: targets[i].symbol, focus_score: r.value.metrics.focus_score ?? 0, payload: r.value.metrics });
-      scored.push(r.value);
-    }
-  }
+  const scored = await scoreSymbols(targets, wctx);
+  const out = scored.map(({ metrics }) => ({ symbol: metrics.symbol, focus_score: metrics.focus_score ?? 0, payload: metrics }));
   if (out.length) await upsertWatchlistMetrics(env.DB, out);
   let logged: { added: number; graded: number; buyPoints: BuyPointAlert[] } = { added: 0, graded: 0, buyPoints: [] };
   if (pace && scored.length) {
@@ -603,10 +602,9 @@ async function logAndGradeSignals(
   // here, a few per run, so they still reach a result.
   const orphans = [...new Set(active.filter((a) => a.source !== "scan").map((a) => a.symbol))]
     .filter((sym) => !watchlist.has(sym) && !bySymbol.has(sym)).slice(0, ORPHAN_GRADES_PER_RUN);
-  await Promise.all(orphans.map(async (sym) => {
-    const bars = await fetchYahooOHLCV(sym, "2y", "1d").catch(() => [] as YahooBar[]);
-    if (bars.length) bySymbol.set(sym, { bars, complete: lastBarComplete(bars) });
-  }));
+  if (orphans.length) {
+    for (const [sym, bars] of await fetchDailyBars(orphans, "2y")) bySymbol.set(sym, { bars, complete: lastBarComplete(bars) });
+  }
   const changed: SignalRow[] = [];
   for (const sig of active) {
     if (sig.source === "scan") continue;
@@ -623,6 +621,9 @@ async function logAndGradeSignals(
   const fresh: SignalRow[] = [];
   for (const x of scored) {
     if (stillActive.has(x.metrics.symbol)) continue;
+    // The run after a session's close logs its setups. One rebuilt since then
+    // has an estimated volume: nothing new is logged from it.
+    if (x.bars[x.bars.length - (x.complete ? 1 : 2)]?.volumeEstimated) continue;
     for (const sig of signalsFromMetrics(x.metrics, x.bars, x.complete).slice(0, 1)) {
       fresh.push(gradeSignal(sig, x.bars, x.complete));
     }
@@ -942,8 +943,10 @@ export default {
       const q = (url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 40);
       if (!q) return json({ q, results: [] });
       if (!allowSymbolSearch(request)) return err("Too many searches, slow down a little", 429);
-      // kind=assets: crypto and futures for the Futures & Crypto table.
-      const kind: SymbolKind = url.searchParams.get("kind") === "assets" ? "assets" : "stocks";
+      // kind=assets: crypto and futures for the Futures & Crypto table;
+      // kind=all: anything with a chart, for the search box in the header.
+      const asked = url.searchParams.get("kind");
+      const kind: SymbolKind = asked === "assets" || asked === "all" ? asked : "stocks";
       const results = await searchSymbols(q, 8, kind);
       const resolve = url.searchParams.get("resolve") === "1";
       if (results === null && !resolve) return err("Symbol search is unavailable right now", 502);
@@ -1293,8 +1296,9 @@ export default {
         );
         // Pre-warm metrics so the row shows up populated.
         ctx.waitUntil((async () => {
-          const m = await buildWatchMetrics(sym, name, await loadWatchContext(env));
-          if (m) await upsertWatchlistMetrics(env.DB, [{ symbol: sym, focus_score: m.focus_score ?? 0, payload: m }]);
+          for (const { metrics: m } of await scoreSymbols([{ symbol: sym, name }], await loadWatchContext(env))) {
+            await upsertWatchlistMetrics(env.DB, [{ symbol: sym, focus_score: m.focus_score ?? 0, payload: m }]);
+          }
         })());
         return json({ ok: true, symbol: sym });
       }
@@ -1380,12 +1384,9 @@ export default {
     // ── /api/market-timing ──────────────────────────────────────────────────
     // SPY + QQQ trend gauge shown at the top of page 05.
     if (pathname === "/api/market-timing" && request.method === "GET") {
-      const settled = await Promise.allSettled([
-        buildMarketTiming("SPY", "S&P 500 · SPY"),
-        buildMarketTiming("QQQ", "Nasdaq 100 · QQQ"),
-        buildMarketTiming("DIA", "Dow 30 · DIA"),
-      ]);
-      const rows = settled.map((r) => (r.status === "fulfilled" ? r.value : { ok: false }));
+      const tiles = [["SPY", "S&P 500 · SPY"], ["QQQ", "Nasdaq 100 · QQQ"], ["DIA", "Dow 30 · DIA"]];
+      const bars = await fetchDailyBars(tiles.map(([symbol]) => symbol), "1y");
+      const rows = tiles.map(([symbol, name]) => buildMarketTiming(symbol, name, bars.get(symbol)));
       return json({ rows, as_of_utc: new Date().toISOString() });
     }
 
@@ -1453,7 +1454,10 @@ export default {
       };
       const preset = TF[tf] || TF.d1y;
 
-      const bars = await fetchYahooOHLCV(symbol, preset.range, preset.interval);
+      // A chart a day short is still better than none.
+      const daily = async (range: string) =>
+        (await fetchDailyBars([symbol], range)).get(symbol) ?? fetchYahooOHLCV(symbol, range, "1d");
+      const bars = preset.interval === "1d" ? await daily(preset.range) : await fetchYahooOHLCV(symbol, preset.range, preset.interval);
       if (!bars.length) return json({ symbol, tf, interval: preset.interval, bars: [], metrics: null });
 
       const closes = bars.map((b) => b.close);
@@ -1464,7 +1468,7 @@ export default {
       // Metrics (ADR/ATR/RSI/patterns/stops) are ALWAYS computed on daily bars
       // over a 2y window, regardless of the chart timeframe, so the swing plan
       // stays consistent when the user flips to weekly / intraday views.
-      const [dailyBars, wctx] = await Promise.all([fetchYahooOHLCV(symbol, "2y", "1d"), loadWatchContext(env)]);
+      const [dailyBars, wctx] = await Promise.all([daily("2y"), loadWatchContext(env)]);
       const scored = dailyBars.length ? dailyBars : bars;
       const metrics = computeMetrics(symbol, scored, metricsContext(wctx, symbol, lastBarComplete(scored)));
 
@@ -1475,6 +1479,30 @@ export default {
           ema8: e8[i], ema21: e21[i], ema50: e50[i],
         })),
         metrics,
+      });
+    }
+
+    // ── /api/bars ───────────────────────────────────────────────────────────
+    // Candles for the chart page: raw Yahoo symbol (NVDA, ^GSPC, BTC-USD,
+    // ES=F), tf = 30m, 1h, 1d, 1w or 1m. No database; one to three Yahoo
+    // requests (weeks and months check the daily bars for missing sessions).
+    if (pathname === "/api/bars" && request.method === "GET") {
+      const symbol = (url.searchParams.get("symbol") || "").trim().toUpperCase();
+      if (!/^[A-Z0-9^][A-Z0-9.=^-]{0,14}$/.test(symbol)) return err("Unknown symbol");
+      const tf = url.searchParams.get("tf") || "1d";
+      const index = WORLD_INDICES.find((m) => m.yahoo === symbol);
+      const isIndex = Boolean(index) || symbol.startsWith("^");
+      const series = await fetchChartSeries(symbol, tf).catch((e) => {
+        console.error("/api/bars failed", symbol, tf, e);
+        return null;
+      });
+      if (!series) return err("Prices are unavailable right now", 502);
+      // label: what the site calls it ("S&P 500", "VIX", "NVDA", "BTC").
+      const asset = symbol.endsWith("=F") ? "FUTURE" : symbol.endsWith("-USD") ? "CRYPTOCURRENCY" : null;
+      return json({
+        symbol, tf, index: isIndex, ...series,
+        name: index?.name ?? (asset ? cleanAssetName(series.name, asset) : series.name),
+        label: index?.name ?? symbol.replace(/^\^|-USD$|=[FX]$/g, ""),
       });
     }
 
@@ -1637,7 +1665,7 @@ export default {
         try {
           const open = usMarketWindowOpen();
           const r = await refreshWatchlistMetrics(env, {
-            max: WATCHLIST_REFRESH_MAX,
+            max: watchlistBudget(),
             minAgeSec: open ? WATCHLIST_MIN_AGE_OPEN_SEC : WATCHLIST_MIN_AGE_CLOSED_SEC,
           });
           console.log(`scheduled: watchlist wrote=${r.wrote}/${r.due} of ${r.total} (${open ? "market open" : "market closed"}) signals +${r.added} graded=${r.graded} buy-point alerts: ${r.alerts} (+${Date.now() - t0}ms)`);

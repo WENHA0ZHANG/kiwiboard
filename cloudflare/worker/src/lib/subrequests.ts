@@ -32,3 +32,6 @@ export async function countSubrequests<T>(fn: () => Promise<T>): Promise<{ resul
   const result = await store.run(counter, fn);
   return { result, requests: ok ? counter.n : null };
 }
+
+/** The fetch() calls of the current countSubrequests() run up to now (0 outside one). */
+export const requestsSoFar = () => store.getStore()?.n ?? 0;
