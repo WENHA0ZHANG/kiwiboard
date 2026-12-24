@@ -51,6 +51,9 @@ import { countSubrequests, requestsSoFar } from "./lib/subrequests";
 import { fetchNdxBreadth, fetchSp500Breadth } from "./lib/breadth";
 import { WORLD_INDICES, getIndexMeta, mergeWorldQuotes } from "./lib/world";
 import type { WorldIndex, WorldQuote } from "./lib/world";
+import { upcomingEarnings } from "./lib/earnings";
+import { newestStories } from "./lib/list-news";
+import { periodChanges } from "./lib/periods";
 
 // ── CORS helpers ─────────────────────────────────────────────────────────────
 // The SPA is served from Pages while the API lives on workers.dev, so every
@@ -85,7 +88,7 @@ function err(msg: string, status = 400): Response {
 }
 
 // ── Indicator metadata ────────────────────────────────────────────────────────
-// Key Indicators names: short enough for one line beside Regime Drivers.
+// Key Indicators names, short enough for one line.
 const INDICATOR_NAMES: Record<string, string> = {
   us_high_yield_spread:    "US High Yield Spread (OAS)",
   cnn_fear_greed_index:    "Fear & Greed Index",
@@ -166,32 +169,15 @@ const DYNAMIC_TOP: Partial<Record<string, (v: number[], i: number) => number | n
 };
 
 // ── Default market symbols ────────────────────────────────────────────────────
-// Rows of the News tab's two tables. Stock indexes aren't here: the Market
-// tab's cards and the Global map both read /api/world-indices.
-// `name` is the display label the SPA uses in the market tables — keep it
-// stable even when Yahoo's own ticker looks different (e.g. GC=F vs XAU,
-// BTC-USD vs BTC). Previously we wrote `name: yahooSym` into D1 which caused
-// the Reload button to "rename" rows to their Yahoo slugs.
+// Rows Futures & Crypto on the Global tab starts with.
+// `name` is the display label the SPA uses in the table — keep it stable even
+// when Yahoo's own ticker looks different (e.g. GC=F vs XAU, BTC-USD vs BTC).
+// Previously we wrote `name: yahooSym` into D1 which caused the Reload button
+// to "rename" rows to their Yahoo slugs.
 const DEFAULT_ITEMS: Array<{ symbol: string; yahoo: string; name: string }> = [
   { symbol: "btc.v",    yahoo: "BTC-USD", name: "BTC"   },
   { symbol: "xauusd",   yahoo: "GC=F",    name: "XAU"   },
   { symbol: "xagusd",   yahoo: "SI=F",    name: "XAG"   },
-  { symbol: "nvo.us",   yahoo: "NVO",     name: "NVO"   },
-  { symbol: "aapl.us",  yahoo: "AAPL",    name: "AAPL"  },
-  { symbol: "goog.us",  yahoo: "GOOG",    name: "GOOG"  },
-  { symbol: "nvda.us",  yahoo: "NVDA",    name: "NVDA"  },
-  { symbol: "tsla.us",  yahoo: "TSLA",    name: "TSLA"  },
-  { symbol: "meta.us",  yahoo: "META",    name: "META"  },
-  { symbol: "msft.us",  yahoo: "MSFT",    name: "MSFT"  },
-  { symbol: "hood.us",  yahoo: "HOOD",    name: "HOOD"  },
-  { symbol: "mu.us",    yahoo: "MU",      name: "MU"    },
-  { symbol: "brk-b.us", yahoo: "BRK-B",   name: "BRK-B" },
-  { symbol: "rklb.us",  yahoo: "RKLB",    name: "RKLB"  },
-  { symbol: "amzn.us",  yahoo: "AMZN",    name: "AMZN"  },
-  { symbol: "ko.us",    yahoo: "KO",      name: "KO"    },
-  { symbol: "zeta.us",  yahoo: "ZETA",    name: "ZETA"  },
-  { symbol: "q.us",     yahoo: "Q",       name: "Q"     },
-  { symbol: "sols.us",  yahoo: "SOLS",    name: "SOLS"  },
 ];
 
 function friendlyNameForSymbol(symbol: string): string {
@@ -213,21 +199,12 @@ function toYahooSymbol(raw: string): string | null {
   return s.toUpperCase();
 }
 
-function normalizeStockSymbol(raw: string): string | null {
-  let s = (raw || "").trim().toUpperCase().replace(/\s+/g, "");
-  if (!s) return null;
-  if (s.endsWith(".US")) s = s.slice(0, -3);
-  s = s.replace(/\./g, "-");
-  if (!/^[A-Z0-9-]+$/.test(s)) return null;
-  return `${s}.US`;
-}
-
 // ── Market overview: fetch from Yahoo ────────────────────────────────────────
 type MarketItem = { symbol: string; yahoo: string; name: string };
 const MARKET_ROW_FALLBACKS = 3;  // per-symbol chart calls allowed when spark skips a symbol
 
 /**
- * Rows for many symbols with one spark request per 20 symbols (the 19
+ * Rows for many symbols with one spark request per 20 symbols (the three
  * defaults take one). A symbol spark leaves out is retried with its own chart
  * request, up to MARKET_ROW_FALLBACKS of them.
  */
@@ -267,23 +244,9 @@ async function buildMarketRow(
 
 function marketRowFromPoints(item: MarketItem, points: YahooChartPoint[]): Record<string, unknown> | null {
   if (!points.length) return null;
-  const latest = points[points.length - 1];
-  const close = latest.close;
-
-  const w = points.length > 5  ? points[points.length - 6].close  : null;
-  const m = points.length > 21 ? points[points.length - 22].close : null;
-  const q = points.length > 63 ? points[points.length - 64].close : null;
-  // 1Y % vs oldest bar in Yahoo's `range=1y` window (≈ 252 trading days).
-  // Yahoo often returns 251 daily bars for US equities (^GSPC etc.), so a
-  // threshold of 252 would permanently blank the 1Y column — `points[0]` is
-  // always the window anchor for this fetch.
-  const y = points.length >= 2 ? points[0].close : null;
-
-  const pct = (prev: number | null) => prev ? Math.round((close / prev - 1) * 10000) / 100 : null;
+  const { date, close } = points[points.length - 1];
   return {
-    symbol: item.symbol, name: item.name, as_of: latest.date, close,
-    chg_1w_pct: pct(w), chg_1m_pct: pct(m),
-    chg_3m_pct: pct(q), chg_1y_pct: pct(y),
+    symbol: item.symbol, name: item.name, as_of: date, close, ...periodChanges(points, date, close),
     source_url: `https://finance.yahoo.com/quote/${encodeURIComponent(item.yahoo)}`,
   };
 }
@@ -461,6 +424,14 @@ function allowSymbolSearch(request: Request): boolean {
   return e.n <= 60;
 }
 const MAX_PERSONAL_SYMBOLS = 100;   // matches the per-list cap in Supabase
+const MARKET_NEWS_COUNT = 8;        // Market Headlines on the News page
+
+/** The tickers of a watchlist passed as ?symbols=A,B,C. */
+function symbolList(url: URL): string[] {
+  return [...new Set(
+    (url.searchParams.get("symbols") ?? "").split(",").map((s) => s.trim().toUpperCase()).filter((s) => WATCH_SYMBOL_RE.test(s)),
+  )].slice(0, MAX_PERSONAL_SYMBOLS);
+}
 const MAX_SCORED_PER_REQUEST = 12;  // keeps one request inside the CPU budget
 const PERSONAL_STALE_SECONDS = 30 * 60;
 
@@ -667,6 +638,34 @@ async function loadWorldQuotes(env: Env, ctx: ExecutionContext, force: boolean):
   ctx.waitUntil(writeJsonKv(env, WORLD_QUOTES_KEY, fresh)
     .catch((e) => console.error("world-indices: D1 write failed", e)));
   return fresh;
+}
+
+// The daily closes the changes over a week, a month and a year are counted
+// from, for the index list on the Global tab: one request for all of them
+// every six hours.
+const WORLD_CLOSES_KEY = "world:closes";
+const WORLD_CLOSES_FRESH_MS = 6 * 3600_000;
+type WorldCloses = { fetched_at: number; closes: Record<string, YahooChartPoint[]> };
+
+async function loadWorldCloses(env: Env, ctx: ExecutionContext): Promise<WorldCloses["closes"]> {
+  const kv = await readJsonKv<WorldCloses>(env, WORLD_CLOSES_KEY).catch(() => ({} as Partial<WorldCloses>));
+  if (kv.closes && Date.now() - (kv.fetched_at ?? 0) < WORLD_CLOSES_FRESH_MS) return kv.closes;
+  const refresh = async () => {
+    const series = await fetchYahooSpark(WORLD_INDICES.map((m) => m.yahoo), "1y", "1d", true);
+    const closes = { ...kv.closes };
+    const ago = (days: number) => new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+    for (const meta of WORLD_INDICES) {
+      const points = series.get(meta.yahoo);
+      // Only the days a week, a month and a year back are looked up in.
+      if (points) closes[meta.stooq] = points.filter((p) => p.date > ago(45) || p.date < ago(350));
+    }
+    if (series.size) await writeJsonKv(env, WORLD_CLOSES_KEY, { fetched_at: Date.now(), closes });
+    return closes;
+  };
+  const work = refresh().catch((e) => { console.error("world-indices: closes failed", e); return kv.closes ?? {}; });
+  if (!kv.closes) return work;
+  ctx.waitUntil(work);
+  return kv.closes;
 }
 
 /** The day's headlines for a US index (cached an hour in D1), for the map's tooltip. */
@@ -965,9 +964,8 @@ export default {
     }
 
     // ── /api/market-overview ─────────────────────────────────────────────────
+    // The Futures & Crypto rows on the Global tab.
     if (pathname === "/api/market-overview" && request.method === "GET") {
-      const rawSymbols = url.searchParams.get("symbols") ?? "";
-      const extraSymbols = rawSymbols.split(",").map((s) => s.trim()).filter(Boolean);
       const force = url.searchParams.get("refresh") === "1";
 
       // Build the list of symbols to fetch. Each entry is
@@ -975,13 +973,6 @@ export default {
       const symbolPlan = new Map<string, { yahoo: string; name: string }>();
       for (const item of DEFAULT_ITEMS) {
         symbolPlan.set(item.symbol, { yahoo: item.yahoo, name: item.name });
-      }
-      for (const raw of extraSymbols) {
-        const norm = normalizeStockSymbol(raw);
-        if (norm) {
-          const yahoo = norm.slice(0, -3);
-          symbolPlan.set(norm.toLowerCase(), { yahoo, name: yahoo });
-        }
       }
       // Crypto / futures added in the Futures & Crypto table, as Yahoo
       // symbols (ETH-USD, CL=F). Defaults already cover BTC, gold, silver.
@@ -1125,8 +1116,9 @@ export default {
 
     // ── /api/world-indices ───────────────────────────────────────────────────
     if (pathname === "/api/world-indices" && request.method === "GET") {
-      const [{ fetched_at, quotes }, headlines] = await Promise.all([
+      const [{ fetched_at, quotes }, closes, headlines] = await Promise.all([
         loadWorldQuotes(env, ctx, url.searchParams.get("refresh") === "1"),
+        loadWorldCloses(env, ctx),
         Promise.all(WORLD_INDICES.map((meta) => worldHeadlines(env, ctx, meta).catch(() => [] as unknown[]))),
       ]);
       const rows = WORLD_INDICES.map((meta, i) => {
@@ -1135,6 +1127,7 @@ export default {
           stooq: meta.stooq, yahoo: meta.yahoo, name: meta.name,
           country: meta.country, iso: meta.iso, lat: meta.lat, lng: meta.lng,
           close: q?.close ?? null, as_of: q?.as_of ?? null, chg_1d_pct: q?.chg_1d_pct ?? null,
+          ...(q ? periodChanges(closes[meta.stooq] ?? [], q.as_of, q.close) : {}),
           ok: Boolean(q), is_sample: !q,
           // The tooltip shows three titles with their source.
           headlines: (headlines[i] as Array<{ title?: string; source?: string }>).slice(0, 3)
@@ -1262,14 +1255,10 @@ export default {
     if (pathname === "/api/watchlist") {
       if (request.method === "GET") {
         const force = url.searchParams.get("refresh") === "1" && (await allowWatchlistRefresh(request, env));
-        const symParam = url.searchParams.get("symbols");
-        if (symParam !== null) {
+        if (url.searchParams.has("symbols")) {
           // A signed-in user's personal list: the browser reads it from
           // Supabase and only asks us to score the symbols (no identity needed).
-          const syms = [...new Set(
-            symParam.split(",").map((s) => s.trim().toUpperCase()).filter((s) => WATCH_SYMBOL_RE.test(s)),
-          )].slice(0, MAX_PERSONAL_SYMBOLS);
-          const entries: WatchlistRow[] = syms.map((symbol) => ({ symbol, name: null, note: null, added_at: "" }));
+          const entries: WatchlistRow[] = symbolList(url).map((symbol) => ({ symbol, name: null, note: null, added_at: "" }));
           return json(await scoreWatchlist(env, ctx, entries, force, true));
         }
         await seedDefaultWatchlistIfEmpty(env);
@@ -1396,12 +1385,12 @@ export default {
     // is unavailable the headlines are fetched live.
     if (pathname === "/api/market-news" && request.method === "GET") {
       const todayStr = new Date().toISOString().slice(0, 10);
-      const cached = await getNewsCacheEntry(env.DB, "market:general:v2", todayStr, 1800).catch(() => null);
+      const cached = await getNewsCacheEntry(env.DB, "market:general:v3", todayStr, 1800).catch(() => null);
       if (cached && cached.length) return json({ articles: cached, news_enabled: true });
 
       let articles: unknown[] = [];
       if (env.FINNHUB_KEY) {
-        articles = await fetchGeneralNews("general", env.FINNHUB_KEY);
+        articles = await fetchGeneralNews("general", env.FINNHUB_KEY, MARKET_NEWS_COUNT);
       }
       if (!articles.length) {
         // Aggregate broad-market headlines across a few index queries, then
@@ -1424,13 +1413,27 @@ export default {
           }
         }
         merged.sort((x, y) => (y.ts || 0) - (x.ts || 0));
-        articles = merged.slice(0, 14);
+        articles = merged.slice(0, MARKET_NEWS_COUNT);
       }
       if (articles.length) {
-        ctx.waitUntil(upsertNewsCache(env.DB, "market:general:v2", todayStr, articles)
+        ctx.waitUntil(upsertNewsCache(env.DB, "market:general:v3", todayStr, articles)
           .catch((e) => console.error("market-news: cache write failed", e)));
       }
       return json({ articles, news_enabled: true });
+    }
+
+    // ── /api/list-news?symbols= ─────────────────────────────────────────────
+    // The newest story on each stock of the visitor's watchlist (News page).
+    if (pathname === "/api/list-news" && request.method === "GET") {
+      return json(await newestStories(env.DB, symbolList(url), (work) => ctx.waitUntil(work)));
+    }
+
+    // ── /api/earnings?symbols= ──────────────────────────────────────────────
+    // Reports of the next six weeks: the watchlist's and the index members'.
+    if (pathname === "/api/earnings" && request.method === "GET") {
+      const today = nyClock().date;
+      if (!env.FINNHUB_KEY) return json({ today, rows: [], pending: 0 });
+      return json({ today, ...await upcomingEarnings(env.DB, env.FINNHUB_KEY, symbolList(url), today, (work) => ctx.waitUntil(work)) });
     }
 
     // ── /api/stock-analysis ─────────────────────────────────────────────────
@@ -1483,8 +1486,9 @@ export default {
     }
 
     // ── /api/bars ───────────────────────────────────────────────────────────
-    // Candles for the chart page: raw Yahoo symbol (NVDA, ^GSPC, BTC-USD,
-    // ES=F), tf = 30m, 1h, 1d, 1w or 1m. No database; one to three Yahoo
+    // Candles for the stock charts: raw Yahoo symbol (NVDA, ^GSPC, BTC-USD,
+    // ES=F), tf = 5m, 15m, 30m, 1h, 1d, 1w or 1m; the page adds up the other
+    // periods from these. No database; one to three Yahoo
     // requests (weeks and months check the daily bars for missing sessions).
     if (pathname === "/api/bars" && request.method === "GET") {
       const symbol = (url.searchParams.get("symbol") || "").trim().toUpperCase();
@@ -1644,12 +1648,12 @@ export default {
           console.error("scheduled: regime / alert failed", e);
         }
 
-        // 3) Refresh the market_overview cache (Futures & Crypto / Stocks).
+        // 3) Refresh the market_overview cache (Futures & Crypto).
         //    Without this, /api/market-overview keeps returning the
         //    first-ever snapshot — the endpoint only re-fetches *missing*
         //    symbols, so rows never age forward until a user hits Reload.
         try {
-          const fresh = await buildMarketRows(DEFAULT_ITEMS);   // 1 request for the 19 rows
+          const fresh = await buildMarketRows(DEFAULT_ITEMS);   // 1 request
           if (fresh.length) await upsertMarketOverviewRows(env.DB, fresh);
           console.log(
             `scheduled: market_overview wrote=${fresh.length} ` +

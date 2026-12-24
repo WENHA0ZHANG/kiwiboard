@@ -255,6 +255,31 @@ export async function getNewsCacheEntry(
   }
 }
 
+/** Payloads kept under as_of "latest" (one row a key, overwritten), with when they were fetched. */
+export async function readNewsCache<T>(db: D1Database, keys: string[]): Promise<Map<string, { at: number; payload: T }>> {
+  const out = new Map<string, { at: number; payload: T }>();
+  if (!keys.length) return out;
+  const { results } = await db
+    .prepare(`SELECT cache_key, payload_json, fetched_at FROM news_cache WHERE as_of='latest' AND cache_key IN (${keys.map(() => "?").join(",")})`)
+    .bind(...keys)
+    .all<{ cache_key: string; payload_json: string; fetched_at: string }>();
+  for (const r of results) {
+    try { out.set(r.cache_key, { at: Date.parse(r.fetched_at), payload: JSON.parse(r.payload_json) as T }); } catch { /* fetched again */ }
+  }
+  return out;
+}
+
+/** Stores payloads under as_of "latest", all in one round trip. */
+export async function saveNewsCache(db: D1Database, entries: Array<[key: string, payload: unknown]>): Promise<void> {
+  if (!entries.length) return;
+  const now = new Date().toISOString();
+  const put = db.prepare(
+    `INSERT INTO news_cache (cache_key, as_of, payload_json, fetched_at) VALUES (?, 'latest', ?, ?)
+     ON CONFLICT(cache_key, as_of) DO UPDATE SET payload_json=excluded.payload_json, fetched_at=excluded.fetched_at`,
+  );
+  await db.batch(entries.map(([key, payload]) => put.bind(key, JSON.stringify(payload), now)));
+}
+
 export async function upsertNewsCache(
   db: D1Database,
   cacheKey: string,

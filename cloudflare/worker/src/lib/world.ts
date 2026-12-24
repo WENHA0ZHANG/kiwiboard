@@ -45,7 +45,8 @@ export interface WorldQuote {
 /**
  * The newest sessions over the stored quotes (both by index). A quote never
  * goes back in time: when Yahoo's official quote drops a day behind for a few
- * hours, the close stored from it earlier stays.
+ * hours, the close stored from it earlier stays. The same close again brings
+ * nothing new either, and before the next open its daily change is less exact.
  */
 export function mergeWorldQuotes(
   stored: Record<string, WorldQuote>,
@@ -59,7 +60,7 @@ export function mergeWorldQuotes(
     const last = s.points[s.points.length - 1];
     const prev = s.points[s.points.length - 2];
     const old = stored[meta.stooq];
-    if (old && (last.date < old.as_of || (last.date === old.as_of && s.at < old.at))) continue;
+    if (old && (last.date < old.as_of || (last.date === old.as_of && (s.at <= old.at || round(last.close) === old.close)))) continue;
     out[meta.stooq] = {
       as_of: last.date, close: round(last.close), at: s.at,
       chg_1d_pct: prev ? round((last.close / prev.close - 1) * 100) : null,

@@ -91,31 +91,56 @@ export interface YahooNewsArticle {
   ts: number;
 }
 
-/**
- * Fetch news headlines from Yahoo Finance's public search endpoint. No API key
- * required, so this works as a reliable fallback when Finnhub returns nothing.
- */
-export async function fetchYahooNews(query: string, count = 12): Promise<YahooNewsArticle[]> {
+interface YahooSearchStory {
+  title?: string; link?: string; publisher?: string;
+  providerPublishTime?: number; uuid?: string;
+  /** The stocks a story is tagged with, the one it is about first. */
+  relatedTickers?: string[];
+}
+
+async function searchYahooNews(query: string, count: number): Promise<YahooSearchStory[]> {
   const url = new URL("https://query1.finance.yahoo.com/v1/finance/search");
   url.searchParams.set("q", query);
   url.searchParams.set("newsCount", String(count));
   url.searchParams.set("quotesCount", "0");
   url.searchParams.set("enableFuzzyQuery", "false");
+  const resp = await fetch(url.toString(), {
+    headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
+    cf: { cacheTtl: 600, cacheEverything: false },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!resp.ok) throw new Error(`Yahoo search HTTP ${resp.status}`);
+  return (await resp.json() as { news?: YahooSearchStory[] })?.news ?? [];
+}
 
+export interface StockStory { title: string; url: string; source: string; ts: number }
+
+// Yahoo tags Alphabet's stories with any of three tickers.
+const ALPHABET = ["GOOG", "GOOGL", "GOOGN"];
+
+/**
+ * The newest story about a stock, or null when Yahoo has none. Half of what a
+ * ticker brings up only mentions it, so a story tagged with it first wins over
+ * a newer one that lists it further down. Throws when Yahoo doesn't answer.
+ */
+export async function fetchStockStory(symbol: string): Promise<StockStory | null> {
+  const tags = ALPHABET.includes(symbol) ? ALPHABET : [symbol];
+  const stories = (await searchYahooNews(symbol, 8))
+    .filter((n) => n.title && n.link && n.providerPublishTime && n.relatedTickers?.some((t) => tags.includes(t)))
+    .sort((a, b) => b.providerPublishTime! - a.providerPublishTime!);
+  const best = stories.find((n) => tags.includes(n.relatedTickers![0])) ?? stories[0];
+  return best
+    ? { title: best.title!.trim(), url: best.link!.trim(), source: (best.publisher ?? "").trim(), ts: best.providerPublishTime! }
+    : null;
+}
+
+/**
+ * Fetch news headlines from Yahoo Finance's public search endpoint. No API key
+ * required, so this works as a reliable fallback when Finnhub returns nothing.
+ */
+export async function fetchYahooNews(query: string, count = 12): Promise<YahooNewsArticle[]> {
   try {
-    const resp = await fetch(url.toString(), {
-      headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
-      cf: { cacheTtl: 600, cacheEverything: false },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!resp.ok) return [];
-    const data = await resp.json() as {
-      news?: Array<{
-        title?: string; link?: string; publisher?: string;
-        providerPublishTime?: number; uuid?: string;
-      }>;
-    };
-    const news = data?.news ?? [];
+    const news = await searchYahooNews(query, count);
     const out: YahooNewsArticle[] = [];
     const seen = new Set<string>();
     for (const n of news) {
@@ -227,12 +252,13 @@ async function sparkResults(
 /**
  * Puts back the close before the newest one when Yahoo left that session out
  * (see "Sessions Yahoo leaves out" below): the quote's daily change is
- * measured from it.
+ * measured from it. Except before the next open, when it may already count
+ * from the newest close itself: a change of exactly 0, which tells nothing.
  */
 function withPreviousClose(points: YahooChartPoint[], meta: YahooChartMeta = {}): YahooChartPoint[] {
   const { regularMarketPrice: price, regularMarketChangePercent: chg } = meta;
   const [prev, last] = points.slice(-2);
-  if (!last || typeof price !== "number" || typeof chg !== "number" || chg <= -100) return points;
+  if (!last || typeof price !== "number" || typeof chg !== "number" || chg <= -100 || chg === 0) return points;
   const close = price / (1 + chg / 100);
   if (Math.abs(prev.close - close) < 0.011 + close * 1e-5) return points;   // spark rounds to cents
   for (let t = Date.parse(last.date) - 86400_000; t > Date.parse(prev.date); t -= 86400_000) {
@@ -264,11 +290,14 @@ export async function fetchYahooSpark(
     patchLastBarFromMeta(result, interval);
     const ts = result.timestamp ?? [];
     const closes = result.indicators?.quote?.[0]?.close ?? [];
+    // Sydney opens on the day before in UTC. What trades all day is stamped at
+    // midnight, which today's offset would move across a clock change.
+    const offset = ALL_DAY_RE.test(symbol) ? 0 : result.meta?.gmtoffset ?? 0;
     const points: YahooChartPoint[] = [];
     for (let i = 0; i < ts.length; i++) {
       const c = closes[i];
       if (c == null) continue;
-      points.push({ date: new Date(ts[i] * 1000).toISOString().slice(0, 10), close: c });
+      points.push({ date: new Date((ts[i] + offset) * 1000).toISOString().slice(0, 10), close: c });
     }
     if (points.length) out.set(symbol, whole && !ALL_DAY_RE.test(symbol) ? withPreviousClose(points, result.meta) : points);
   }
@@ -291,7 +320,11 @@ export interface IndexSessions {
  * and Europe into a 2-day one. The 30-minute bars stayed complete, but their
  * last one misses the closing auction, so the session Yahoo's quote belongs
  * to takes its official price, and the session before it the close implied by
- * the quote's daily change.
+ * the quote's daily change (not when that is 0, see withPreviousClose).
+ *
+ * In the first minutes after an open the quote may already hold the new price
+ * under the last session's time, which made Hong Kong's opening value of
+ * 2026-12-24 the close of the 23rd: then it is left out.
  */
 export async function fetchIndexSessions(symbols: readonly string[]): Promise<Map<string, IndexSessions>> {
   const out = new Map<string, IndexSessions>();
@@ -312,11 +345,13 @@ export async function fetchIndexSessions(symbols: readonly string[]): Promise<Ma
     if (!days.length) continue;
 
     const { regularMarketPrice: price, regularMarketTime: at, regularMarketChangePercent: chg } = meta;
-    if (typeof price === "number" && price > 0 && typeof at === "number") {
+    const open = meta.currentTradingPeriod?.regular?.start ?? 0;
+    const behind = typeof at === "number" && at < open && open * 1000 <= Date.now();
+    if (typeof price === "number" && price > 0 && typeof at === "number" && !behind) {
       const i = days.findIndex((d) => d.day === localDay(at));
       if (i >= 0) {
         if (at >= days[i].at) { days[i].close = price; days[i].at = at; }
-        if (i > 0 && typeof chg === "number" && chg > -100) days[i - 1].close = price / (1 + chg / 100);
+        if (i > 0 && typeof chg === "number" && chg > -100 && chg !== 0) days[i - 1].close = price / (1 + chg / 100);
       }
     }
     out.set(symbol, {
@@ -628,12 +663,14 @@ export interface ChartSeries {
   bars: number[][];
 }
 
-// How far back each timeframe goes. Yahoo has 60 days of 30-minute bars.
+// How far back each timeframe goes. Yahoo has 60 days of 5- to 30-minute bars.
 // Markets open around the clock (crypto, futures, currencies) have three to
 // five times the bars of a stock; `allDay` keeps them within the Worker's CPU
 // time. With range=max Yahoo answers in quarters whatever the interval, so
 // the long ones ask for dates.
 const CHART_TF: Record<string, { interval: string; range?: string; allDay?: string; years?: number }> = {
+  "5m":  { interval: "5m", range: "1mo", allDay: "5d" },
+  "15m": { interval: "15m", range: "60d", allDay: "15d" },
   "30m": { interval: "30m", range: "60d", allDay: "1mo" },
   "1h":  { interval: "60m", range: "1y", allDay: "3mo" },
   "1d":  { interval: "1d", range: "5y" },

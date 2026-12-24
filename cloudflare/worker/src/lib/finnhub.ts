@@ -76,6 +76,7 @@ export async function fetchCompanyNews(
 export async function fetchGeneralNews(
   category: string,
   finnhubKey: string,
+  limit: number,
 ): Promise<NormArticle[]> {
   const url = new URL("https://finnhub.io/api/v1/news");
   url.searchParams.set("category", category);
@@ -88,7 +89,7 @@ export async function fetchGeneralNews(
     });
     if (!resp.ok) return [];
     const data = await resp.json() as FinnhubRawArticle[];
-    return Array.isArray(data) ? normalizeArticles(data, 5) : [];
+    return Array.isArray(data) ? normalizeArticles(data, limit) : [];
   } catch {
     return [];
   }
@@ -104,6 +105,7 @@ const INDEX_NEWS_PROXY: Record<string, string> = {
 export function newsTickerForYahooSymbol(yahooSymbol: string): string | null {
   const s = yahooSymbol.toUpperCase();
   if (INDEX_NEWS_PROXY[s]) return INDEX_NEWS_PROXY[s];
+  if (/^[A-Z]{1,5}-[A-Z]$/.test(s)) return s.replace("-", ".");   // BRK-B is BRK.B there
   if (/[\^=\-]/.test(s) || s.includes("USD")) return null;
   if (/^[A-Z0-9-]+$/.test(s)) return s;
   return null;
