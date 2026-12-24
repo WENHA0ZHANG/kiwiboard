@@ -9,7 +9,7 @@ your phone as an app. Formerly *Poor Trader Dashboard*.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/desktop-dark.png">
-  <img src="docs/screenshots/desktop-light.png" alt="kiwiboard on a desktop: the Market page with the key numbers, the Market Regime history chart and card, Key Indicators with the stress series, and Regime Drivers" width="100%">
+  <img src="docs/screenshots/desktop-light.png" alt="kiwiboard on a desktop: the Market page with Market Timing, VIX and Fear &amp; Greed, the Market Regime history chart and card, Key Indicators and Regime Drivers" width="100%">
 </picture>
 
 ## On your phone
@@ -20,16 +20,16 @@ other app.
 
 <table>
   <tr>
-    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-market-dark.png"><img src="docs/screenshots/phone-market-light.png" alt="Market tab on a phone: the regime card first, then the key numbers" width="100%"></picture></td>
-    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-watchlist-dark.png"><img src="docs/screenshots/phone-watchlist-light.png" alt="Watchlist tab on a phone: Today's Special Focus, the Market Scan, and a stock's key metrics and trade plan" width="100%"></picture></td>
-    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-global-dark.png"><img src="docs/screenshots/phone-global-light.png" alt="Global tab on a phone: world map of major indices and an index chart" width="100%"></picture></td>
-    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-signals-dark.png"><img src="docs/screenshots/phone-signals-light.png" alt="Signals tab on a phone: which indicators are firing top or bottom signals" width="100%"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-market-dark.png"><img src="docs/screenshots/phone-market-light.png" alt="Market tab on a phone: Market Timing first, then the regime card" width="100%"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-watchlist-dark.png"><img src="docs/screenshots/phone-watchlist-light.png" alt="Watchlist tab on a phone: the list with its changes, and a chart with your own indicators" width="100%"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-global-dark.png"><img src="docs/screenshots/phone-global-light.png" alt="Global tab on a phone: world map of major indices and the index table" width="100%"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-signals-dark.png"><img src="docs/screenshots/phone-signals-light.png" alt="Signals tab on a phone: the Trade Plan, the Market Scan, and a stock's technicals" width="100%"></picture></td>
   </tr>
   <tr>
-    <td align="center"><b>Market</b><br><sup>Regime first, then key numbers</sup></td>
-    <td align="center"><b>Watchlist</b><br><sup>Setups, scan and trade plans</sup></td>
-    <td align="center"><b>Global</b><br><sup>World indices at a glance</sup></td>
-    <td align="center"><b>Signals</b><br><sup>Which indicators are firing</sup></td>
+    <td align="center"><b>Market</b><br><sup>Timing first, then the regime</sup></td>
+    <td align="center"><b>Watchlist</b><br><sup>Your stocks, your indicators</sup></td>
+    <td align="center"><b>Global</b><br><sup>Indexes, futures and crypto</sup></td>
+    <td align="center"><b>Signals</b><br><sup>Setups, scan and trade plans</sup></td>
   </tr>
 </table>
 
@@ -130,24 +130,75 @@ you can check:
 > A **Top** reading is treated as a *sell / take-profit* signal and a
 > **Bottom** reading as a *buy / accumulate* signal. The thresholds come from
 > the historical extremes around major US equity tops and bottoms since 2000;
-> the Signals tab shows the numbers side by side.
+> hover over a status in Key Indicators to see its numbers.
 
 ## The tabs
 
 ### Market
 The home page. It shows:
-- the S&P 500, Nasdaq, VIX and Fear & Greed at a glance;
+- **Market Timing** first: a verdict on the S&P 500, Nasdaq 100 and Dow 30
+  (through SPY, QQQ and DIA) in one word, such as Constructive or Mixed, and
+  the reason under it, from where the price stands against its 8/21/50-day
+  EMAs. The VIX and Fear & Greed are beside them;
 - the **Market Regime** card, with the live score, its band and the buy and
   risk points;
+- the trend chart, which opens on the regime's daily history since May 2025;
 - **Key Indicators**, which lists the regime score first, then the ten scored
-  indicators and the six stress series, each with its current status;
-- the trend chart, which opens on the regime's daily history since May 2025.
-  Tap any row to chart it, from one week to all history, against the lines
-  the score uses. A rule that tracks a change gets a moving "Top trigger"
-  line;
+  indicators and the six stress series, each with its current status (hover
+  over it for the rule). Tap a row to chart it, from one week to all history,
+  against the lines the score uses. A rule that tracks a change gets a moving
+  "Top trigger" line;
 - **Regime Drivers**, the points each input adds right now, one line each.
 
 ### Watchlist
+Your stocks and your own chart, nothing else.
+- **The list** shows each stock's price, its change over a day, a week and a
+  month, relative volume, ADR and RSI. Sort it by any of them, drag rows to
+  reorder, and add stocks by ticker or company name. Tap a row to chart it.
+- **The chart is yours to set up.** Pick from 38 indicators: any number on the
+  price (EMA, MA, Bollinger Bands, Supertrend, VWAP and more) and up to six
+  below it (volume, RSI, MACD, KDJ, ATR, relative strength against the S&P 500
+  and more). Each takes your own periods, such as EMA 13 and 34, and your own
+  colours. The strip under the chart turns the ones on your list on and off;
+  *Indicators* opens the list itself. Your drawings show here too, and so can
+  the trade plan. The settings stay on your device.
+- **Candles** of a day, a week, a month, a quarter or a year at a tap, and of
+  5 minutes to 4 hours in the menu beside them. The prices and readings of the
+  candle you point at show on the chart.
+
+### Global
+- A world map of 15 major indexes coloured by the day's move, and a table of
+  their changes over a day, a week, a month and a year.
+- **Futures & Crypto** with 1W / 1M / 3M / 1Y changes. It starts with Bitcoin,
+  gold and silver; add any crypto or futures contract by name or symbol
+  ("eth", "crude oil", "ES").
+- Tap any of them for its chart, from one month to all history, with the
+  biggest moves pinned to that day's news.
+
+### News
+- **Market Headlines**, the general market news.
+- **Watchlist News**, the latest story on each stock of your list, newest
+  first.
+- **Earnings** for the next six weeks: the stocks on your list, or the whole
+  S&P 500 and Nasdaq 100, with the date, the time of day and the EPS and
+  revenue estimates.
+- Tap a stock in either list for its chart and its recent news.
+
+### Signals
+What to trade next, and how the earlier calls turned out. Tap a name anywhere
+on the page to chart it.
+- **The chart** here is the same set of technicals for every stock: its trade
+  plan with the entry, a structural stop (the signal day's low, or the pivot
+  less one ATR, at most 7–8% away) and the +2R / +3R / +5R levels, the bases
+  the scan found, EMA 8/21/50, MA 200, volume, relative strength against the
+  S&P 500, MACD and RSI.
+- **Technicals**, under the chart, reads 24 daily numbers in four groups
+  (trend, momentum, strength against the S&P 500, range and volume) and counts
+  how many point up and how many down.
+- **Trade Plan** lists the next session's setups with the buy price, the stop
+  and a share count for the risk you set. Your account size stays in your
+  browser. When two or more of the regime's stress inputs fire, pullback
+  setups are paused (they lost money in stressed markets).
 - **Today's Special Focus** ranks the stocks with a daily setup or a base that
   held an edge in a 2018–2026 backtest of ~600 liquid US stocks: an EP gap
   (8%+ gap on 3× volume that holds), a tight pullback after a fast run, a
@@ -177,51 +228,21 @@ The home page. It shows:
   a setup. Leaders and Momentum list each stock's industry, 3-month change,
   RSI, ADR and dollar volume (a higher ADR moves faster, for better and
   worse). Tap a row to chart it. If a scan is missed, it shows "Scan stale".
-- **Trade Plan** lists the next session's setups with the buy price, the stop
-  and a share count for the risk you set. Your account size stays in your
-  browser. When two or more of the regime's stress inputs fire, pullback
-  setups are paused (they lost money in stressed markets).
 - **Signal Record** logs every setup on the default watchlist and every
   Special Focus name from the Market Scan (marked with a green dot). Each is
   graded after the close with the backtest's two exits (+3R target, or a
   21 EMA trail), so it is a live record with no survivorship bias.
-- **Stock detail:** day range, ADR, ATR, RSI, relative volume and dollar
-  volume; a trade plan with the entry, a structural stop (the signal day's
-  low, or the pivot less one ATR, at most 7–8% away), +2R / +3R / +5R levels
-  and hints if you already hold it; and a chart with EMA 8/21/50, volume and
-  detected bases, from 30-minute to weekly bars. The prices of the bar you
-  point at show above the chart, and a click on a line's name shows or hides
-  it.
-- **Market Timing** checks SPY, QQQ and DIA against their 8/21/50-day EMAs
-  (risk-on or risk-off).
-- Sort the list by any change, VolR, ADR% or RSI, drag rows to reorder, and
-  add stocks by ticker or company name.
-
-### Global
-A world map of 15 major indices coloured by the day's move (tap one for its
-headlines), and an index chart from one month to all history with the biggest
-moves pinned to that day's news.
-
-### News
-Market headlines, a **Futures & Crypto** list and a **Stocks** list, both
-with 1W / 1M / 3M / 1Y changes and sortable by any period. Futures & Crypto
-starts with Bitcoin, gold and silver; add any crypto or futures contract by
-name or symbol ("eth", "crude oil", "ES"). Tap a row for its chart and recent
-news; the chart opens on Bitcoin. On a computer the lists and the chart sit
-side by side, each half the width.
-
-### Signals
-How the regime score is built, the bull / bear rule for every indicator and
-stress input and whether it is firing now, and the readings at every major
-US equity top and bottom since 2000.
+- At the bottom: a glossary, how the regime score is built, and the readings
+  at every major US equity top and bottom since 2000.
 
 ### The chart page
 Any stock, ETF, index, crypto or futures contract has a full-screen chart with
 its own link, such as [poortrader.com/#chart/NVDA](https://poortrader.com/#chart/NVDA).
 Open one from the search box in the header (press `/`, then type a ticker or a
-name), or with *Full chart* on the Watchlist, Global and News charts.
-- Candles from 30 minutes to a month each, with EMA 8/21/50, volume and a
-  logarithmic scale. The arrows step through your watchlist.
+name), or with *Full chart* on the Watchlist, Signals, Global and News charts.
+- Candles from 5 minutes to a year each, the indicators you set up on the
+  Watchlist chart, and a logarithmic scale. The arrows step through your
+  watchlist.
 - Eight drawing tools: trend line, ray, horizontal line, channel, Fibonacci
   retracement, rectangle, price range and text. Points snap to a candle's
   open, high, low or close, and a drawing stays on its dates and prices when
@@ -401,7 +422,7 @@ replaying this model on the stored readings
 
 * **Frontend:** `cloudflare/pages/` — a single `index.html` (Chart.js for
   indicator history, ECharts for the map and stock / index charts,
-  [KLineChart](https://github.com/klinecharts/KLineChart) for the chart page),
+  [KLineChart](https://github.com/klinecharts/KLineChart) for the candles),
   the service worker `sw.js`, web app manifests and icons.
 * **Backend:** `cloudflare/worker/` (Cloudflare Worker + D1). Schema:
   `cloudflare/schema.sql`.
@@ -506,13 +527,15 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
 | `GET /api/market-overview?symbols=AAPL,MSFT&assets=ETH-USD,CL=F` | Latest close plus 1W/1M/3M/1Y for indices, futures, crypto and stocks. |
 | `GET /api/market-news` | General market headlines (Finnhub, with Yahoo Finance as a fallback). |
 | `GET /api/stock-detail?symbol=…&range=1y` | Price history plus recent news (company news for stocks; Yahoo Finance news for crypto and futures). |
-| `GET /api/world-indices` | Major world indices with the day's move and headlines. |
+| `GET /api/world-indices` | Major world indexes with their 1D / 1W / 1M / 1Y changes and headlines. |
+| `GET /api/list-news?symbols=NVDA,AAPL` | The latest story on each stock of a list; `pending` counts the ones still being fetched. |
+| `GET /api/earnings?symbols=NVDA,AAPL` | Earnings dates of the next weeks for those stocks and the S&P 500 and Nasdaq 100 members, with the EPS and revenue estimates. |
 | `GET /api/index-history?symbol=…&range=…` | Index history with significant moves. |
 | `GET /api/index-news?symbol=…&date=…` | News for an index on one day. |
 | `GET /api/market-timing` | SPY, QQQ and DIA against their 8/21/50-day EMAs. |
 | `GET /api/watchlist` | The default watchlist with scores; `?symbols=…` scores any list. |
-| `GET /api/stock-analysis?symbol=…&tf=d1y` | Bars, EMAs, volume and detected patterns for the stock chart. |
-| `GET /api/bars?symbol=…&tf=1d` | Candles for the chart page: any Yahoo symbol, `tf` = `30m`, `1h`, `1d`, `1w` or `1m`. |
+| `GET /api/stock-analysis?symbol=…&tf=d1y` | One stock's trade plan, metrics and detected bases, with its bars. |
+| `GET /api/bars?symbol=…&tf=1d` | Candles for the charts: any Yahoo symbol, `tf` = `5m`, `15m`, `30m`, `1h`, `1d`, `1w` or `1m`. |
 | `GET /api/symbol-search?q=…` | Ticker and company-name lookup (US stocks and ETFs first); `&kind=assets` searches crypto and futures, `&kind=all` everything with a chart. |
 | `GET /api/status` | Heartbeat and which data keys are configured. |
 | `POST /api/refresh` | Out-of-cycle data refresh (rate-limited per IP). |
@@ -527,7 +550,7 @@ Signed-in endpoints take the Supabase access token: `GET /api/me`,
 | Name | Kind | Purpose |
 |---|---|---|
 | `FRED_API_KEY` | secret | HY OAS and the 10Y–2Y yield curve from FRED. |
-| `FINNHUB_KEY` | secret | Stock, map and market news. Free key at https://finnhub.io/register. |
+| `FINNHUB_KEY` | secret | Stock, map and market news, and the earnings dates. Free key at https://finnhub.io/register. |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | vars | Google sign-in (both values are public). |
 | `SUPABASE_SECRET_KEY` | secret | Lets the Worker read alert subscriptions and delete accounts. |
 | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | vars | Web Push identity. |
