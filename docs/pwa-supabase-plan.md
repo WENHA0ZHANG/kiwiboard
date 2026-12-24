@@ -186,7 +186,7 @@ cd cloudflare/worker && npx wrangler pages deploy ../pages --project-name poor-t
   - 重置 Markets 页的 Stocks 列表：存在这台设备的 localStorage。
   - 删除账号：要输入 DELETE 确认，通过 Worker `DELETE /api/account` 删除 Supabase 用户，所有用户表 `on delete cascade`。
 - **推送文字**：标题「Regime: Buy (+4.7)」，正文「Up from Cautious Buy」。
-- **主屏幕图标**：半个猕猴桃有暖白底 `#FBF8EE`（`apple-touch-icon-light.png`、`icon-maskable-light-*`）和深灰黑底 `#1C1C1C` 两套，页面按设备的浅色/深色模式选择 `apple-touch-icon` 和 manifest（`manifest.webmanifest` / `manifest-dark.webmanifest`）。限制：iOS 和 Android 都只在「添加到主屏幕」那一刻读取图标，装好之后不会随系统切换。
+- **主屏幕图标**：半个猕猴桃有暖白底 `#FDFCF7`（2026-12-24 调白了一点，之前是 `#FBF8EE`；`apple-touch-icon-light.png`、`icon-maskable-light-*`）和深灰黑底 `#1C1C1C` 两套，页面按设备的浅色/深色模式选择 `apple-touch-icon` 和 manifest（`manifest.webmanifest` / `manifest-dark.webmanifest`）。限制：iOS 和 Android 都只在「添加到主屏幕」那一刻读取图标，装好之后不会随系统切换。
 
 ### 第三轮：手机精简（2026-11-26 已部署：Pages `ec183e75`，只改了 `index.html`，Worker 不变）
 
