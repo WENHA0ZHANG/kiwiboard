@@ -23,13 +23,13 @@ other app.
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-market-dark.png"><img src="docs/screenshots/phone-market-light.png" alt="Market tab on a phone: Market Timing first, then the regime card" width="100%"></picture></td>
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-watchlist-dark.png"><img src="docs/screenshots/phone-watchlist-light.png" alt="Watchlist tab on a phone: the list with its changes, and a chart with your own indicators" width="100%"></picture></td>
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-global-dark.png"><img src="docs/screenshots/phone-global-light.png" alt="Global tab on a phone: world map of major indices and the index table" width="100%"></picture></td>
-    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-signals-dark.png"><img src="docs/screenshots/phone-signals-light.png" alt="Signals tab on a phone: the Trade Plan, the Market Scan, and a stock's technicals" width="100%"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-signals-dark.png"><img src="docs/screenshots/phone-signals-light.png" alt="Signals tab on a phone: a stock's trade plan, its chart with a fixed set of technicals, and how many of them point up" width="100%"></picture></td>
   </tr>
   <tr>
     <td align="center"><b>Market</b><br><sup>Timing first, then the regime</sup></td>
     <td align="center"><b>Watchlist</b><br><sup>Your stocks, your indicators</sup></td>
     <td align="center"><b>Global</b><br><sup>Indexes, futures and crypto</sup></td>
-    <td align="center"><b>Signals</b><br><sup>Setups, scan and trade plans</sup></td>
+    <td align="center"><b>Signals</b><br><sup>Setups, plans and technicals</sup></td>
   </tr>
 </table>
 
