@@ -51,7 +51,7 @@ import {
   GRADE_COLS, INSERT_SIGNAL_SQL, SIGNAL_COLS, UPDATE_SIGNAL_SQL, gradeSignal, signalChanged, signalsFromMetrics,
 } from "../worker/src/lib/signal-log";
 import type { SignalRow } from "../worker/src/lib/signal-log";
-import { fetchYahooOHLCV } from "../worker/src/lib/yahoo";
+import { fetchDailyBars } from "../worker/src/lib/yahoo";
 import type { YahooBar } from "../worker/src/lib/yahoo";
 
 // ── Options ──────────────────────────────────────────────────────────────────
@@ -83,7 +83,7 @@ function databaseId(): string {
   return m[1];
 }
 
-// ── Yahoo: the Worker's fetchYahooOHLCV, paced ──────────────────────────────
+// ── Yahoo: the Worker's fetchDailyBars, paced ───────────────────────────────
 // Yahoo answers bursts with 429. Every chart request goes through this
 // wrapper: a few at a time, spaced out, and on 429 everyone waits and the
 // spacing doubles (it relaxes again after a run of successes). The bars are
@@ -128,16 +128,17 @@ async function pacedFetch(input: Parameters<typeof fetch>[0], init?: Parameters<
 }
 globalThis.fetch = pacedFetch as typeof fetch;
 
-async function fetchAll(symbols: string[], concurrency = 4): Promise<Map<string, YahooBar[]>> {
+/** As the Worker scores a symbol, with the sessions Yahoo leaves out put back: one more request per six stocks. */
+async function fetchAll(symbols: string[], concurrency = 2): Promise<Map<string, YahooBar[]>> {
   const out = new Map<string, YahooBar[]>();
   let i = 0;
   let done = 0;
   const worker = async () => {
     while (i < symbols.length) {
-      const sym = symbols[i++];
-      const bars = await fetchYahooOHLCV(sym, "2y", "1d").catch(() => [] as YahooBar[]);   // as the Worker scores a symbol
-      if (bars.length) out.set(sym, bars);
-      if (++done % 100 === 0) console.log(`  fetched ${done}/${symbols.length} (gap ${Math.round(pace.gapMs)} ms)`);
+      const batch = symbols.slice(i, i += 6);
+      for (const [sym, bars] of await fetchDailyBars(batch, "2y")) out.set(sym, bars);
+      done += batch.length;
+      if (done % 120 < batch.length) console.log(`  fetched ${done}/${symbols.length} (gap ${Math.round(pace.gapMs)} ms)`);
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
