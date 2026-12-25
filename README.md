@@ -135,7 +135,8 @@ you can check:
 ## The tabs
 
 ### Market
-The home page. It shows:
+The home page. The top line says whether US markets are open and when they open
+next in your own time zone, holidays and early closes included. It shows:
 - **Market Timing** first: a verdict on the S&P 500, Nasdaq 100 and Dow 30
   (through SPY, QQQ and DIA) in one word, such as Constructive or Mixed, and
   the reason under it, from where the price stands against its 8/21/50-day
@@ -176,7 +177,8 @@ Your stocks and your own chart, nothing else.
   biggest moves pinned to that day's news.
 
 ### News
-- **Market Headlines**, the general market news.
+- **Market Headlines**, the general market news. Stories about markets come
+  first; the rest only fill the list when there are too few.
 - **Watchlist News**, the latest story on each stock of your list, newest
   first.
 - **Earnings** for the next six weeks: the stocks on your list, or the whole
@@ -196,9 +198,12 @@ on the page to chart it.
   (trend, momentum, strength against the S&P 500, range and volume) and counts
   how many point up and how many down.
 - **Trade Plan** lists the next session's setups with the buy price, the stop
-  and a share count for the risk you set. Your account size stays in your
-  browser. When two or more of the regime's stress inputs fire, pullback
-  setups are paused (they lost money in stressed markets).
+  and a share count for the risk you set: the ones on your watchlist and the
+  ones the Market Scan found (marked with a green dot). Outside the S&P 500
+  and Nasdaq 100 only IPO bases count: other setups there had no edge in the
+  backtest. Your account size stays in your browser. When two or more of the
+  regime's stress inputs fire, pullback setups are paused (they lost money in
+  stressed markets).
 - **Today's Special Focus** ranks the stocks with a daily setup or a base that
   held an edge in a 2018–2026 backtest of ~600 liquid US stocks: an EP gap
   (8%+ gap on 3× volume that holds), a tight pullback after a fast run, a
@@ -210,10 +215,8 @@ on the page to chart it.
   but add no points (they only helped in hindsight).
 - **Market Scan** runs the same rules after each US close on every S&P 500
   and Nasdaq 100 stock plus every US stock with a $500M market cap trading
-  $20M a day (about 2,100 names); it is the same for everyone. Four lists:
-  - *Setups*: the ones with a buy point, or a base within reach of its pivot,
-    with the setup, buy price, stop, risk and score. Outside the two indexes
-    only IPO bases count: other setups there had no edge in the backtest.
+  $20M a day (about 2,100 names); it is the same for everyone. The setups it
+  finds go to the Trade Plan, and it has three lists of its own:
   - *Leaders*: $10B+ stocks trading $500M and 3M shares a day, up 20%+ in
     three months, RSI(12) above 55 and above the 21-day EMA.
   - *Momentum*: $500M+ stocks at $2+ trading $50M and 1M shares a day
@@ -224,7 +227,7 @@ on the page to chart it.
     sessions; tap one for its names. Above it, the momentum breadth: the
     share of liquid stocks in a momentum uptrend, now and 10 sessions ago.
 
-  The screens show which stocks are in play; the buy point still comes from
+  The lists show which stocks are in play; the buy point still comes from
   a setup. Leaders and Momentum list each stock's industry, 3-month change,
   RSI, ADR and dollar volume (a higher ADR moves faster, for better and
   worse). Tap a row to chart it. If a scan is missed, it shows "Scan stale".
@@ -365,6 +368,12 @@ replaying this model on the stored readings
 
 ## Platform
 
+- **Accounts.** Sign in with Google to keep your own watchlist, drawings and
+  alerts. *Sign out* ends this device only; *Sign out everywhere*, in
+  Settings, ends every device and stops their alerts.
+- **When the data service is down.** Each page keeps the last answers it got,
+  so it shows the last data with its time, tries again by itself and has a
+  *Try again* button.
 - **Fresh data.** A Cloudflare cron pulls every source every 30 minutes and
   writes a heartbeat, so *Updated* always shows the latest run. A page asks
   only for its own data, when it opens and again once that is five minutes
@@ -423,7 +432,8 @@ replaying this model on the stored readings
 * **Frontend:** `cloudflare/pages/` — a single `index.html` (Chart.js for
   indicator history, ECharts for the map and stock / index charts,
   [KLineChart](https://github.com/klinecharts/KLineChart) for the candles),
-  the service worker `sw.js`, web app manifests and icons.
+  the privacy policy and terms, the service worker `sw.js`, web app manifests
+  and icons.
 * **Backend:** `cloudflare/worker/` (Cloudflare Worker + D1). Schema:
   `cloudflare/schema.sql`.
 * **Accounts and alerts:** `supabase/schema.sql`.
@@ -525,7 +535,7 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
 | `GET /api/market-scan` | The latest Market Scan: `rows` (setups with buy, stop, risk and score), `screens` (Leaders and Momentum names with industry, 3-month change, RSI, ADR and dollar volume), `themes` (industries and the momentum breadth), and `stale` once two sessions pass without a scan. |
 | `GET /api/indicator-history?indicator_id=…&days=…` | History of one indicator, the stress series, or `market_regime` (the daily score, kept since 2025-05-01). |
 | `GET /api/market-overview?symbols=AAPL,MSFT&assets=ETH-USD,CL=F` | Latest close plus 1W/1M/3M/1Y for indices, futures, crypto and stocks. |
-| `GET /api/market-news` | General market headlines (Finnhub, with Yahoo Finance as a fallback). |
+| `GET /api/market-news` | General market headlines, stories about markets first (Finnhub, with Yahoo Finance as a fallback). |
 | `GET /api/stock-detail?symbol=…&range=1y` | Price history plus recent news (company news for stocks; Yahoo Finance news for crypto and futures). |
 | `GET /api/world-indices` | Major world indexes with their 1D / 1W / 1M / 1Y changes and headlines. |
 | `GET /api/list-news?symbols=NVDA,AAPL` | The latest story on each stock of a list; `pending` counts the ones still being fetched. |
@@ -568,9 +578,11 @@ Trader Dashboard code is also kept as it was in
 
 ## Disclaimer
 
-This is a research / hobby project. The Poor2Rich score and bull/bear alerts
-are *early-warning gauges* of sentiment and credit temperature — **not**
-trading orders. Always combine them with position sizing and risk controls.
+This is a research / hobby project, for information only and not investment
+advice. The regime score, the setups and the alerts are *early-warning gauges*,
+**not** trading orders. Always combine them with position sizing and risk
+controls. See the site's [terms](https://poortrader.com/terms) and
+[privacy policy](https://poortrader.com/privacy).
 
 ## License
 

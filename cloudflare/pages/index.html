@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>kiwiboard</title>
     <meta name="description" content="kiwiboard: a fresh cut of the market. Key indicators, watchlists and regime alerts for the US market." />
+    <!-- The preview when the address is shared. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="kiwiboard" />
+    <meta property="og:title" content="kiwiboard: a fresh cut of the market" />
+    <meta property="og:description" content="Market regime, watchlists, setups and alerts for the US market." />
+    <meta property="og:url" content="https://poortrader.com/" />
+    <meta property="og:image" content="https://poortrader.com/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="kiwiboard, a fresh cut of the market" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- PWA: install-to-home-screen + icons (kiwi = Noto Emoji, Apache-2.0) -->
     <link rel="manifest" id="app-manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -168,6 +179,15 @@
       }
       .page { display: none; }
       .page.active { display: block; }
+      /* Until the scripts run, the page in the address shows and not Market
+         (data-open: see the script under the header). */
+      [data-open] .page.active { display: none; }
+      [data-open="watchlist"] [data-page="watchlist"],
+      [data-open="global"] [data-page="global"],
+      [data-open="market"] [data-page="market"],
+      [data-open="signals"] [data-page="signals"],
+      [data-open="chart"] [data-page="chart"] { display: block; }
+      [data-open] :is(.site-header, .hdr-inner) { transition: none; }
       .meta { color: var(--muted); font-size: 14px; }
       .meta a, .footer a {
         color: var(--text); text-decoration: none;
@@ -281,7 +301,7 @@
         font-size: 15px; color: var(--muted); white-space: nowrap; cursor: default;
       }
       .live-status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
-      .live-status[data-state="live"] .dot { background: var(--bull); }
+      .live-status[data-state="open"] .dot { background: var(--bull); }
       .live-status[data-state="delayed"] .dot { background: var(--warning); }
       .live-status[data-state="offline"] .dot { background: var(--bear); }
 
@@ -362,9 +382,47 @@
         letter-spacing: -0.035em; color: var(--text-strong);
       }
       .page-sub { margin: 10px 0 0; font-size: 19px; line-height: 1.4; color: var(--muted); }
-      .page-meta { padding-bottom: 5px; font-size: 15px; color: var(--muted); }
+      .page-meta { padding-bottom: 5px; font-size: 15px; line-height: 1.55; color: var(--muted); text-align: right; white-space: nowrap; }
       .page-meta a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border-strong); }
       .page-meta a:hover { color: var(--text-strong); border-bottom-color: var(--text-strong); }
+
+      /* The data service didn't answer: what is on the page, and a way to ask
+         again. */
+      .stale-note {
+        display: flex; align-items: center; justify-content: space-between; gap: 14px;
+        margin: 0 0 20px; padding: 10px 16px; font-size: 14.5px; color: var(--text);
+        border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface);
+      }
+      .stale-note[hidden], .on-chart .stale-note { display: none; }
+      .stale-note span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .stale-note button {
+        flex: none; padding: 4px 0; border: 0; background: none; cursor: pointer;
+        font: inherit; font-weight: 600; color: var(--text-strong);
+      }
+      .stale-note button:hover { text-decoration: underline; text-underline-offset: 3px; }
+      .stale-note button:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+
+      /* ═══════════════════ Room for what is loading ═══════════════════
+         A list keeps the height of its rows while they load, so what is
+         under it doesn't jump when they come. These are the usual heights;
+         the script after this style sheet puts in the ones this browser had
+         last time. */
+      #market-news-list.is-waiting { min-height: 563px; }
+      #tp-body.is-waiting { min-height: 214px; }
+      @media (min-width: 1025px) and (max-width: 1439px) { #tp-body.is-waiting { min-height: 290px; } }
+      @media (max-width: 1024px) {
+        #wl-rows.is-waiting { min-height: 1161px; }
+        #ms-body.is-waiting { min-height: 392px; }
+      }
+      @media (max-width: 720px) {
+        #tp-body.is-waiting { min-height: 288px; }
+        #ms-body.is-waiting { min-height: 254px; }
+        #market-news-list.is-waiting { min-height: 785px; }
+        #earn-body.is-waiting { min-height: 494px; }
+        #ln-list.is-waiting { min-height: 621px; }
+        #asset-rows.is-waiting { min-height: 180px; }
+        #world-rows.is-waiting { min-height: 628px; }
+      }
 
       /* ═══════════════════ Cards / panels ═══════════════════ */
       .card {
@@ -982,9 +1040,6 @@
         #ms-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
         #ms-body .table-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
         #ms-body thead th { position: sticky; top: 0; z-index: 2; }
-        /* Few setups: the leaders that have none yet fill the room under them. */
-        .ms-wait { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; }
-        #ms-body > .table-scroll:has(+ .ms-wait) { flex: 0 1 auto; }
       }
       /* In half a page the table keeps the columns people sort by; the range
          and the RSI are in the Technicals on Signals. */
@@ -1164,7 +1219,7 @@
       }
       .wl-plan-banner .pb-foot b { color: var(--text); font-weight: 600; }
       .wl-plan-banner .pb-foot .pb-warn { color: var(--bear); }
-      .wl-plan-banner .pb-none { grid-column: 1 / -1; min-height: 94px; display: grid; place-content: center; color: var(--muted); }
+      .wl-plan-banner .pb-none { grid-column: 1 / -1; min-height: 100px; display: grid; place-content: center; color: var(--muted); }
 
       /* Trade Plan (next session) and Signal Record. */
       .tp-list { display: grid; gap: 8px; padding: 2px 22px 0; }
@@ -1194,14 +1249,13 @@
         .tp-row .tp-levels > :nth-child(3) { min-width: 54px; text-align: right; }
         .tp-row .tp-state { grid-column: 3; justify-self: end; }
       }
-      .tp-state {
-        padding: 2px 8px; border-radius: 999px; white-space: nowrap;
-        font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
-        color: var(--muted); background: var(--neutral-soft);
-      }
-      .tp-state.s-triggered { color: var(--bull); background: var(--bull-soft); }
-      .tp-state.s-forming { color: var(--warning); background: var(--warning-soft); }
-      .tp-state.s-stress { color: var(--bear); background: var(--bear-soft); }
+      .tp-state { white-space: nowrap; font-size: 13px; color: var(--muted); }
+      .tp-state.s-triggered { color: var(--bull); }
+      .tp-state.s-forming { color: var(--warning); }
+      .tp-state.s-stress { color: var(--bear); }
+      /* Seven rows and a half, or four and a half where they have two lines. */
+      @media (min-width: 721px) { .tp-list { max-height: 392px; overflow-y: auto; } }
+      @media (min-width: 1025px) and (max-width: 1439px) { .tp-list { max-height: 352px; } }
       .tp-note { padding: 0 22px 12px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .tp-note.warn { color: var(--bear); }
       .tp-acct { display: flex; align-items: center; gap: 8px; padding: 14px 22px 18px; font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -1233,13 +1287,14 @@
       .sr-table .sr-r.up { color: var(--bull); font-weight: 600; }
       .sr-table .sr-r.down { color: var(--bear); font-weight: 600; }
       .sr-table .sr-r.wait { color: var(--muted); }
-      /* Signal Record rows logged by the market scan: a dot after the symbol,
-         explained by the card's subtitle ("List + ● scan"). */
+      /* Rows of the market scan, not of the list, in Trade Plan and Signal
+         Record: a dot after the symbol, explained in the card's heading
+         ("● scan"). */
       .sr-dot {
         display: inline-block; width: 6px; height: 6px; margin-left: 5px; vertical-align: 2px;
         border-radius: 50%; background: var(--brand-ink);
       }
-      #sr-meta .sr-dot { margin: 0 4px 0 0; vertical-align: 1px; }
+      :is(#sr-meta, #tp-meta) .sr-dot { margin: 0 4px 0 0; vertical-align: 1px; }
       /* Market Scan: under Today's Special Focus, one row per stock in the
          watchlist's style. */
       .wl-scan-card > h2 > .meta.is-stale { color: var(--bear); }
@@ -1251,33 +1306,33 @@
       @media (max-width: 720px) { .wl-scan-card .ms-count { display: none; } }
       @media (max-width: 369px) { .ms-tabs .ms-tn { display: none; } }
       .wl-scan-card table { margin-bottom: 8px; }
-      .ms-wait h3 { flex: none; margin: 0; padding: 12px 22px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
-      @media (max-width: 1024px) { .ms-wait { display: none; } }
       .wl-scan-card :is(td, th) { padding: 10px 12px; font-size: 14.5px; text-align: right; white-space: nowrap; }
       .wl-scan-card th { font-size: 12.5px; }
       .wl-scan-card :is(td, th):first-child { text-align: left; padding-left: 22px; width: 1%; }
       .wl-scan-card :is(td, th):nth-child(2) { text-align: left; }
-      .wl-scan-card :is(th:last-child, td.ms-score) { padding-right: 22px; }
+      .wl-scan-card th:last-child { padding-right: 22px; }
       .wl-scan-card td:first-child { font-weight: 700; color: var(--text-strong); }
-      .wl-scan-card td.ms-lv { display: none; }   /* phones: buy, stop and risk on one line */
+      .wl-scan-card td.ms-lv { display: none; }   /* phones: the numbers on one line */
       .wl-scan-card tr.ms-row { cursor: pointer; }
       .wl-scan-card tr.ms-row:hover td { background: var(--surface-hover); }
-      .wl-scan-card tr.ms-row.is-muted td { color: var(--muted); }
-      .wl-scan-card td.ms-score.is-focus { color: var(--bull); font-weight: 700; }
-      /* Symbol and the numbers take only the room they need; Setup gets the
-         rest, and a long base name ("Asc Triangle (W)") ends in "…"
-         when the card is narrow (the full label is the cell's tooltip). */
+      /* Symbol and the numbers take only the room they need; the industry
+         gets the rest, and a long one ends in "…" (its tooltip is whole). */
       @media (min-width: 721px) {
         .wl-scan-card :is(td, th):nth-child(n+3) { width: 1%; }
         .wl-scan-card :is(td, th):nth-child(2) { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      }
+      /* One column: the list scrolls, so the chart under it stays near. */
+      @media (min-width: 721px) and (max-width: 1024px) {
+        #ms-body > :is(.table-scroll, .ms-themes) { max-height: 392px; overflow-y: auto; }
+        #ms-body thead th { position: sticky; top: 0; z-index: 2; }
       }
       /* Narrow two-column desktops: the card is ~390px wide at 1025px. */
       @media (min-width: 1025px) and (max-width: 1279px) {
         .wl-scan-card :is(td, th) { padding: 10px 6px; font-size: 13.5px; }
         .wl-scan-card th { font-size: 12px; }
       }
-      /* The four lists: a row of buttons like the chart's timeframes, each
-         with its count. */
+      /* The lists: a row of buttons like the chart's timeframes, each with
+         its count. */
       .ms-tabs { display: flex; gap: 4px; padding: 0 22px 10px; flex: 0 0 auto; }
       .ms-tabs button { white-space: nowrap; }
       .ms-tabs .ms-tn { margin-left: 6px; font-size: 0.85em; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -1341,7 +1396,7 @@
       /* The cards on Watchlist and Signals. The period bar, the strip of
          indicators and the numbers in the chart are the chart page's too. */
       .kc-card { flex: 1 1 auto; display: flex; flex-direction: column; container-type: inline-size; }
-      .kc-head { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 17px 22px 0; line-height: 30px; white-space: nowrap; }
+      .kc-head { flex: none; display: flex; align-items: baseline; gap: 10px; min-height: 50px; padding: 17px 22px 0; line-height: 30px; white-space: nowrap; }
       .kc-sym { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-strong); }
       .kc-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--muted); }
       .kc-price { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; color: var(--text-strong); }
@@ -1351,6 +1406,9 @@
       .kc-none { margin-left: 8px; font-size: 13px; color: var(--muted); }
       .kc-none:first-child { margin-left: 0; }
       .kc-tfs { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 3px; padding: 11px 16px 9px 14px; white-space: nowrap; }
+      .kc-tfs:empty { min-height: 53px; }
+      #sg-box { min-height: 664px; }
+      #wl-box { min-height: 500px; }
       .kc-mins { position: relative; }
       .kc-tfs .kc-more { display: inline-flex; align-items: center; gap: 3px; padding-right: 7px; }
       .kc-more .ico { width: 15px; height: 15px; color: var(--muted); }
@@ -1395,6 +1453,7 @@
       /* The user's indicators: a tap shows or hides one, the button at the
          end opens the list of all of them. */
       .kc-strip { flex: none; display: flex; align-items: center; border-top: 1px solid var(--border); }
+      .kc-strip:empty { min-height: 45px; }
       .kc-chips { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 1px; padding: 7px 14px 7px 13px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(to left, transparent, #000 20px); mask-image: linear-gradient(to left, transparent, #000 20px); }
       .kc-chips::-webkit-scrollbar { display: none; }
       .kc-chip {
@@ -1532,7 +1591,7 @@
       .site-footer a:hover { color: var(--text-strong); border-bottom-color: var(--text-strong); }
       .site-footer .footer-brand { margin-bottom: 8px; color: var(--text); font-weight: 600; }
       .site-footer .footer-sources, .site-footer .footer-links { margin-bottom: 6px; }
-      .site-footer .footer-copy { color: var(--faint); }
+      .site-footer .footer-note { margin-bottom: 6px; }
 
       /* ═══════════════════ Overlays ═══════════════════ */
       /* Install-app banner (phones/tablets). */
@@ -1718,7 +1777,7 @@
          the page where it was. */
       @media (min-width: 1100px) { .on-chart .wrap { margin-top: -28px; } }
       .on-chart :is(.footer, .site-footer, .install-banner) { display: none; }
-      .ch-page.active { display: flex; flex-direction: column; height: 100%; }
+      .ch-page.active, [data-open="chart"] .ch-page { display: flex; flex-direction: column; height: 100%; }
       .ch-top {
         flex: none; display: flex; align-items: center; gap: 12px; min-height: 54px; white-space: nowrap;
         padding: 0 max(16px, env(safe-area-inset-right)) 0 max(5px, env(safe-area-inset-left));
@@ -1767,6 +1826,7 @@
         overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
       }
       .ch-tools::-webkit-scrollbar { display: none; }
+      .ch-tools:empty { min-width: 49px; }
       .ch-sep { flex: none; width: 24px; height: 1px; margin: 5px 0; background: var(--border); }
       /* Every touch in here is a gesture on the chart, never a scroll. */
       .ch-box {
@@ -1954,7 +2014,7 @@
         .page-head { margin-bottom: 18px; gap: 6px 16px; }
         .page-title { font-size: 30px; letter-spacing: -0.03em; }
         .page-sub { margin-top: 6px; font-size: 15px; }
-        .page-meta { padding-bottom: 0; font-size: 13.5px; }
+        .page-meta { padding-bottom: 0; font-size: 13.5px; text-align: left; }
 
         /* Overview */
         .stack-gap-top { margin-top: 14px; }
@@ -2024,33 +2084,25 @@
         .wl-scan-card table, .wl-scan-card tbody { display: block; }
         .wl-scan-card tr.ms-row {
           display: grid; grid-template-columns: max-content minmax(0, 1fr) auto;
-          grid-template-areas: "sym setup score" "lv lv lv"; align-items: baseline; gap: 3px 10px;
+          grid-template-areas: "sym ind chg" "lv lv lv"; align-items: baseline; gap: 3px 10px;
           padding: 11px 16px; border-top: 1px solid var(--border);
         }
         .wl-scan-card tr.ms-row td { padding: 0; border: 0; background: none; text-align: left; }
-        .wl-scan-card tr.ms-row td:is(:nth-child(3), :nth-child(4), :nth-child(5)) { display: none; }
+        /* Symbol, industry and 3-month change, then RSI, ADR and dollar volume. */
+        .wl-scan-card tr.ms-row td.ms-n { display: none; }
         .wl-scan-card td.ms-sym { grid-area: sym; font-size: 15px; }
-        .wl-scan-card td.ms-setup { grid-area: setup; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; color: var(--muted); }
-        .wl-scan-card tr.ms-row td.ms-score { grid-area: score; text-align: right; font-size: 13px; }
-        .wl-scan-card td.ms-score::before { content: "Score "; font-weight: 400; color: var(--muted); }
+        .wl-scan-card tr.ms-row td.ms-ind { grid-area: ind; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
+        .wl-scan-card tr.ms-row td.ms-chg { grid-area: chg; text-align: right; font-size: 13.5px; font-weight: 600; }
         .wl-scan-card tr.ms-row td.ms-lv { display: flex; grid-area: lv; gap: 14px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; }
         .wl-scan-card td.ms-lv b { color: var(--text-strong); font-weight: 600; }
         .wl-scan-card:not(.ms-all) :is(tr.ms-extra, .ms-theme.ms-extra) { display: none; }
-        /* Leaders / Momentum: symbol, industry and 3-month change, then RSI,
-           ADR and dollar volume on the second line. */
-        .wl-scan-card tr.ms-srow { grid-template-areas: "sym setup score" "lv lv lv"; }
-        .wl-scan-card tr.ms-srow td:is(:nth-child(3), :nth-child(4), :nth-child(5)) { display: revert; }
-        .wl-scan-card tr.ms-srow td.ms-n { display: none; }
-        .wl-scan-card tr.ms-srow td.ms-ind { grid-area: setup; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
-        .wl-scan-card tr.ms-srow td.ms-chg { grid-area: score; text-align: right; font-size: 13.5px; font-weight: 600; }
         /* Phones: one tint for the whole two-line row, not a box per cell. */
         .wl-scan-card tr.ms-row:is(:hover, .is-active) td { background: none; box-shadow: none; }
         .wl-scan-card tr.ms-row:hover { background: var(--surface-hover); }
         .wl-scan-card tr.ms-row.is-active { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
-        /* Four buttons in one row at 375px (measured: 308 of 317px), and
-           without the counts below 370px. */
-        .ms-tabs { padding: 0 12px 10px; gap: 0; justify-content: space-between; }
-        .ms-tabs button { flex: 0 1 auto; padding: 6px 3px; font-size: 13px; }
+        /* In one row at 375px; without the counts below 370px. */
+        .ms-tabs { padding: 0 16px 10px; }
+        .ms-tabs button { padding: 6px 9px; font-size: 13px; }
         .ms-tabs .ms-tn { margin-left: 3px; font-size: 11px; }
         .ms-filter, .ms-breadth { padding: 0 16px 10px; font-size: 13.5px; }
         .ms-theme { padding: 11px 16px; }
@@ -2111,7 +2163,7 @@
         .wl-head > h2 { font-size: 18px; }
         .wl-table-card .wl-signin-row { flex-wrap: wrap; }
         .wl-signin-row #wl-signin-text { white-space: normal; }
-        .kc-head { gap: 8px; padding: 14px 16px 0; line-height: 26px; }
+        .kc-head { gap: 8px; min-height: 42px; padding: 14px 16px 0; line-height: 26px; }
         :is(.kc-sym, .kc-price) { font-size: 20px; }
         .kc-name { font-size: 13px; }
         .kc-base { padding: 3px 16px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -2133,10 +2185,12 @@
         .wl-plan-banner:not(.open) .pb-less { display: inline; }
         .wl-plan-banner .pb-cell .pb-value { font-size: 16px; }
         .wl-plan-banner { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .wl-plan-banner .pb-none { min-height: 60px; }
         .wl-plan-banner:not(.open) :is(.pb-cell.tp2, .pb-foot) { display: none; }
         .wl-plan-banner .pb-foot .pf { display: block; overflow: hidden; text-overflow: ellipsis; }
         .wl-plan-banner .pb-foot .pf-sep { display: none; }
         .tp-list { padding: 2px 16px 0; }
+        .tp-list + .m-more { margin: 8px 16px 0; }
         .tp-row .tp-levels { gap: 12px; }
         .tp-row .tp-pct { display: none; }
         .tp-note { padding: 0 16px 10px; }
@@ -2165,6 +2219,9 @@
         .regime-method .rm-stress-table tr.open .sg-chev { transform: rotate(180deg); }
         /* Periods on one row; two fingers do the zoom. */
         .kc-tfs { gap: 1px; padding: 8px 10px 7px 8px; }
+        .kc-tfs:empty { min-height: 49px; }
+        #sg-box { min-height: 506px; }
+        #wl-box { min-height: 392px; }
         .kc-tfs > :is(button, .kc-mins) { flex: 1 1 auto; }
         .kc-tfs > button, .kc-tfs .kc-more { min-height: 34px; padding: 0 clamp(1px, (100vw - 312px) * 0.06, 6px); font-size: 14px; }
         @media (max-width: 345px) { .kc-tfs > button, .kc-tfs .kc-more { font-size: 13px; } }
@@ -2321,6 +2378,7 @@
           border: 0; border-top: 1px solid var(--border);
           overflow: auto hidden; touch-action: pan-x;
         }
+        .ch-tools:empty { min-width: 0; min-height: 47px; }
         .ch-tools .ch-btn { width: 40px; }
         .ch-sep { width: 1px; height: 22px; margin: 0 5px; }
         .ch-style {
@@ -2358,6 +2416,16 @@
         }
       }
     </style>
+    <!-- The heights the lists had last time at this width (kb.room). -->
+    <script>
+      (function () {
+        try {
+          var w = window.innerWidth, all = JSON.parse(localStorage.getItem("kb.room") || "{}")[w <= 720 ? "phone" : w <= 1024 ? "tablet" : "desk"] || {}, css = "";
+          for (var id in all) if (/^[a-z-]+$/.test(id) && all[id] > 0 && all[id] < 4000) css += "#" + id + ".is-waiting{min-height:" + Math.round(all[id]) + "px}";
+          if (css) document.head.appendChild(document.createElement("style")).textContent = css;
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div class="ios-top-edge" aria-hidden="true"></div>
@@ -2424,7 +2492,7 @@
                 <span class="clock-hour" id="clock-hour">--</span><span class="clock-colon" id="clock-colon">:</span><span class="clock-minute" id="clock-minute">--</span><span class="clock-ampm" id="clock-ampm">--</span>
               </span>
             </div>
-            <span class="live-status" id="live-status" data-state="loading" title="Checking data freshness…"><span class="dot" aria-hidden="true"></span><span class="ls-text">Connecting</span></span>
+            <span class="live-status" id="live-status" data-state="loading" title="Connecting to the data service"><span class="dot" aria-hidden="true"></span><span class="ls-text">Connecting</span></span>
           </div>
           <div class="hdr-actions">
             <button type="button" class="hdr-search" id="hdr-search" aria-label="Search stocks, indexes and crypto" title="Search">
@@ -2441,8 +2509,26 @@
         </div>
       </div>
     </header>
+    <!-- The page in the address shows from the first paint; the scripts that
+         switch pages only run once the libraries are here. -->
+    <script>
+      (function () {
+        var name = location.hash.slice(1).split("/")[0], root = document.documentElement;
+        if (!/^(watchlist|global|market|signals|chart)$/.test(name)) return;
+        root.setAttribute("data-open", name);
+        if (name === "chart") {
+          root.classList.add("on-chart");
+          document.querySelector(".site-header").classList.add("is-stuck");
+        }
+        document.querySelectorAll(".tab-btn").forEach(function (b) {
+          b.classList.toggle("active", b.getAttribute("data-tab") === name);
+        });
+      })();
+    </script>
 
     <div class="wrap">
+      <div class="stale-note" id="stale-note" role="status" hidden><span></span><button type="button">Try again</button></div>
+
       <!-- ============== Overview (Prediction): timing row, indicator trend, regime ============== -->
       <section class="page active" data-page="prediction" role="tabpanel" aria-labelledby="overview-title">
         <div class="page-head">
@@ -2450,7 +2536,10 @@
             <h1 class="page-title" id="overview-title">Market Overview</h1>
             <p class="page-sub">A fresh cut of the market.</p>
           </div>
-          <div class="page-meta">Updated <span id="last-update-time">Loading…</span> · <a href="#" id="global-refresh-btn" onclick="globalRefresh(); return false;">Update</a></div>
+          <div class="page-meta">
+            <div id="us-hours">&nbsp;</div>
+            <div>Updated <span id="last-update-time">—</span> · <a href="#" id="global-refresh-btn" onclick="globalRefresh(); return false;">Update</a></div>
+          </div>
         </div>
 
         <div class="overview-grid grid-prediction">
@@ -2534,7 +2623,7 @@
       <div class="news-grid">
         <div class="card market-news-card">
           <h2>Market Headlines<span class="meta" id="market-news-meta">General market</span></h2>
-          <div id="market-news-list" class="market-news-list">
+          <div id="market-news-list" class="market-news-list is-waiting">
             <div class="mn-empty">Loading headlines…</div>
           </div>
         </div>
@@ -2545,12 +2634,12 @@
             <button type="button" role="tab" data-earn="mine" class="active" aria-selected="true">Watchlist<span class="ms-tn"></span></button>
             <button type="button" role="tab" data-earn="all" aria-selected="false">S&amp;P 500 + Nasdaq 100<span class="ms-tn"></span></button>
           </div>
-          <div class="earn-body" id="earn-body"><div class="mn-empty">Loading…</div></div>
+          <div class="earn-body is-waiting" id="earn-body"><div class="mn-empty">Loading…</div></div>
         </div>
 
         <div class="card list-news-card">
           <h2>Watchlist News<span class="meta">Latest on each stock</span></h2>
-          <div class="ln-list" id="ln-list"><div class="mn-empty">Loading…</div></div>
+          <div class="ln-list is-waiting" id="ln-list"><div class="mn-empty">Loading…</div></div>
         </div>
 
         <div class="card stock-detail-card" id="stock-detail-card">
@@ -2627,7 +2716,7 @@
               <input id="asset-search-input" type="text" placeholder="e.g. ETH, gold, CL" maxlength="40" />
               <button id="asset-add-btn" type="button">Add</button>
             </div>
-            <div class="stocks-table-wrap">
+            <div class="stocks-table-wrap is-waiting" id="asset-rows">
               <table data-table-key="assets">
                 <thead>
                   <tr>
@@ -2653,7 +2742,7 @@
 
         <div class="card mini-card world-list-card">
           <h2>World Indexes</h2>
-          <div class="table-scroll sticky-first">
+          <div class="table-scroll sticky-first is-waiting" id="world-rows">
             <table data-table-key="world">
               <thead>
                 <tr>
@@ -2712,7 +2801,7 @@
         <div class="wl-lists">
           <div class="card wl-plan-card">
             <h2>Trade Plan<span class="meta" id="tp-meta">—</span></h2>
-            <div id="tp-body"><div class="tp-empty">Loading…</div></div>
+            <div id="tp-body" class="is-waiting"><div class="tp-empty">Loading…</div></div>
           </div>
 
           <div class="card wl-focus-card">
@@ -2723,19 +2812,17 @@
             <div id="wl-focus-list" class="wl-focus-list" style="display:none;"></div>
           </div>
 
-          <!-- The scan that runs after each US close: setups and Special Focus
-               bases (S&P 500 and Nasdaq 100, IPO bases anywhere), the Leaders
-               and Momentum screens and industry themes across ~2,000 liquid
-               US stocks. -->
+          <!-- The scan that runs after each US close, over ~2,000 liquid US
+               stocks: the Leaders and Momentum screens and industry themes.
+               The setups it finds are in the Trade Plan. -->
           <div class="card wl-scan-card">
             <h2>Market Scan<span class="meta" id="ms-meta">US stocks</span><a href="#" id="ms-reload" title="Load the latest scan, and run one if the last close hasn't been scanned yet">Reload</a></h2>
             <div class="ms-tabs" id="ms-tabs" role="tablist" aria-label="Market Scan lists">
-              <button type="button" role="tab" data-ms="setups" class="active" aria-selected="true">Setups<span class="ms-tn"></span></button>
-              <button type="button" role="tab" data-ms="leaders" aria-selected="false">Leaders<span class="ms-tn"></span></button>
+              <button type="button" role="tab" data-ms="leaders" class="active" aria-selected="true">Leaders<span class="ms-tn"></span></button>
               <button type="button" role="tab" data-ms="momentum" aria-selected="false">Momentum<span class="ms-tn"></span></button>
               <button type="button" role="tab" data-ms="themes" aria-selected="false">Themes<span class="ms-tn"></span></button>
             </div>
-            <div id="ms-body"><div class="tp-empty">Loading…</div></div>
+            <div id="ms-body" class="is-waiting"><div class="tp-empty">Loading…</div></div>
           </div>
         </div>
         <!-- The chart for reading a setup: the scan's base, the plan and a
@@ -2918,7 +3005,7 @@
               </div>
               <a href="#" class="wl-reload" id="wl-reload-link" onclick="loadWatchlist(true); return false;">Reload</a>
             </div>
-            <div class="wl-table-scroll">
+            <div class="wl-table-scroll is-waiting" id="wl-rows">
             <table data-table-key="watchlist">
               <thead>
                 <tr>
@@ -3069,6 +3156,172 @@
           el.classList.remove("kb-fade");
           void el.offsetWidth;
           el.classList.add("kb-fade");
+        }
+
+        // ── US market hours ──────────────────────────────────────────────
+        // In New York time, with the NYSE's holidays and its 1 PM closes. The
+        // rules below give its published calendar for 2026 to 2028. A New York
+        // date is kept as the UTC midnight of that date.
+        const US_DAY = 864e5, US_OPEN = 570, US_BEFORE = 240, US_AFTER = 240;
+        const _nyFormat = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/New_York", hourCycle: "h23",
+          year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
+        });
+        function _nyTime(ms) {
+          const p = Object.fromEntries(_nyFormat.formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+          return { day: Date.UTC(p.year, p.month - 1, p.day), mins: p.hour * 60 + p.minute };
+        }
+        function _nyMoment(day, mins) {   // when it is `mins` past midnight there
+          const guess = day + (mins + 300) * 6e4, is = _nyTime(guess);
+          return guess - (is.day - day) - (is.mins - mins) * 6e4;
+        }
+        function usHoliday(day) {   // its name, or ""
+          const y = new Date(day).getUTCFullYear(), on = (m, d) => Date.UTC(y, m - 1, d);
+          const weekday = (t) => new Date(t).getUTCDay();
+          const nth = (n, wd, m) => on(m, 1 + (wd - weekday(on(m, 1)) + 7) % 7 + (n - 1) * 7);
+          // On a Sunday it is kept on the Monday, on a Saturday on the Friday.
+          // New Year's Day isn't, when that Friday is in the old year.
+          const kept = (m, d) => on(m, d + ({ 0: 1, 6: -1 }[weekday(on(m, d))] || 0));
+          // Easter Sunday, by the Gregorian rule.
+          const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+          const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+          const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7;
+          const e = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+          const found = [
+            [kept(1, 1), "New Year's Day"], [nth(3, 1, 1), "MLK Day"], [nth(3, 1, 2), "Presidents' Day"],
+            [on(Math.floor(e / 31), e % 31 + 1) - 2 * US_DAY, "Good Friday"], [nth(1, 1, 6) - 7 * US_DAY, "Memorial Day"],
+            [kept(6, 19), "Juneteenth"], [kept(7, 4), "Independence Day"], [nth(1, 1, 9), "Labor Day"],
+            [nth(4, 4, 11), "Thanksgiving"], [kept(12, 25), "Christmas"],
+          ].find(([t]) => t === day);
+          return found ? found[1] : "";
+        }
+        function usClose(day) {   // the minute it closes, or 0 on a day without trading
+          const date = new Date(day), wd = date.getUTCDay();
+          if (wd === 0 || wd === 6 || usHoliday(day)) return 0;
+          const md = (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
+          return md === 703 || md === 1224 || usHoliday(day - US_DAY) === "Thanksgiving" ? 780 : 960;
+        }
+        // state: open, pre, after or closed. holiday: the one before the next
+        // session. next and last: the dates of the next and the last finished
+        // session. opens, closes and closed: their times.
+        function usMarket(now = Date.now()) {
+          const { day, mins } = _nyTime(now), close = usClose(day);
+          let next = day, last = day, holiday = "";
+          while (!(usClose(next) && (next > day || mins < US_OPEN))) { holiday = holiday || usHoliday(next); next += US_DAY; }
+          while (!(usClose(last) && (last < day || mins >= usClose(last)))) last -= US_DAY;
+          const state = !close || mins < US_BEFORE || mins >= close + US_AFTER ? "closed"
+            : mins < US_OPEN ? "pre" : mins < close ? "open" : "after";
+          return {
+            state, holiday, next, last, early: close === 780,
+            opens: _nyMoment(next, US_OPEN), closes: _nyMoment(day, close), closed: _nyMoment(last, usClose(last)),
+          };
+        }
+        const US_LABEL = { open: "US open", pre: "Pre-market", after: "After hours", closed: "US closed" };
+        // "US closed for Christmas, opens Mon 10:30 PM", in the device's time.
+        function usHoursText(us = usMarket(), now = new Date()) {
+          const at = (ms, weekday) => new Date(ms).toLocaleString("en-US", { ...(weekday ? { weekday: "short" } : {}), hour: "numeric", minute: "2-digit" });
+          if (us.state === "open") return `US open, closes ${us.early ? "early at " : ""}${at(us.closes)}`;
+          const is = us.state === "pre" ? "US pre-market" : us.state === "after" ? "US after hours"
+            : `US closed${us.holiday ? ` for ${us.holiday}` : ""}`;
+          return `${is}, opens ${at(us.opens, new Date(us.opens).toDateString() !== now.toDateString())}`;
+        }
+
+        // ── Asking the Worker ─────────────────────────────────────────────
+        // askApi() is fetch() for what the pages list. It keeps every good
+        // answer in this browser. When the Worker can't be reached, the page
+        // gets the last one, a line above it says from when it is, and the
+        // page asks again by itself.
+        const API_KEPT = "kb-answers";
+        const _noAnswer = new Map();   // address → the time of the answer used instead (0: there is none)
+        const _apiName = (path) => `${window.API_BASE || ""}${path}`
+          .replace(/([?&])(?:_|refresh)=[^&]*&?/g, "$1").replace(/[?&]$/, "");
+        async function askApi(path, opts) {
+          const name = _apiName(path);
+          let resp = null, text = "";
+          try {
+            resp = await fetch(`${window.API_BASE || ""}${path}`, { signal: AbortSignal.timeout && AbortSignal.timeout(30000), ...opts });
+            if (resp.ok) text = await resp.text();
+          } catch (e) { resp = null; }
+          let kept = null;
+          try { kept = await caches.open(API_KEPT); } catch (e) { /* no storage in this browser */ }
+          const json = { "Content-Type": "application/json" };
+          if (resp && resp.ok && !text.includes('"error":"unavailable"')) {
+            _noAnswer.delete(name);
+            // An empty list may be a database that is down: the last full one stays.
+            if (kept && !/"(rows|articles)":\[\]/.test(text)) {
+              kept.put(name, new Response(text, { headers: { ...json, "X-Kept-At": String(Date.now()) } })).catch(() => {});
+            }
+            return new Response(text, { headers: json });
+          }
+          if (resp && !resp.ok && resp.status < 500 && resp.status !== 429) return resp;   // an answer: no such thing
+          const last = kept && await kept.match(name).catch(() => null);
+          _noAnswer.set(name, last ? Number(last.headers.get("X-Kept-At")) || 0 : 0);
+          _sayNoAnswer();
+          if (last) return last;
+          throw new Error("no answer");
+        }
+        // The last sixty answers are enough.
+        setTimeout(async () => {
+          try {
+            const kept = await caches.open(API_KEPT), all = await kept.keys();
+            for (const old of all.slice(0, Math.max(0, all.length - 60))) await kept.delete(old);
+          } catch (e) { /* no storage in this browser */ }
+        }, 10000);
+        const _stamp = (ms) => new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+        let _askTimer = null, _askPause = 0;
+        function _sayNoAnswer() {
+          const note = document.getElementById("stale-note");
+          note.hidden = !_noAnswer.size;
+          if (_noAnswer.size) {
+            const from = [..._noAnswer.values()].filter(Boolean);
+            note.firstElementChild.innerHTML = from.length
+              ? `<span class="d-only">Can't update right now. </span>Data from ${_stamp(Math.min(...from))}.` : "Can't load the data right now.";
+            if (!_askTimer) {   // after 15 seconds, then 30, 60 and every two minutes
+              _askPause = Math.min(120, _askPause * 2 || 15);
+              _askTimer = setTimeout(askAgain, _askPause * 1000);
+            }
+          } else {
+            clearTimeout(_askTimer);
+            _askTimer = null; _askPause = 0;
+          }
+          _updateLiveStatus();
+        }
+        let _askingAgain = false;
+        async function askAgain() {
+          clearTimeout(_askTimer); _askTimer = null;
+          if (document.hidden || _askingAgain) return;   // coming back to the tab asks again
+          const button = document.querySelector("#stale-note button");
+          _askingAgain = true; button.disabled = true;
+          _noAnswer.clear(); _loadedAt.clear();
+          try { await refreshPage(); } finally { _askingAgain = false; button.disabled = false; _sayNoAnswer(); }
+        }
+        document.querySelector("#stale-note button").addEventListener("click", askAgain);
+        window.addEventListener("online", () => { if (_noAnswer.size) askAgain(); });
+        // Where nothing came and nothing was kept, the page says so.
+        function _notLoaded() {
+          for (const el of document.querySelectorAll(".page.active *")) {
+            if (!el.childElementCount && /^Loading/.test(el.textContent.trim())) el.textContent = "Not loaded";
+          }
+        }
+
+        // ── Room for what is loading ─────────────────────────────────────
+        // Once its rows are in, a list lets go of the height it held for them
+        // (.is-waiting), and the browser notes its own for next time. On a
+        // desktop the other lists get their height from the layout.
+        function _letGo() {
+          const done = [...document.querySelectorAll(".is-waiting")].filter((el) =>
+            ![...el.querySelectorAll(".mn-empty, .tp-empty, td.meta")].some((x) => /^Loading/.test(x.textContent.trim())));
+          if (!done.length) return;
+          done.forEach((el) => el.classList.remove("is-waiting"));
+          if (_noAnswer.size) return;
+          requestAnimationFrame(() => {
+            const w = window.innerWidth, form = w <= 720 ? "phone" : w <= 1024 ? "tablet" : "desk";
+            try {
+              const all = JSON.parse(localStorage.getItem("kb.room") || "{}"), mine = all[form] || (all[form] = {});
+              for (const el of done) if (el.offsetHeight && (form !== "desk" || /^(market-news-list|tp-body)$/.test(el.id))) mine[el.id] = el.offsetHeight;
+              localStorage.setItem("kb.room", JSON.stringify(all));
+            } catch (e) { /* private mode */ }
+          });
         }
 
         // ── Phones (≤ 720px): less text, more taps ───────────────────────
@@ -3803,7 +4056,7 @@
             const assets = getCustomAssets().map((a) => a.symbol);
             if (assets.length) params.set("assets", assets.join(","));
             if (force) params.set("refresh", "1");
-            const resp = await fetch(`${window.API_BASE||""}/api/market-overview?${params}`, { cache: "no-store" });
+            const resp = await askApi(`/api/market-overview?${params}`, { cache: "no-store" });
             if (!resp.ok) throw new Error(String(resp.status));
             const rows = (await resp.json()).rows || [];
             if (!rows.length) throw new Error("no rows");
@@ -3860,8 +4113,7 @@
           };
 
           try {
-            const url = `${window.API_BASE||""}/api/stock-detail?symbol=${encodeURIComponent(symbol)}&range=${encodeURIComponent(range)}`;
-            const resp = await fetch(url);
+            const resp = await askApi(`/api/stock-detail?symbol=${encodeURIComponent(symbol)}&range=${encodeURIComponent(range)}`);
             const data = resp.ok ? await resp.json() : null;
             if (symbol !== currentStockSymbol || range !== currentStockRange) return;   // another pick meanwhile
             if (!data) return failed("Failed to load.");
@@ -4166,7 +4418,7 @@
           const canvas = document.getElementById("indicator-chart");
           if (!titleEl || !metaEl || !emptyEl || !canvas) return;
 
-          titleEl.textContent = indicatorName || indicatorId;
+          titleEl.textContent = indicatorId === "market_regime" ? "Regime History" : indicatorName || indicatorId;
           const again = _again("indicator", `${indicatorId} ${days}`);
           if (!again) {
             metaEl.textContent = "Loading...";
@@ -4184,7 +4436,7 @@
           }
 
           try {
-            const resp = await fetch(`${window.API_BASE||""}/api/indicator-history?indicator_id=${encodeURIComponent(indicatorId)}&days=${days}`);
+            const resp = await askApi(`/api/indicator-history?indicator_id=${encodeURIComponent(indicatorId)}&days=${days}`);
             const data = resp.ok ? await resp.json() : null;
             if (indicatorId !== currentIndicatorId || days !== currentRangeDays) return;   // another pick meanwhile
             if (!data) return failed();
@@ -4586,8 +4838,7 @@
           const noteEl = document.getElementById("world-data-note");
           if (asofEl) asofEl.textContent = "Loading...";
           try {
-            const url = force ? `${window.API_BASE||""}/api/world-indices?refresh=1` : `${window.API_BASE||""}/api/world-indices`;
-            const resp = await fetch(url);
+            const resp = await askApi(`/api/world-indices${force ? "?refresh=1" : ""}`);
             if (!resp.ok) throw new Error(String(resp.status));
             const data = await resp.json();
             const rows = data.rows || [];
@@ -4810,7 +5061,7 @@
           }
           try {
             const index = _isIndex(stooqSymbol);
-            const resp = await fetch(`${window.API_BASE||""}/api/${index ? "index-history" : "stock-detail"}?symbol=${encodeURIComponent(stooqSymbol)}` +
+            const resp = await askApi(`/api/${index ? "index-history" : "stock-detail"}?symbol=${encodeURIComponent(stooqSymbol)}` +
               `&range=${index ? range : range.replace(/m$/, "mo")}`);
             const data = resp.ok ? await resp.json() : null;
             if (stooqSymbol !== currentDetailSymbol || range !== currentDetailRange) return;   // another pick meanwhile
@@ -5124,7 +5375,7 @@
           if (!items.length) return { rows: [], focus: [], computed_at: null, pending: [] };
           const qs = new URLSearchParams({ symbols: items.map(i => i.symbol).join(",") });
           if (force) qs.set("refresh", "1");
-          const resp = await fetch(`${window.API_BASE||""}/api/watchlist?${qs}`);
+          const resp = await askApi(`/api/watchlist?${qs}`);
           if (!resp.ok) throw new Error("watchlist scoring failed: " + resp.status);
           const scored = await resp.json();
           const metricsBySym = {};
@@ -5271,7 +5522,8 @@
             if (!wlData.rows) {
               tbody.innerHTML = `<tr><td colspan="9" class="meta">${msg}</td></tr>`;
               document.getElementById("wl-focus-empty").textContent = "The watchlist didn't load.";
-              document.getElementById("tp-body").innerHTML = `<div class="tp-empty">The watchlist didn't load.</div>`;
+              wlData.failed = true;
+              renderTradePlan();   // the scan's setups may be there
               for (const id of ["ln-list", "earn-body"]) document.getElementById(id).innerHTML = `<div class="mn-empty">The watchlist didn't load.</div>`;
             } else if (force) {
               const link = document.getElementById("wl-reload-link");
@@ -5285,8 +5537,7 @@
             if (mode === "personal") {
               data = await _wlLoadPersonal(force);
             } else {
-              const url = `${window.API_BASE||""}/api/watchlist${force ? "?refresh=1" : ""}`;
-              const resp = await fetch(url);
+              const resp = await askApi(`/api/watchlist${force ? "?refresh=1" : ""}`);
               if (!resp.ok) return seq === _wlLoadSeq ? failed("Failed to load watchlist.") : undefined;
               data = await resp.json();
             }
@@ -5341,7 +5592,7 @@
             return false;
           };
           try {
-            const resp = await fetch(`${window.API_BASE||""}/api/market-news`);
+            const resp = await askApi("/api/market-news");
             if (!resp.ok) return unavailable();
             const data = await resp.json();
             const arts = (data && data.articles) || [];
@@ -5385,7 +5636,7 @@
         async function _askInTurns(path, show) {
           const symbols = _listSymbols().join(",");
           for (let turn = 0; turn < 8; turn++) {
-            const resp = await fetch(`${window.API_BASE||""}${path}?symbols=${encodeURIComponent(symbols)}`).catch(() => null);
+            const resp = await askApi(`${path}?symbols=${encodeURIComponent(symbols)}`).catch(() => null);
             if (_listSymbols().join(",") !== symbols) return;   // another list meanwhile
             if (!resp || !resp.ok) return false;
             const data = await resp.json();
@@ -5510,7 +5761,7 @@
           const list = document.getElementById("mt-list");
           if (!list) return;
           try {
-            const resp = await fetch(`${window.API_BASE||""}/api/market-timing`);
+            const resp = await askApi("/api/market-timing");
             if (!resp.ok) return false;
             const data = await resp.json();
             const at = data.as_of_utc
@@ -5534,9 +5785,10 @@
         }
 
         // ── Trade Plan (next session) ──────────────────────────────────────
-        // Setups and Special Focus bases from the list on screen, with the
-        // buy price, stop and a share count for the risk set below. Account
-        // size and risk stay in this browser (localStorage), never uploaded.
+        // Setups and Special Focus bases from the list on screen and from the
+        // market scan, with the buy price, stop and a share count for the risk
+        // set below. Account size and risk stay in this browser
+        // (localStorage), never uploaded.
         const HOLD_HINTS = {
           TRIM_8: "Below EMA 8: trim 1/3 if held",
           EXIT_21: "Below EMA 21: exit if held",
@@ -5553,13 +5805,10 @@
           if (!(acct > 0) || !(entry > stop)) return null;
           return Math.floor((acct * _tpRiskPct() / 100) / (entry - stop));
         }
-        function _usSessionOpen() {
-          const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
-            timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-          }).formatToParts(new Date()).map(x => [x.type, x.value]));
-          if (p.weekday === "Sat" || p.weekday === "Sun") return false;
-          const mins = Number(p.hour) * 60 + Number(p.minute);
-          return mins >= 9 * 60 + 30 && mins < 16 * 60;
+        // The scan's setups, while it is the scan of the last session.
+        function _tpScan() {
+          const { status, rows } = _msData || {};
+          return status && rows && Date.parse(status.scan_date) >= usMarket().last ? rows : [];
         }
         function _tpItems() {
           const out = [];
@@ -5569,24 +5818,30 @@
             const setups = m.setups || [];
             const lead = setups.find(x => !(x.code === "PB21" && x.stress_warning)) || setups[0];
             if (lead) {
-              out.push({ sym: r.symbol, m, label: lead.label, state: lead.state, warn: lead.stress_warning,
+              out.push({ sym: r.symbol, score: m.focus_score || 0, label: lead.label, state: lead.state, warn: Boolean(lead.stress_warning),
                 atClose: lead.entry_type === "close", entry: lead.entry_type === "close" ? m.price : lead.trigger, stop: lead.stop });
             } else if (m.plan_kind === "breakout" && (m.focus_score || 0) >= 4 && m.entry != null && m.stop != null) {
-              out.push({ sym: r.symbol, m, label: m.plan_label || "Base breakout", state: "ready", warn: false,
+              out.push({ sym: r.symbol, score: m.focus_score, label: m.plan_label || "Base breakout", state: "ready", warn: false,
                 atClose: false, entry: m.entry, stop: m.stop });
             }
           }
-          out.sort((a, b) => (a.warn - b.warn) || ((b.m.focus_score || 0) - (a.m.focus_score || 0)));
-          return out.slice(0, 5);
+          const listed = new Set(out.map(x => x.sym));
+          for (const c of _tpScan()) {
+            if (!listed.has(c.symbol)) out.push({ sym: c.symbol, score: c.score, label: c.label, state: c.state, warn: Boolean(c.stress),
+              atClose: c.entry_type === "close", entry: c.buy, stop: c.stop, scan: true });
+          }
+          return out.sort((a, b) => (a.warn - b.warn) || (b.score - a.score));
         }
         function renderTradePlan() {
           const body = document.getElementById("tp-body");
-          const meta = document.getElementById("tp-meta");
-          if (!body || !wlData.rows) return;   // no list yet: "Loading…" stays
-          if (meta) meta.textContent = _usSessionOpen() ? "Today" : "Next session";
+          if (!(wlData.rows || wlData.failed) || !_msData) return;   // until both have answered: "Loading…"
+          const us = usMarket(), today = _nyTime(Date.now()).day, session = us.state === "open" ? today : us.next;
+          const when = session === today ? "Today"
+            : new Date(session).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
           const rg = window._regime;
           const stress = rg && typeof rg.stress_count === "number" ? rg.stress_count : null;
           const items = _tpItems();
+          document.getElementById("tp-meta").innerHTML = (items.some(x => x.scan) ? `<span class="sr-dot"></span>scan · ` : "") + when;
           const prefs = _tpPrefs();
           const rows = items.map(x => {
             const pct = x.entry > 0 ? ((1 - x.stop / x.entry) * 100).toFixed(1) : "—";
@@ -5595,17 +5850,19 @@
               : x.state === "triggered" ? ["s-triggered", "Triggered"]
               : x.state === "forming" ? ["s-forming", "Forming"] : ["", x.atClose ? "At close" : "Buy-stop"];
             const buy = x.atClose ? `At close <b>${_wlFmt(x.entry)}</b>` : `Buy <b>&gt; ${_wlFmt(x.entry)}</b>`;
+            const src = x.scan ? `<span class="sr-dot" title="From the market scan"></span>` : "";
             return `<div class="tp-row${x.warn ? " is-muted" : ""}" data-sym="${_escHtml(x.sym)}" tabindex="0">
-              <div class="tp-name"><span class="tp-sym">${_escHtml(x.sym)}</span><span class="tp-setup">${_escHtml(x.label)}</span></div>
+              <div class="tp-name"><span class="tp-sym">${_escHtml(x.sym)}</span>${src}<span class="tp-setup">${_escHtml(x.label)}</span></div>
               <span class="tp-state ${state[0]}">${state[1]}</span>
               <div class="tp-levels"><span>${buy}</span><span>Stop <b>${_wlFmt(x.stop)}</b><span class="tp-pct"> −${pct}%</span></span>${sh != null ? `<span><b>${sh.toLocaleString()}</b> sh</span>` : ""}</div>
             </div>`;
           }).join("");
           const warn = stress != null && stress >= 2
             ? `<div class="tp-note warn">Market stress ${stress} of 5: pullbacks paused, size down.</div>` : "";
-          body.innerHTML = (rows
-            ? `<div class="tp-list">${rows}</div>`
-            : `<div class="tp-empty">No setups. New ones show after the close.</div>`) + warn +
+          const none = wlData.failed || _msData.error ? "The setups didn't load."
+            : Date.parse(_msData.status?.scan_date) < us.last ? "No setups yet. The new scan isn't in."
+            : "No setups. New ones show after the close.";
+          body.innerHTML = (rows ? `<div class="tp-list">${rows}</div>` : `<div class="tp-empty">${none}</div>`) + warn +
             `<div class="tp-acct"><label for="tp-acct">Account $</label><input id="tp-acct" type="number" min="0" step="1000" inputmode="numeric" placeholder="50,000" value="${prefs.acct ?? ""}" />
               <label for="tp-risk">Risk</label><input id="tp-risk" class="tp-risk" type="number" min="0.1" max="5" step="0.25" inputmode="decimal" value="${_tpRiskPct()}" />%</div>`;
           const save = () => {
@@ -5617,6 +5874,8 @@
           };
           document.getElementById("tp-acct").addEventListener("change", save);
           document.getElementById("tp-risk").addEventListener("change", save);
+          const all = [...body.querySelectorAll(".tp-row")];
+          _mFold(body.querySelector(".tp-list"), all.slice(5), `Show ${all.length - 5} more`, "plan");
           _wlMark();
         }
 
@@ -5626,7 +5885,7 @@
           const body = document.getElementById("sr-body");
           if (!body) return;
           try {
-            const resp = await fetch(`${window.API_BASE||""}/api/signal-log`);
+            const resp = await askApi("/api/signal-log");
             if (!resp.ok) throw new Error(String(resp.status));
             const data = await resp.json();
             const rows = data.rows || [];
@@ -5648,7 +5907,7 @@
               let res = `<span class="sr-r wait">Waiting</span>`;
               if (r.status === "open" && r.r_now != null) res = `<span class="sr-r ${r.r_now >= 0 ? "up" : "down"}">${fmtR(r.r_now)} open</span>`;
               if (r.status === "closed" && r.r_plan != null) res = `<span class="sr-r ${r.r_plan > 0 ? "up" : "down"}">${fmtR(r.r_plan)}</span>`;
-              const src = r.source === "scan" ? `<span class="sr-dot" title="Special Focus from the market scan"></span>` : "";
+              const src = r.source === "scan" ? `<span class="sr-dot" title="From the market scan"></span>` : "";
               const sold = r.status === "closed" ? day(r.exit_date) : r.status === "open" ? "Holding" : "—";
               return `<tr data-sym="${_escHtml(r.symbol)}" tabindex="0"><td>${day(r.signal_date)}</td><td class="sr-sym">${_escHtml(r.symbol)}${src}</td><td>${_escHtml(SR_SETUP[r.setup] || r.setup)}</td>` +
                 `<td class="sr-more">${_wlFmt(r.trigger)}</td><td class="sr-more">${_wlFmt(r.stop)}</td><td class="sr-more sr-wide">${day(r.entry_date)}</td><td class="sr-more sr-wide">${sold}</td>` +
@@ -5669,19 +5928,18 @@
         // ── Market Scan (S&P 500 + Nasdaq 100, and liquid US stocks) ───────
         // A GitHub Actions job runs the Worker's rules after each US close on
         // every S&P 500 and Nasdaq 100 stock plus every US stock with a $500M
-        // market cap trading $20M a day (~2,000). Four lists:
-        //   Setups    the names that would make the Trade Plan (a setup, or a
-        //             Special Focus base near its pivot; outside the two
-        //             indexes only IPO bases, the one setup with an edge there)
+        // market cap trading $20M a day (~2,000). What it finds:
+        //   Setups    go to the Trade Plan (a setup, or a Special Focus base
+        //             near its pivot; outside the two indexes only IPO bases,
+        //             the one setup with an edge there)
         //   Leaders   $10B+ stocks trading $500M a day, up 20%+ in 3 months
         //   Momentum  $500M+ stocks trading $50M a day in a strong uptrend
         //   Themes    industries where 4+ stocks pass Momentum at once
         let _msData = null;
         let _msAll = false;
-        let _msTab = (() => { try { return localStorage.getItem("kb:ms-tab") || "setups"; } catch (e) { return "setups"; } })();
+        let _msTab = (() => { try { return localStorage.getItem("kb:ms-tab"); } catch (e) { return ""; } })();
         let _msIndustry = null;   // Momentum list narrowed to one theme
-        const MS_TABS = ["setups", "leaders", "momentum", "themes"];
-        if (!MS_TABS.includes(_msTab)) _msTab = "setups";
+        if (!["leaders", "momentum", "themes"].includes(_msTab)) _msTab = "leaders";
         const MS_PHONE_FIRST = 3;   // phones: the first few rows, then "Show N more"
         const MS_SETUP = { EP: "EP", TIGHT_PB: "Tight PB", PB21: "21 EMA PB", IPO: "IPO base" };
         const MS_BASE = [["High Tight Flag", "HTF"], ["Cup & Handle", "Cup&H"], ["Cup (No Handle)", "Cup"],
@@ -5735,16 +5993,18 @@
         }
         async function loadMarketScan() {
           try {
-            const resp = await fetch(`${window.API_BASE||""}/api/market-scan`);
+            const resp = await askApi("/api/market-scan");
             if (!resp.ok) throw new Error(String(resp.status));
             _msData = await resp.json();
           } catch (e) {
             if (!_msData) _msData = { error: true };   // a failed refresh keeps the last scan
             renderMarketScan();
+            renderTradePlan();
             _wlShowPick();
             return false;
           }
           renderMarketScan();
+          renderTradePlan();
           _wlShowPick();
         }
         // Reload: fetch the stored scan again. If the last close hasn't been
@@ -5796,35 +6056,11 @@
           return n > 0 ? `<button type="button" class="m-more" id="ms-more" aria-expanded="${_msAll}">${_msAll ? "Show less" : `Show ${n} more`}</button>` : "";
         }
 
-        function _msSetupsHtml(d, st) {
-          if (!d.rows.length) return `<div class="tp-empty">No setups or bases among ${(Number(st.scanned) || 0).toLocaleString()} stocks.</div>`;
-          const tr = d.rows.map((c, i) => {
-            const muted = c.stress ? " is-muted" : "";
-            const extra = i >= MS_PHONE_FIRST ? " ms-extra" : "";
-            const why = c.stress ? "Market stress 2+: this pullback doesn't score"
-              : `${c.label}${c.entry_type === "close" ? ", bought at the close" : ""}`;
-            const focus = c.score >= 4 ? " is-focus" : "";
-            const risk = c.risk_pct != null ? Number(c.risk_pct).toFixed(1) + "%" : "—";
-            const buy = c.entry_type === "close" ? `At close <b>${_wlFmt(c.buy)}</b>` : `Buy <b>&gt; ${_wlFmt(c.buy)}</b>`;
-            return `<tr class="ms-row${muted}${extra}" data-sym="${_escHtml(c.symbol)}" tabindex="0">
-              <td class="ms-sym">${_escHtml(c.symbol)}</td>
-              <td class="ms-setup" title="${_escHtml(why)}">${_escHtml(_msSetup(c))}</td>
-              <td>${_wlFmt(c.buy)}</td>
-              <td>${_wlFmt(c.stop)}</td>
-              <td>${risk}</td>
-              <td class="ms-score${focus}" title="${c.score >= 4 ? "Special Focus (4+)" : "Focus score"}">${_escHtml(String(c.score))}</td>
-              <td class="ms-lv"><span>${buy}</span><span>Stop <b>${_wlFmt(c.stop)}</b> −${risk}</span></td>
-            </tr>`;
-          }).join("");
-          return `<div class="table-scroll"><table><thead><tr><th>Symbol</th><th>Setup</th><th>Buy</th><th>Stop</th><th>Risk</th><th>Score</th></tr></thead><tbody>${tr}</tbody></table></div>` +
-            _msMore(d.rows.length - MS_PHONE_FIRST);
-        }
-
         // Leaders / Momentum: strongest 3-month change first. A stock with a
         // setup or base today carries its short name after the symbol.
         function _msScreenHtml(d, kind) {
           if (!Array.isArray(d.screens)) return `<div class="tp-empty">The lists show after the next scan.</div>`;
-          let rows = d.screens.filter(r => kind === "waiting" ? r.leader && !r.setup : kind === "leaders" ? r.leader : r.momentum);
+          let rows = d.screens.filter(r => kind === "leaders" ? r.leader : r.momentum);
           let filter = "";
           if (kind === "momentum" && _msIndustry) {
             rows = rows.filter(r => r.industry === _msIndustry);
@@ -5832,7 +6068,7 @@
           }
           rows = [...rows].sort((a, b) => (b.chg_3m_pct ?? -1e9) - (a.chg_3m_pct ?? -1e9));
           if (!rows.length) {
-            return filter + `<div class="tp-empty">${kind !== "momentum" ? "No stock passes the Leaders screen." : "No stock passes the Momentum screen."}</div>`;
+            return filter + `<div class="tp-empty">No stock passes the ${kind === "leaders" ? "Leaders" : "Momentum"} screen.</div>`;
           }
           const tr = rows.map((r, i) => {
             const extra = i >= MS_PHONE_FIRST ? " ms-extra" : "";
@@ -5842,7 +6078,7 @@
             const rsi = r.rsi12 != null ? Math.round(r.rsi12) : "—";
             const cap = r.market_cap ? `Market cap ${_msMoney(r.market_cap)}` : "";
             const ind = _msInd(r.industry);
-            return `<tr class="ms-row ms-srow${extra}" data-sym="${_escHtml(r.symbol)}" tabindex="0">
+            return `<tr class="ms-row${extra}" data-sym="${_escHtml(r.symbol)}" tabindex="0">
               <td class="ms-sym">${_escHtml(r.symbol)}${flag}</td>
               <td class="ms-ind" title="${_escHtml([ind, cap].filter(Boolean).join(" · "))}">${_escHtml(ind || "—")}</td>
               <td class="ms-chg ${_wlChgClass(r.chg_3m_pct)}">${chg}</td>
@@ -5854,7 +6090,7 @@
           }).join("");
           return filter +
             `<div class="table-scroll"><table class="ms-stable"><thead><tr><th>Symbol</th><th>Industry</th><th title="Change over 3 months (63 sessions)">3M</th><th title="RSI (12)">RSI</th><th title="Average daily range (20 days)">ADR</th><th title="Average daily dollar volume (20 days)">$Vol</th></tr></thead><tbody>${tr}</tbody></table></div>` +
-            (kind === "waiting" ? "" : _msMore(rows.length - MS_PHONE_FIRST));
+            _msMore(rows.length - MS_PHONE_FIRST);
         }
 
         // Themes: one row per industry, its strongest names under it; a tap
@@ -5897,7 +6133,6 @@
           }
           card.classList.toggle("ms-all", _msAll);
           const counts = {
-            setups: Array.isArray(d.rows) ? d.rows.length : null,
             leaders: Array.isArray(d.screens) ? d.screens.filter(r => r.leader).length : null,
             momentum: Array.isArray(d.screens) ? d.screens.filter(r => r.momentum).length : null,
             themes: d.themes ? d.themes.themes.length : null,
@@ -5915,10 +6150,7 @@
             body.innerHTML = `<div class="tp-empty">No scan yet. It runs after each US close.</div>`;
           } else {
             const stale = d.stale ? `<div class="tp-note warn">Last scan ${_escHtml(_msDay(st.scan_date))}; it hasn't run since.</div>` : "";
-            const waiting = d.rows.length < 8 && Array.isArray(d.screens)
-              ? `<div class="ms-wait"><h3>Leaders waiting for a setup</h3>${_msScreenHtml(d, "waiting")}</div>` : "";
-            body.innerHTML = stale + (_msTab === "setups" ? _msSetupsHtml(d, st) + waiting
-              : _msTab === "themes" ? _msThemesHtml(d) : _msScreenHtml(d, _msTab));
+            body.innerHTML = stale + (_msTab === "themes" ? _msThemesHtml(d) : _msScreenHtml(d, _msTab));
             body.querySelectorAll(".ms-theme").forEach(el => {
               const go = () => { _msIndustry = el.dataset.ind; _msTab = "momentum"; _msAll = false; renderMarketScan(); };
               el.addEventListener("click", go);
@@ -5944,7 +6176,7 @@
           meta.title = `Updated ${computed}`;
           if (!focus.length) {
             wrap.style.display = "none";
-            empty.textContent = "No stock meets the focus rules today.";
+            empty.textContent = "None on the watchlist today.";
             empty.style.display = "block";
             return;
           }
@@ -6206,14 +6438,11 @@
         // row; Signals with the first of its lists that has one. Null: the
         // lists aren't in yet.
         function _wlFirstStock(page) {
-          if (!wlData.rows) return null;
+          if (page === "signals" ? !_msData || !(wlData.rows || wlData.failed) : !wlData.rows) return null;
           const focus = (wlData.focus || [])[0];
           if (page === "watchlist") return (focus || wlData.rows[0] || { symbol: "SPY" }).symbol;
           const plan = _tpItems()[0];
-          if (plan) return plan.sym;
-          if (focus) return focus.symbol;
-          if (!_msData) return null;
-          return ((_msData.rows || [])[0] || { symbol: "SPY" }).symbol;
+          return plan ? plan.sym : focus ? focus.symbol : "SPY";
         }
         function _wlShowPick(picked) {
           if (!(currentTab in _wlPicks)) return;
@@ -6268,6 +6497,7 @@
           if (!TAB_IDS.includes(name)) name = DEFAULT_TAB;
           const changed = name !== currentTab;
           currentTab = name;
+          document.documentElement.removeAttribute("data-open");   // it was for the first paint
           // Each pick is a step in the browser's history, so Back returns to
           // the tab being left. It comes before the page changes: that's when
           // the browser notes the scroll position to go back to.
@@ -6296,6 +6526,8 @@
             try { _redrawStaleCharts(); } catch (e) {}
           });
           _wlShowPick();
+          // What the last page couldn't load says nothing about this one.
+          if (_noAnswer.size) { _noAnswer.clear(); _loadedAt.clear(); }
           refreshPage();
         }
 
@@ -6324,7 +6556,11 @@
             if (Date.now() - (_loadedAt.get(load) || 0) < FRESH_MS) return;
             _loadedAt.set(load, Date.now());   // now, so nothing asks twice
             if (await load() === false) _loadedAt.delete(load);
-          }));
+            _letGo();
+          })).then(() => {
+            _sayNoAnswer();
+            if (_noAnswer.size) { _notLoaded(); _letGo(); }
+          });
         }
 
         function initTabs() {
@@ -6437,7 +6673,9 @@
           initWatchlist();
           initTabs();   // opens the first page, which loads its data
           setInterval(() => { if (!document.hidden) refreshPage(); }, 20 * 60 * 1000);
-          document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshPage(); });
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) (_noAnswer.size ? askAgain : refreshPage)();
+          });
 
           // ── Navbar clock ──────────────────────────────────────────────────
           // Local-only ticking clock at the far right of the tab bar.
@@ -6562,40 +6800,39 @@
           }
         }
 
-        // Header status dot: "Live" only while the pipeline is fresh (the
-        // cron writes every 30 min); older data shows "Delayed", a failed
-        // fetch "Offline".
+        // Header status: whether the US market is open. Data that is behind
+        // (the cron writes every 30 min) or can't be reached goes first. Market
+        // spells the hours out.
         let _lastDataUpdate = null;
-        let _lastFetchFailed = false;
         function _updateLiveStatus() {
+          const us = usMarket(), hours = usHoursText(us);
+          document.getElementById("us-hours").textContent = hours;
           const el = document.getElementById("live-status");
-          if (!el) return;
-          let state = "loading", label = "Connecting", title = "Checking data freshness…";
-          if (_lastDataUpdate) {
-            const when = _lastDataUpdate.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-            const ageMin = (Date.now() - _lastDataUpdate.getTime()) / 60000;
-            if (_lastFetchFailed) { state = "offline"; label = "Offline"; title = `Couldn't reach the data service. Last update ${when}.`; }
-            else if (ageMin <= 45) { state = "live"; label = "Live"; title = `Data updated ${when} (refreshes every 30 min).`; }
-            else { state = "delayed"; label = "Delayed"; title = `Data last updated ${when}; the 30-minute refresh is behind.`; }
-          } else if (_lastFetchFailed) {
-            state = "offline"; label = "Offline"; title = "Couldn't reach the data service.";
+          const when = _lastDataUpdate ? _stamp(_lastDataUpdate) : "";
+          let state = us.state, label = US_LABEL[us.state], title = `${hours}. Data updated ${when}.`;
+          if (_noAnswer.has(_apiName("/api/latest"))) {
+            state = "offline"; label = "Offline";
+            title = `The data service can't be reached.${when ? ` Last update ${when}.` : ""}`;
+          } else if (!_lastDataUpdate) {
+            state = "loading"; label = "Connecting"; title = "Connecting to the data service";
+          } else if (Date.now() - _lastDataUpdate > 45 * 6e4) {
+            state = "delayed"; label = "Delayed"; title = `Data last updated ${when}; the 30-minute refresh is behind.`;
           }
           el.dataset.state = state;
-          const txt = el.querySelector(".ls-text");
-          if (txt) txt.textContent = label;
+          el.querySelector(".ls-text").textContent = label;
           el.title = title;
-          el.setAttribute("aria-label", `Data status: ${label}. ${title}`);
+          el.setAttribute("aria-label", `${label}. ${title}`);
         }
+        _updateLiveStatus();
         setInterval(_updateLiveStatus, 60 * 1000);
 
         async function loadIndicators() {
           try {
             // Cache-bust so we never see a stale `last_update` from a
             // browser or edge cache.
-            const resp = await fetch(`${API_BASE}/api/latest?_=${Date.now()}`, { cache: "no-store" });
-            if (!resp.ok) { _lastFetchFailed = true; _updateLiveStatus(); return false; }
+            const resp = await askApi(`/api/latest?_=${Date.now()}`, { cache: "no-store" });
+            if (!resp.ok) throw new Error(String(resp.status));
             const data = await resp.json();
-            _lastFetchFailed = false;
             const rows = data.rows || [];
             if (data.last_update) {
               const el = document.getElementById("last-update-time");
@@ -6615,14 +6852,13 @@
             renderKpis();
             renderIndicators(rows);
           } catch (e) {
-            console.error("loadIndicators:", e);
-            _lastFetchFailed = true;
-            _updateLiveStatus();
+            console.warn("loadIndicators:", e);
             return false;
           }
         }
 
         // ── Key Indicators ─────────────────────────────────────────────────
+        const SOURCE_NAMES = { Yahoo: "Yahoo Finance", LongtermTrends: "Longtermtrends", WorldPERatio: "World PE Ratio" };
         function renderIndicators(rows) {
           const tbody = document.querySelector(".indicator-table tbody");
           if (!tbody || !rows.length) return;
@@ -6633,9 +6869,10 @@
               : r.is_top ? '<span class="st bear">Top signal</span>'
               : r.is_bottom ? '<span class="st bull">Bottom signal</span>'
               : '<span class="st neutral">Normal</span>';
-            const src = r.source_url
-              ? `<a href="${_escHtml(r.source_url)}" target="_blank" rel="noopener">${_escHtml(r.source || "—")}</a>`
-              : _escHtml(r.source || "—");
+            const [from, code] = String(r.source || "").split(/[:/]/);
+            const name = SOURCE_NAMES[from] || from || "—";
+            const url = from === "Yahoo" && code ? `https://finance.yahoo.com/quote/${encodeURIComponent(code)}` : r.source_url;
+            const src = url ? `<a href="${_escHtml(url)}" title="${_escHtml(r.source)}" target="_blank" rel="noopener">${_escHtml(name)}</a>` : _escHtml(name);
             return `<tr class="indicator-row" data-indicator-id="${_escHtml(r.id)}" data-indicator-name="${_escHtml(r.name)}" tabindex="0">` +
               `<td class="ind-name"><span class="d-only">${_escHtml(r.name)}</span><span class="m-only">${_indShort(r.id, r.name)}</span></td>` +
               `<td class="ind-val ${tone}">${r.value == null ? "—" : _escHtml(String(r.value).replace(/^-/, "−"))}</td>` +
@@ -6675,8 +6912,8 @@
         async function loadSignalsAndRegime() {
           try {
             const [alertsResp, regimeResp] = await Promise.all([
-              fetch(`${API_BASE}/api/alerts`),
-              fetch(`${API_BASE}/api/regime`),
+              askApi("/api/alerts"),
+              askApi("/api/regime"),
             ]);
 
             if (alertsResp.ok) {
@@ -6756,7 +6993,7 @@
             }
             if (!alertsResp.ok || !regimeResp.ok) return false;
           } catch (e) {
-            console.error("loadSignalsAndRegime:", e);
+            console.warn("loadSignalsAndRegime:", e);
             return false;
           }
         }
@@ -6810,7 +7047,8 @@
           <a href="https://github.com/WENHA0ZHANG/kiwiboard" target="_blank" rel="noopener">GitHub</a>
           · <a href="https://wenha0zhang.github.io/" target="_blank" rel="noopener">Personal Site</a>
         </div>
-        <div class="footer-copy">&copy; 2026 Wenhao Zhang</div>
+        <div class="footer-note">For information only, not investment advice.</div>
+        <div class="footer-copy">&copy; 2026 Wenhao Zhang · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div>
       </footer>
     </div>
 
@@ -7133,12 +7371,22 @@
         return { fallback: true };
       }
 
-      async function signOut() {
+      // On this device: the others stay signed in. `everywhere` (a button in
+      // Settings) ends those sessions first, and nothing changes when that
+      // fails. A device that is open notices when its token runs out, within
+      // the hour.
+      async function signOut(everywhere) {
         if (!st.client) return;
-        // Signing out also stops alerts on this device for this account.
-        try { if (window.ptAlerts) await window.ptAlerts.beforeSignOut(); } catch (e) {}
+        if (everywhere) {
+          const { error } = await st.client.auth.signOut({ scope: "others" }).catch((e) => ({ error: e }));
+          if (error) return alert("Your other devices couldn't be signed out. Check your connection and try again.");
+        }
+        // Signing out also stops the account's alerts here (or on every
+        // device), and drops the kept answers about its list.
+        try { if (window.ptAlerts) await window.ptAlerts.beforeSignOut(everywhere); } catch (e) {}
         try { await window.ptDrawings.beforeSignOut(); } catch (e) {}
-        try { await st.client.auth.signOut(); } catch (e) {}
+        try { await st.client.auth.signOut({ scope: "local" }); } catch (e) {}
+        try { await caches.delete(API_KEPT); } catch (e) {}
       }
 
       async function onAuthChange(session) {
@@ -7212,7 +7460,7 @@
       </section>
       <section class="st-sec" id="st-alerts" aria-labelledby="alerts-title">
         <h4 class="st-h" id="alerts-title">Alerts</h4>
-        <p class="ad-lead">Get a push notification when the Poor2Rich market regime moves into a band you pick, or when a watchlist buy point triggers.</p>
+        <p class="ad-lead">Get a push notification when the market regime moves into a band you pick, or when a watchlist buy point triggers.</p>
         <div id="alerts-body"></div>
         <p class="ad-note">A new band has to hold for two checks in a row (about 30–60 min) before an alert goes out, and the same band isn't announced twice within 12 hours. Buy points are checked about every 30 minutes while the US market is open, and each one is sent once. Alerts are an early-warning gauge, not trading advice.</p>
       </section>
@@ -7448,10 +7696,16 @@
               <span class="st-who"><b>${esc(full || "Signed in")}</b><span>${esc(u.email || "")}</span></span>
             </div>
             <button type="button" class="ad-btn" id="st-signout">Sign out</button>
+          </div>
+          <div class="ad-row">
+            <div><b>Other devices</b><div class="ad-sub">They stay signed in.</div></div>
+            <button type="button" class="ad-btn" id="st-signout-all">Sign out everywhere</button>
           </div>`;
         const img = secAccount.querySelector(".st-avatar img");
         if (img) img.addEventListener("error", () => img.replaceWith(document.createTextNode(initial)));
         secAccount.querySelector("#st-signout").onclick = () => a.signOut();
+        const everywhere = secAccount.querySelector("#st-signout-all");
+        everywhere.onclick = async () => { everywhere.disabled = true; await a.signOut(true); everywhere.disabled = false; };
       }
 
       // ── Appearance section ──────────────────────────────────────────────
@@ -7654,11 +7908,14 @@
       });
 
       // Called by sign-out (and before deleting the account): stop this
-      // device receiving that account's alerts.
-      async function beforeSignOut() {
+      // device, or every device, receiving that account's alerts.
+      async function beforeSignOut(everywhere) {
+        if (!sb() || !auth().user) return;
+        const mine = () => sb().from("push_subscriptions").delete();
+        if (everywhere) { try { await mine().eq("user_id", auth().user.id); } catch (e) {} }
         const sub = await currentSubscription();
-        if (!sub || !sb()) return;
-        try { await sb().from("push_subscriptions").delete().eq("endpoint", sub.endpoint); } catch (e) {}
+        if (!sub) return;
+        try { await mine().eq("endpoint", sub.endpoint); } catch (e) {}
         try { await sub.unsubscribe(); } catch (e) {}
       }
       window.ptAlerts = { open, beforeSignOut };
