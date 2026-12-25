@@ -1385,7 +1385,7 @@ export default {
     // is unavailable the headlines are fetched live.
     if (pathname === "/api/market-news" && request.method === "GET") {
       const todayStr = new Date().toISOString().slice(0, 10);
-      const cached = await getNewsCacheEntry(env.DB, "market:general:v3", todayStr, 1800).catch(() => null);
+      const cached = await getNewsCacheEntry(env.DB, "market:general:v4", todayStr, 1800).catch(() => null);
       if (cached && cached.length) return json({ articles: cached, news_enabled: true });
 
       let articles: unknown[] = [];
@@ -1416,7 +1416,7 @@ export default {
         articles = merged.slice(0, MARKET_NEWS_COUNT);
       }
       if (articles.length) {
-        ctx.waitUntil(upsertNewsCache(env.DB, "market:general:v3", todayStr, articles)
+        ctx.waitUntil(upsertNewsCache(env.DB, "market:general:v4", todayStr, articles)
           .catch((e) => console.error("market-news: cache write failed", e)));
       }
       return json({ articles, news_enabled: true });
