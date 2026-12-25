@@ -47,7 +47,11 @@ self.addEventListener("fetch", (event) => {
 });
 
 // ── Web Push ────────────────────────────────────────────────────────────────
-// Payload (JSON, sent by the Worker): { title, body, url, tag }
+// Payload (JSON, sent by the Worker): { title, body, url, tag, id }; id is its
+// number in the user's list of notifications. Open pages hear when one arrives
+// (the bell counts it) and when one is opened (it is marked as read).
+const windows = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -55,29 +59,32 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  event.waitUntil(
+  event.waitUntil(Promise.all([
     self.registration.showNotification(data.title || "kiwiboard", {
       body: data.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
       tag: data.tag || "poortrader",
       renotify: Boolean(data.tag),
-      data: { url: data.url || "/" },
+      data: { url: data.url || "/", id: data.id },
     }),
-  );
+    windows().then((wins) => { for (const w of wins) w.postMessage({ type: "alert" }); }),
+  ]));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  const { url, id } = event.notification.data || {};
+  const target = new URL(url || "/", self.location.origin);
   event.waitUntil((async () => {
-    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const w of wins) {
+    for (const w of await windows()) {
       if (new URL(w.url).origin === self.location.origin) {
         await w.focus();
-        return "navigate" in w ? w.navigate(target) : undefined;
+        if (id) w.postMessage({ type: "opened", id });
+        return "navigate" in w ? w.navigate(target.href) : undefined;
       }
     }
-    return self.clients.openWindow(target);
+    if (id) target.searchParams.set("alert", id);
+    return self.clients.openWindow(target.href);
   })());
 });

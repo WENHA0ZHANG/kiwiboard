@@ -26,7 +26,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="kiwiboard" />
-    <!-- Theme before first paint: saved choice, else the system setting. -->
+    <!-- Theme and price colors before first paint: the saved choice, else the system setting. -->
     <script>
       (function () {
         var d = document.documentElement, t = null;
@@ -35,6 +35,7 @@
           t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
         d.setAttribute("data-theme", t);
+        try { if (localStorage.getItem("kb.colors") === "red") d.setAttribute("data-updown", "red"); } catch (e) {}
         var m = document.getElementById("meta-theme-color");
         if (m) m.setAttribute("content", t === "dark" ? "#141414" : "#ffffff");
         // Home-screen icon + manifest: white or black background to match the
@@ -73,6 +74,9 @@
         --brand-soft: #f2f7e5;
         --bull: #16803d;
         --bear: #dc4444;
+        /* Prices going up and down; verdicts keep --bull and --bear. */
+        --up: var(--bull);
+        --down: var(--bear);
         --warning: #b45309;
         --chart: #729e2c;
         --focus: #729e2c;
@@ -145,6 +149,9 @@
         --warning-soft: color-mix(in srgb, var(--warning) 11%, var(--bg));
       }
 
+      /* Settings → Price colors: red up, as in China, Japan and Korea. */
+      :root[data-updown="red"] { --up: var(--bear); --down: var(--bull); }
+
       /* ═══════════════════ Base ═══════════════════ */
       * { box-sizing: border-box; }
       html {
@@ -194,8 +201,10 @@
         border-bottom: 1px solid var(--border-strong);
       }
       .meta a:hover, .footer a:hover { color: var(--text-strong); border-bottom-color: var(--text-strong); }
-      .bull, .up { color: var(--bull); }
-      .bear, .down { color: var(--bear); }
+      .bull { color: var(--bull); }
+      .bear { color: var(--bear); }
+      .up { color: var(--up); }
+      .down { color: var(--down); }
       .grid { display: grid; grid-template-columns: 1fr; gap: 24px; }
       @media (min-width: 900px) {
         .grid { grid-template-columns: 1fr 1fr; }
@@ -316,6 +325,14 @@
       .icon-btn { padding: 0; width: 38px; }
       .icon-btn:hover { background: var(--surface-hover); color: var(--text-strong); }
       .install-wrap { display: inline-flex; }
+      /* Notifications: how many are new, on the corner of the bell. */
+      .hdr-bell { position: relative; }
+      .hdr-bell b {
+        position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px;
+        border-radius: 9px; background: var(--brand); color: #141414; box-shadow: 0 0 0 2px var(--bg);
+        font-size: 11px; line-height: 17px; font-weight: 700; text-align: center;
+      }
+      .hdr-bell b:empty { display: none; }
       .theme-toggle .i-sun { display: none; }
       :root[data-theme="dark"] .theme-toggle .i-sun { display: block; }
       :root[data-theme="dark"] .theme-toggle .i-moon { display: none; }
@@ -562,8 +579,8 @@
       .mt-name small { margin-left: 5px; font-size: 13px; font-weight: 500; color: var(--muted); }
       .mt-price { grid-area: price; font-size: 14px; font-weight: 600; color: var(--muted); }
       .mt-price b { margin-right: 4px; font-weight: 600; color: var(--text); }
-      .mt-price .up { color: var(--bull); }
-      .mt-price .down { color: var(--bear); }
+      .mt-price .up { color: var(--up); }
+      .mt-price .down { color: var(--down); }
       .mt-word, .kpi-value { grid-area: word; font-size: clamp(28px, 2.4vw, 34px); line-height: 1.15; font-weight: 700; letter-spacing: -0.03em; color: var(--text-strong); }
       .mt-word { font-variant-numeric: normal; }
       .mt-word.bull { color: var(--bull); }
@@ -663,7 +680,9 @@
       /* The band name leads; the score sits under it, smaller. */
       .rg-label { margin-top: 20px; font-size: clamp(38px, 3.6vw, 54px); line-height: 1.04; font-weight: 700; letter-spacing: -0.035em; color: var(--text-strong); }
       .rg-score { margin-top: 8px; font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; color: var(--text-strong); }
-      .rg-score span { margin-left: 6px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+      .rg-score { display: flex; align-items: baseline; }
+      .rg-score > span { margin-left: 6px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+      .rg-score > .rate { align-self: center; margin: -4px -7px -4px auto; }
       .regime-card:is(.regime-strong-buy, .regime-buy, .regime-cautious-buy) .rg-label { color: var(--bull); }
       .regime-card:is(.regime-caution, .regime-risk, .regime-strong-risk) .rg-label { color: var(--bear); }
       .rg-pts { margin-top: 6px; font-size: 14px; color: var(--muted); }
@@ -821,8 +840,8 @@
       .stock-detail-header .sd-name { font-size: 26px; font-weight: 700; color: var(--text-strong); letter-spacing: -0.02em; }
       .stock-detail-header .sd-price { font-size: 26px; font-weight: 650; color: var(--text-strong); letter-spacing: -0.02em; }
       .stock-detail-header .sd-chg { font-size: 15px; font-weight: 600; }
-      .stock-detail-header .sd-chg.up { color: var(--bull); }
-      .stock-detail-header .sd-chg.down { color: var(--bear); }
+      .stock-detail-header .sd-chg.up { color: var(--up); }
+      .stock-detail-header .sd-chg.down { color: var(--down); }
       .stock-detail-header .sd-meta { margin-left: auto; font-size: 13px; color: var(--muted); }
       /* Desktop: the chart header stays on one line; a long company name
          ends in "…" (the full text is in its tooltip). */
@@ -878,8 +897,8 @@
       .ln-row.active { background: var(--brand-soft); border-left-color: var(--brand); }
       .ln-sym { font-size: 15px; font-weight: 700; color: var(--text-strong); white-space: nowrap; }
       .ln-chg { font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--muted); }
-      .ln-chg.up { color: var(--bull); }
-      .ln-chg.down { color: var(--bear); }
+      .ln-chg.up { color: var(--up); }
+      .ln-chg.down { color: var(--down); }
       .ln-title { min-width: 0; font-size: 15px; line-height: 1.45; font-weight: 500; }
       .ln-title a { color: var(--text-strong); text-decoration: none; }
       .ln-title a:hover { color: var(--brand-ink); text-decoration: underline; }
@@ -920,8 +939,8 @@
       .assets-card td:first-child small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
       .world-list-card td:first-child { color: var(--text-strong); font-weight: 500; }
       .world-list-card td:nth-child(2) { color: var(--text-strong); font-weight: 600; }
-      .world-list-card td.up { color: var(--bull); }
-      .world-list-card td.down { color: var(--bear); }
+      .world-list-card td.up { color: var(--up); }
+      .world-list-card td.down { color: var(--down); }
       /* Futures & Crypto: the Date column is the first to go. */
       @media (max-width: 767px) { .assets-card table :is(th, td):nth-child(2) { display: none; } }
       @media (min-width: 1280px) {
@@ -943,8 +962,8 @@
       }
       .world-meta { padding: 10px 26px 22px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 14px; color: var(--muted); }
       .world-meta .legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 7px; }
-      .legend-swatch.bull { background: var(--bull); }
-      .legend-swatch.bear { background: var(--bear); }
+      .legend-swatch.bull { background: var(--up); }
+      .legend-swatch.bear { background: var(--down); }
       .map-toolbar { display: inline-flex; gap: 6px; }
       .map-toolbar button {
         min-width: 34px; height: 32px; padding: 0 10px;
@@ -1080,8 +1099,8 @@
       .wl-tag.t-ext { color: var(--bear); border-color: color-mix(in srgb, var(--bear) 45%, transparent); background: var(--bear-soft); }
       .wl-tag.t-trend { color: var(--neutral); }
       .wl-focus-item .wl-chg { text-align: right; font-weight: 600; font-size: 14px; }
-      .wl-focus-item .wl-chg.up { color: var(--bull); }
-      .wl-focus-item .wl-chg.down { color: var(--bear); }
+      .wl-focus-item .wl-chg.up { color: var(--up); }
+      .wl-focus-item .wl-chg.down { color: var(--down); }
       .wl-focus-item .wl-chg .wl-volr { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--muted); }
 
       /* Watchlist header: the title and Reload, then the add box (or the
@@ -1177,12 +1196,12 @@
       .wl-table-card tr.wl-row.is-active:hover td,
       .wl-table-card tr.wl-row.is-active.is-hot td { background: var(--brand-soft); color: var(--text-strong); }
       .wl-table-card tr.wl-row.is-active td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
-      .wl-table-card td.up { color: var(--bull); }
-      .wl-table-card td.down { color: var(--bear); }
-      .wl-table-card tr.wl-row.is-active td.up { color: var(--bull); }
-      .wl-table-card tr.wl-row.is-active td.down { color: var(--bear); }
+      .wl-table-card td.up { color: var(--up); }
+      .wl-table-card td.down { color: var(--down); }
+      .wl-table-card tr.wl-row.is-active td.up { color: var(--up); }
+      .wl-table-card tr.wl-row.is-active td.down { color: var(--down); }
       .wl-table-card .wl-vr-bad { color: var(--warning); font-weight: 700; }
-      .wl-table-card .wl-vr-up { color: var(--bull); font-weight: 600; }
+      .wl-table-card .wl-vr-up { color: var(--up); font-weight: 600; }
       .wl-table-card .wl-sym-cell { font-weight: 700; color: var(--text-strong); white-space: nowrap; }
       .wl-table-card .wl-sym-cell small { margin-left: 6px; font-weight: 400; color: var(--muted); }
       /* Symbol and the row buttons take only the room they need, so the
@@ -1208,9 +1227,9 @@
       .wl-plan-banner .kv-sub { margin-top: 1px; font-size: 12px; color: var(--muted); }
       .wl-plan-banner .pb-cell .pb-label { font-size: 11.5px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
       .wl-plan-banner .pb-cell .pb-value { font-size: 17px; font-weight: 700; color: var(--text-strong); }
-      .wl-plan-banner .pb-cell.stop .pb-value { color: var(--bear); }
+      .wl-plan-banner .pb-cell.stop .pb-value { color: var(--down); }
       .wl-plan-banner .pb-cell.tp1 .pb-value,
-      .wl-plan-banner .pb-cell.tp2 .pb-value { color: var(--bull); }
+      .wl-plan-banner .pb-cell.tp2 .pb-value { color: var(--up); }
       .wl-plan-banner .pb-cell { min-width: 0; }
       .wl-plan-banner .pb-cell :is(.pb-label, .kv-sub) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .wl-plan-banner .pb-foot {
@@ -1284,8 +1303,8 @@
       }
       @media (max-width: 1024px) { .sr-table .sr-wide { display: none; } }
       .sr-table tr[data-sym] { cursor: pointer; }
-      .sr-table .sr-r.up { color: var(--bull); font-weight: 600; }
-      .sr-table .sr-r.down { color: var(--bear); font-weight: 600; }
+      .sr-table .sr-r.up { color: var(--up); font-weight: 600; }
+      .sr-table .sr-r.down { color: var(--down); font-weight: 600; }
       .sr-table .sr-r.wait { color: var(--muted); }
       /* Rows of the market scan, not of the list, in Trade Plan and Signal
          Record: a dot after the symbol, explained in the card's heading
@@ -1344,8 +1363,8 @@
         font-size: 11px; font-weight: 600; line-height: 1.35; color: var(--brand-ink); background: var(--brand-soft);
       }
       .wl-scan-card td.ms-ind { color: var(--muted); }
-      .wl-scan-card td.ms-chg.up { color: var(--bull); }
-      .wl-scan-card td.ms-chg.down { color: var(--bear); }
+      .wl-scan-card td.ms-chg.up { color: var(--up); }
+      .wl-scan-card td.ms-chg.down { color: var(--down); }
       .wl-scan-card .ms-stable td:nth-last-child(2) { padding-right: 22px; }
       .wl-scan-card .ms-stable td, .wl-scan-card .ms-stable th { font-variant-numeric: tabular-nums; }
       /* flex: none: two-column desktops give the card a fixed height, and a
@@ -1401,10 +1420,14 @@
       .kc-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--muted); }
       .kc-price { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; color: var(--text-strong); }
       .kc-chg { font-size: 15px; font-weight: 600; }
-      .kc-base { flex: none; padding: 3px 22px 0; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .kc-setup { flex: none; display: flex; align-items: flex-start; padding: 3px 22px 0; }
+      .kc-base { flex: 1 1 auto; min-width: 0; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .kc-rate { flex: none; margin: -3px -7px -3px 5px; }
+      .kc-rate:empty { display: none; }
       .kc-base .wl-pattern-pill { line-height: 15px; }
       .kc-none { margin-left: 8px; font-size: 13px; color: var(--muted); }
       .kc-none:first-child { margin-left: 0; }
+      .kc-base b { margin-right: 4px; font-size: 13.5px; font-weight: 600; color: var(--text-strong); }   /* a list of the market scan */
       .kc-tfs { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 3px; padding: 11px 16px 9px 14px; white-space: nowrap; }
       .kc-tfs:empty { min-height: 53px; }
       #sg-box { min-height: 664px; }
@@ -1441,8 +1464,8 @@
       .kc-row, .kc-ohlc { display: flex; gap: 10px; min-height: 17px; }
       .kc-row > *, .kc-ohlc > * { flex: none; }
       .kc-row > b, .kc-ohlc b { font-weight: 600; color: var(--text); }
-      .kc-ohlc b.up, .kc-chg.up, .tk b.up { color: var(--bull); }
-      .kc-ohlc b.down, .kc-chg.down, .tk b.down { color: var(--bear); }
+      .kc-ohlc b.up, .kc-chg.up, .tk b.up { color: var(--up); }
+      .kc-ohlc b.down, .kc-chg.down, .tk b.down { color: var(--down); }
       .kc-row > span { display: inline-flex; align-items: center; gap: 4px; }
       .kc-row i { width: 11px; border-top: 2px solid var(--c); }
       .kc-row i.is-dash { border-top-style: dashed; }
@@ -1519,13 +1542,13 @@
       .ind-row .ind-name :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
       .ind-row .ind-name b { font-size: 14.5px; font-weight: 600; color: var(--text-strong); }
       .ind-row .ind-name small { font-size: 12.5px; color: var(--muted); }
-      .ind-on {
+      .switch {
         appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 36px; height: 21px; margin: 0;
         border-radius: 11px; background: var(--border-strong); cursor: pointer; transition: background .15s ease;
       }
-      .ind-on::after { content: ""; position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform .15s ease; }
-      .ind-on:checked { background: #729e2c; }
-      .ind-on:checked::after { transform: translateX(15px); }
+      .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform .15s ease; }
+      .switch:checked { background: #729e2c; }
+      .switch:checked::after { transform: translateX(15px); }
       .ind-nums { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 9px 0 3px 48px; }
       .ind-num {
         display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px;
@@ -1587,8 +1610,9 @@
         border-top: 1px solid var(--border);
         color: var(--muted); font-size: 13px; line-height: 1.75; text-align: center;
       }
-      .site-footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border-strong); }
-      .site-footer a:hover { color: var(--text-strong); border-bottom-color: var(--text-strong); }
+      .site-footer a, .footer-copy button { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border-strong); }
+      .site-footer a:hover, .footer-copy button:hover { color: var(--text-strong); border-bottom-color: var(--text-strong); }
+      .footer-copy button { padding: 0; border-width: 0 0 1px; border-radius: 0; background: none; font: inherit; cursor: pointer; }
       .site-footer .footer-brand { margin-bottom: 8px; color: var(--text); font-weight: 600; }
       .site-footer .footer-sources, .site-footer .footer-links { margin-bottom: 6px; }
       .site-footer .footer-note { margin-bottom: 6px; }
@@ -1626,97 +1650,162 @@
       }
       .install-banner .ib-close:hover { color: var(--text-strong); background: var(--surface-hover); }
 
-      /* Regime alerts dialog. */
-      .alerts-dialog {
-        /* 100%, not 100vh: in the iOS Home Screen app 100vh counts the status
-           bar, so the panel ran off the bottom of the screen. */
-        width: min(440px, calc(100vw - 24px)); max-height: calc(100% - 40px); overflow: auto;
-        overscroll-behavior: contain;
-        padding: 20px 20px 16px; border: 1px solid var(--border); border-radius: 12px;
-        background: var(--bg); color: var(--text); box-shadow: var(--shadow-md);
-      }
-      .alerts-dialog::backdrop { background: var(--overlay); }
       /* While a dialog is open the page behind it stays put. A drag on the
          dimmed backdrop used to scroll it on phones. The stable gutter keeps
          the page from shifting where scrollbars take up room. */
       html:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; scrollbar-gutter: stable; }
-      .alerts-dialog .ad-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; }
-      .alerts-dialog h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-strong); }
-      .alerts-dialog .ad-x { border: 0; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; }
-      .alerts-dialog .ad-x:hover { color: var(--text-strong); }
-      .alerts-dialog .ad-lead { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-      .alerts-dialog .ad-note { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-      .alerts-dialog .ad-msg { margin: 0 0 12px; font-size: 14px; line-height: 1.55; }
-      .alerts-dialog .ad-msg.err, .alerts-dialog .ad-status.err { color: var(--bear); }
-      .alerts-dialog .ad-row {
-        display: flex; align-items: center; justify-content: space-between; gap: 12px;
-        padding: 12px 0; border-top: 1px solid var(--border);
-      }
-      .alerts-dialog .ad-sub { margin-top: 2px; font-size: 13px; color: var(--muted); }
-      .alerts-dialog .ad-btn {
-        flex: none; height: 36px; padding: 0 14px; border-radius: var(--radius);
-        border: 1px solid var(--border-strong); background: var(--bg); color: var(--text-strong);
-        font-size: 14px; font-weight: 600; cursor: pointer;
-      }
-      .alerts-dialog .ad-btn:hover { background: var(--surface-hover); }
-      .alerts-dialog .ad-btn.primary { background: var(--text-strong); border-color: var(--text-strong); color: var(--on-strong); }
-      .alerts-dialog .ad-btn.primary:hover { opacity: 0.88; }
-      .alerts-dialog .ad-btn:disabled { opacity: 0.45; cursor: default; }
-      .alerts-dialog .ad-bands {
-        display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px;
-        margin: 4px 0 10px; padding: 10px 14px 12px;
-        border: 1px solid var(--border); border-radius: var(--radius);
-      }
-      .alerts-dialog .ad-bands legend { padding: 0 4px; font-size: 13px; color: var(--muted); }
-      .alerts-dialog .ad-bands label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; white-space: nowrap; }
-      .alerts-dialog .ad-bands.ad-one { grid-template-columns: 1fr; }
-      .alerts-dialog .ad-bands input { accent-color: var(--chart); width: 16px; height: 16px; }
-      .alerts-dialog .ad-status { font-size: 13px; color: var(--muted); text-align: right; }
 
-      /* Settings dialog: account, theme, alerts, lists, delete account. */
-      .settings-dialog { width: min(500px, calc(100vw - 24px)); padding: 20px 22px 16px; }
-      .st-sec { padding: 14px 0 6px; border-top: 1px solid var(--border); }
-      .ad-head + .st-sec { border-top: 0; padding-top: 4px; }
-      .st-h { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-      .st-h + .ad-row { border-top: 0; }
-      .st-sec .ad-lead { margin-bottom: 10px; }
-      .st-account { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      /* ═══════════════════ Settings ═══════════════════ */
+      /* The top edge stays where it is and the height follows the page. 100%,
+         not 100vh: in the iOS Home Screen app 100vh counts the status bar, so
+         the window ran off the bottom of the screen. */
+      .settings {
+        --st-top: max(20px, calc(50vh - 330px));
+        width: min(718px, calc(100vw - 24px)); max-height: calc(100% - var(--st-top) - 20px);
+        margin: var(--st-top) auto auto; padding: 0; overflow: hidden;
+        border: 1px solid var(--border); border-radius: 12px;
+        background: var(--bg); color: var(--text); box-shadow: var(--shadow-md);
+        font-variant-numeric: normal;
+      }
+      .settings[open] { display: flex; flex-direction: column; }
+      .settings::backdrop { background: var(--overlay); }
+      .st-head { flex: none; display: flex; align-items: center; min-height: 58px; padding: 0 12px 0 22px; border-bottom: 1px solid var(--border); }
+      .st-head h2 { margin: 0 auto 0 0; font-size: 18px; font-weight: 700; color: var(--text-strong); outline: 0; }
+      .st-back { display: none; width: 38px; height: 38px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+      .st-back .ico { width: 22px; height: 22px; }
+      .st-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 150px minmax(0, 1fr); }
+      .st-nav { padding: 14px 10px; border-right: 1px solid var(--border); }
+      .st-to {
+        display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: var(--radius-sm);
+        background: none; color: var(--muted); font-size: 14px; font-weight: 500; line-height: 1.4; text-align: left; cursor: pointer;
+      }
+      .st-to + .st-to { margin-top: 2px; }
+      .st-to:hover { color: var(--text-strong); }
+      .st-to[aria-current] { background: var(--surface-hover); }
+      .st-to .ico { display: none; }
+      .st-page { min-height: 0; padding: 4px 22px 16px; overflow-y: auto; overscroll-behavior: contain; }
+      .st-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; border-top: 1px solid var(--border); }
+      .st-row:first-child, .st-page h3 + .st-row { border-top: 0; }
+      label.st-row { cursor: pointer; }
+      .st-what { flex: 1 1 auto; min-width: 0; line-height: 1.4; }
+      .st-what > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .st-what b { font-size: 14px; font-weight: 600; color: var(--text-strong); }
+      .st-what > span { font-size: 13px; color: var(--muted); }
+      .st-nav .st-what b { font-weight: inherit; color: inherit; }
+      .st-nav [aria-current] b { font-weight: 600; color: var(--text-strong); }
+      .st-page h3 { margin: 14px 0 0; padding-bottom: 5px; font-size: 13px; font-weight: 600; color: var(--muted); }
+      .st-who { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; }
       .st-avatar {
-        width: 40px; height: 40px; flex: none; overflow: hidden; border-radius: 50%;
+        flex: none; width: 38px; height: 38px; overflow: hidden; border-radius: 50%;
         display: inline-flex; align-items: center; justify-content: center;
-        border: 1px solid var(--border); background: var(--surface);
-        font-weight: 650; color: var(--text-strong);
+        border: 1px solid var(--border); background: var(--surface); font-weight: 650; color: var(--text-strong);
       }
       .st-avatar img { width: 100%; height: 100%; object-fit: cover; }
-      .st-who { min-width: 0; }
-      .st-who b { display: block; font-size: 15px; color: var(--text-strong); }
-      .st-who span { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .st-seg {
-        flex: none; display: inline-flex; gap: 2px; padding: 3px;
-        border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+      .st-btn {
+        flex: none; height: 34px; padding: 0 13px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+        background: var(--bg); color: var(--text-strong); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
       }
-      .st-seg button {
-        padding: 6px 10px; border: 0; border-radius: 6px; background: none;
-        font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer;
-      }
+      .st-btn:hover { background: var(--surface-hover); }
+      .st-btn.main { background: var(--text-strong); border-color: var(--text-strong); color: var(--on-strong); }
+      .st-btn.main:hover { opacity: 0.88; }
+      .st-btn.bad { color: var(--bear); border-color: color-mix(in srgb, var(--bear) 45%, var(--border)); }
+      .st-btn.bad:hover { background: var(--bear-soft); }
+      .st-btn.plain { height: auto; padding: 0; border: 0; background: none; font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
+      .st-two { flex: none; display: flex; gap: 8px; }
+      .st-seg { flex: none; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+      .st-seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; cursor: pointer; }
       .st-seg button:hover { color: var(--text-strong); }
-      .st-seg button[aria-checked="true"] { background: var(--bg); color: var(--text-strong); box-shadow: 0 0 0 1px var(--border); }
-      .alerts-dialog .ad-btn.danger { color: var(--bear); border-color: color-mix(in srgb, var(--bear) 45%, var(--border)); }
-      .alerts-dialog .ad-btn.danger:hover { background: var(--bear-soft); }
-      .alerts-dialog .ad-btn.danger-solid { background: var(--bear); border-color: var(--bear); color: #ffffff; }
-      .alerts-dialog .ad-btn.danger-solid:disabled { opacity: 0.4; }
-      .st-confirm {
-        display: grid; gap: 10px; margin: 2px 0 10px; padding: 12px 14px;
-        border: 1px solid color-mix(in srgb, var(--bear) 35%, var(--border)); border-radius: var(--radius);
-        background: var(--bear-soft); font-size: 14px;
+      .st-seg button[aria-pressed="true"] { background: var(--bg); color: var(--text-strong); box-shadow: 0 0 0 1px var(--border); }
+      .st-in {
+        flex: none; position: relative; display: inline-flex; align-items: center; gap: 5px; width: 112px; height: 34px; padding: 0 12px;
+        border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--muted); font-size: 14px;
       }
-      .st-confirm input {
-        height: 38px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px;
-        background: var(--bg); color: var(--text-strong); font-size: 16px; letter-spacing: 0.04em;
+      .st-in:focus-within { border-color: var(--focus); }
+      .st-in :is(input, select), input.st-in { min-width: 0; color: var(--text-strong); font: inherit; font-weight: 500; outline: 0; }
+      .st-in :is(input, select) { flex: 1 1 auto; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; }
+      .st-in ::placeholder { font-weight: 400; color: var(--faint); }
+      .st-in select { appearance: none; -webkit-appearance: none; cursor: pointer; }
+      .st-in option { background: var(--bg); color: var(--text); }
+      .st-select .ico { position: absolute; right: 8px; width: 16px; height: 16px; pointer-events: none; }
+      .st-note, .st-say { margin: 0; padding: 12px 0 4px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+      .st-row + .st-note { border-top: 1px solid var(--border); }
+      .st-page h3 + .st-note { padding-top: 5px; }
+      .st-say { padding: 0 0 12px; }
+      .st-say.bad { color: var(--bear); }
+      .st-bands { display: grid; grid-template-columns: repeat(4, max-content); gap: 9px 22px; padding: 2px 0 14px; }
+      .st-bands label { display: flex; align-items: center; gap: 7px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+      .st-bands input { width: 16px; height: 16px; margin: 0; accent-color: #729e2c; }
+      .st-bands p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+      .st-times { display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 0 0 14px; }
+      .st-times label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+      .st-sure { display: grid; gap: 10px; padding: 2px 0 14px; font-size: 14px; }
+      .st-sure > input { width: 160px; height: 36px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); color: var(--text-strong); font-size: 16px; }
+
+      /* ═══════════════════ Notifications ═══════════════════ */
+      /* Under the bell in the header: its script measures where that is. On
+         phones a sheet like Settings. */
+      .inbox {
+        position: fixed; inset: var(--nc-top, 80px) var(--nc-right, 24px) auto auto; margin: 0; padding: 0; overflow: hidden;
+        width: min(428px, calc(100vw - 24px)); min-height: 310px; max-height: min(660px, calc(100% - var(--nc-top, 80px) - 20px));
+        border: 1px solid var(--border); border-radius: 12px;
+        background: var(--bg); color: var(--text); box-shadow: var(--shadow-md);
       }
-      .st-confirm .st-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-      .st-done { margin: 6px 0 8px; font-size: 14px; color: var(--text); }
-      .st-sec .ad-status { text-align: left; }
+      .inbox[open] { display: flex; flex-direction: column; }
+      .inbox::backdrop { background: transparent; }
+      .inbox .st-head { padding-left: 20px; }
+      .nc-edit { height: 34px; margin-right: 2px; padding: 0 8px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 500; cursor: pointer; }
+      .nc-edit:hover { color: var(--text-strong); }
+      .nc-kinds { flex: none; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+      .nc-kinds .st-seg { display: flex; }
+      .nc-kinds button { flex: 1 1 auto; }
+      .nc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline: 0; }
+      .nc-list:has(.nc-none) { display: grid; align-content: center; }
+      .nc-list h3 { margin: 0; padding: 13px 20px 3px; font-size: 13px; font-weight: 600; color: var(--muted); }
+      .nc-list ul { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--border); }
+      .nc-row {
+        position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px;
+        min-height: 62px; padding: 9px 20px; font-size: 13.5px; line-height: 20px; color: var(--muted);
+      }
+      .nc-row + .nc-row { border-top: 1px solid var(--border); }
+      .nc-row:has(a):hover { background: var(--surface); }
+      .nc-row.is-new::before { content: ""; position: absolute; left: 7px; top: 17px; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
+      .nc-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; line-height: 22px; font-weight: 600; color: var(--text-strong); text-decoration: none; }
+      a.nc-to::after { content: ""; position: absolute; inset: 0; }   /* the whole row is the link */
+      .nc-to:focus-visible { outline: 0; }
+      .nc-to:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+      .nc-row :is(time, .nc-x) { justify-self: end; }
+      .nc-row time { font-size: 13px; white-space: nowrap; }
+      /* Its parts stay whole on narrow screens; the dot between two goes when
+         they are under each other (it hangs out on the left there). */
+      .nc-body { overflow: hidden; }
+      .nc-body:last-child { grid-column: 1 / -1; }
+      .nc-body > span { display: flex; flex-wrap: wrap; margin-left: -13px; }
+      .nc-body i { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+      .nc-body i::before { content: "·"; display: inline-block; width: 13px; text-align: center; }
+      .nc-row .rate { position: relative; z-index: 1; align-self: start; justify-self: end; margin: -2px -7px -6px 0; }
+      .is-editing .rate { visibility: hidden; }   /* it keeps its place */
+      .nc-x, .nc-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-strong); white-space: nowrap; cursor: pointer; }
+      .nc-x { color: var(--bear); font-size: 13px; }
+      :is(.nc-x, .nc-link):hover { text-decoration: underline; text-underline-offset: 3px; }
+      .nc-end { margin: 0; padding: 13px 20px; font-size: 13px; color: var(--muted); text-align: center; }
+      .nc-none { display: grid; justify-items: center; gap: 3px; padding: 24px 20px 30px; font-size: 14px; color: var(--muted); text-align: center; }
+      .nc-none b { font-size: 15px; font-weight: 600; color: var(--text-strong); }
+      .nc-none .st-btn { margin-top: 13px; }
+      .nc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 0 20px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); white-space: nowrap; }
+      .nc-foot .bad { overflow: hidden; text-overflow: ellipsis; color: var(--bear); }
+      .nc-list ul:last-child { border-bottom: 0; }
+
+      /* Thumbs up and down: on the regime, on a setup, on the alerts about them. */
+      .rate { flex: none; display: inline-flex; align-items: center; gap: 1px; }
+      .rate button {
+        display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0;
+        border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer;
+      }
+      @media (hover: hover) { .rate button:hover { background: var(--surface-hover); color: var(--text-strong); } }
+      .rate .ico { width: 17px; height: 17px; }
+      .rate [aria-pressed="true"] { color: var(--text-strong); }
+      .rate [aria-pressed="true"] .ico { fill: currentColor; }
+      .rate small { margin-right: 5px; font-size: 13px; font-weight: 400; color: var(--bear); white-space: nowrap; }
 
       /* Vertical rhythm between stacked cards. */
       .stack-gap-top { margin-top: 24px; }
@@ -1979,8 +2068,9 @@
         .regime-pill:is(.regime-strong-buy, .regime-buy, .regime-cautious-buy) .rp-label { color: var(--bull); }
         .regime-pill:is(.regime-caution, .regime-risk, .regime-strong-risk) .rp-label { color: var(--bear); }
         .regime-pill.regime-neutral .rp-label { color: var(--muted); }
-        /* Too little room for "Cautious Buy +3.2": the score alone, in the
-           band's colour; on the narrowest screens no pill at all. */
+        /* Too little room for "Cautious Buy +3.2": the band alone, or the
+           score in its colour; on the narrowest screens no pill at all. */
+        .regime-pill.short .rp-score { display: none; }
         .regime-pill.compact { padding-left: 8px; padding-right: 8px; }
         .regime-pill.compact .rp-label { display: none; }
         .regime-pill.compact:is(.regime-strong-buy, .regime-buy, .regime-cautious-buy) .rp-score { color: var(--bull); }
@@ -2166,7 +2256,8 @@
         .kc-head { gap: 8px; min-height: 42px; padding: 14px 16px 0; line-height: 26px; }
         :is(.kc-sym, .kc-price) { font-size: 20px; }
         .kc-name { font-size: 13px; }
-        .kc-base { padding: 3px 16px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .kc-setup { padding: 3px 16px 0; }
+        .kc-base { cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .kc-base.open { white-space: normal; }
         /* Trade plan: Stop / TP1 / TP2 side by side; tap for the full plan. */
         .wl-plan-banner {
@@ -2269,8 +2360,44 @@
         /* Install banner floats above the bottom tab bar. */
         .install-banner { bottom: calc(70px + env(safe-area-inset-bottom)); }
         .auth-pop { width: min(280px, calc(100vw - 32px)); }
-        .settings-dialog { padding: 16px 16px 12px; }
-        .st-seg button { padding: 6px 8px; }
+
+        /* Settings: the list of its pages first, then one page at a time. */
+        .settings { height: min(620px, calc(100% - 40px)); max-height: none; margin: auto; border-radius: 18px; }
+        .st-head { padding: 0 9px 0 18px; }
+        .settings:not([data-page=""]) .st-head { padding-left: 6px; }
+        .settings:not([data-page=""]) .st-back { display: inline-flex; align-items: center; justify-content: center; }
+        .settings:not([data-page=""]) .st-nav, .settings[data-page=""] .st-page { display: none; }
+        .st-body { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+        .st-nav { padding: 0 18px; border: 0; overflow-y: auto; overscroll-behavior: contain; }
+        .st-page { padding: 0 18px 16px; }
+        .st-row, .st-to { min-height: 62px; }
+        .st-nav > :is(.st-row, .st-foot) { display: flex !important; }
+        .st-to, .st-to[aria-current] { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+        .st-to .ico { display: block; flex: none; width: 18px; height: 18px; color: var(--faint); }
+        .st-nav .st-what b, .st-nav [aria-current] b { font-weight: 600; color: var(--text-strong); }
+        .st-nav .st-what span.m-only { display: block !important; }
+        .st-foot { flex-wrap: wrap; gap: 8px 26px; padding: 16px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); white-space: nowrap; }
+        .st-foot a { color: inherit; text-decoration: none; }
+        .st-bands { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 12px; }
+        .st-in :is(input, select), input.st-in, .st-sure > input { font-size: 16px; }
+        .st-times { gap: 10px; }
+        @media (max-width: 340px) { .st-page { padding: 0 12px 16px; } .st-row { gap: 8px; } .st-btn { padding: 0 9px; font-size: 13px; } }
+
+        /* Notifications. */
+        .inbox { inset: 0; margin: auto; height: min(620px, calc(100% - 40px)); max-height: none; border-radius: 18px; }
+        .inbox::backdrop { background: var(--overlay); }
+        .inbox .st-head { padding-left: 18px; }
+        .nc-kinds { padding: 12px 18px; }
+        .nc-kinds button { height: 32px; }
+        .nc-list h3 { padding: 14px 18px 3px; }
+        .nc-row { padding: 11px 18px; }
+        .nc-row.is-new::before { left: 6px; top: 19px; }
+        .nc-foot { min-height: 52px; padding: 0 18px; }
+        .rate button { width: 36px; height: 34px; }
+        .nc-row .rate { margin: -4px -9px -8px 0; }
+        .rg-score > .rate { margin: -6px -9px -6px auto; }
+        .kc-rate { margin: -5px -9px -5px 2px; }
+        @media (max-width: 340px) { .inbox { max-width: none; } .nc-kinds .st-seg button { padding: 0 6px; } .nc-row { gap: 0 8px; padding: 11px 14px 11px 18px; font-size: 12.5px; } .nc-to { font-size: 13px; } }
 
         /* ── Less text on phones: details fold behind a tap ── */
         .d-only { display: none !important; }
@@ -2345,16 +2472,17 @@
           color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
         }
 
-        /* Header search: the magnifier alone. Signed in, it takes the place
-           of the theme button (the theme is in Settings too), so the regime
-           pill keeps its room; signed out, narrow phones close up a little so
-           the name isn't cut. */
+        /* Header search: the magnifier alone. Signed in, the theme button
+           goes (the theme is in Settings too), and on narrow phones the
+           install button, so the regime pill keeps its room next to the bell;
+           signed out, narrow phones close up a little so the name isn't cut. */
         .hdr-actions:has(.auth-avatar-btn) .theme-toggle { display: none; }
         @media (max-width: 389px) {
           .hdr-actions { gap: 6px; }
           .hdr-actions :is(.icon-btn, .hdr-search) { width: 34px; min-width: 34px; }
           .auth-signin { padding: 0 10px; }
         }
+        @media (max-width: 374px) { .hdr-actions:has(.auth-avatar-btn) .install-wrap { display: none; } }
         @media (max-width: 340px) { .install-wrap { display: none; } }
         .hdr-search { width: 36px; height: 36px; padding: 0; justify-content: center; background: var(--bg); color: var(--text); }
         .hdr-search > :not(.ico) { display: none; }
@@ -2504,6 +2632,9 @@
               <svg class="ico i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
               <svg class="ico i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>
             </button>
+            <button type="button" class="icon-btn hdr-bell" id="hdr-bell" aria-label="Notifications" aria-haspopup="dialog" title="Notifications" hidden>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><b></b>
+            </button>
             <span id="auth-wrap" hidden><span id="auth-slot"></span></span>
           </div>
         </div>
@@ -2514,6 +2645,7 @@
     <script>
       (function () {
         var name = location.hash.slice(1).split("/")[0], root = document.documentElement;
+        try { if (!name || name === "notifications") name = localStorage.getItem("kb.open"); } catch (e) {}
         if (!/^(watchlist|global|market|signals|chart)$/.test(name)) return;
         root.setAttribute("data-open", name);
         if (name === "chart") {
@@ -2830,7 +2962,7 @@
         <div class="wl-chart-slot">
           <div class="card kc-card" id="sg-card" data-card="signals">
             <div class="kc-head"><span class="kc-sym" role="heading" aria-level="2"></span><span class="kc-name"></span><span class="kc-price"></span><span class="kc-chg"></span></div>
-            <div class="kc-base" data-m-toggle>&nbsp;</div>
+            <div class="kc-setup"><div class="kc-base" data-m-toggle>&nbsp;</div><div class="kc-rate"></div></div>
             <div class="wl-plan-banner" data-m-toggle><div class="pb-none">Loading…</div></div>
             <div class="kc-tfs" role="group" aria-label="Period"></div>
             <div class="kc-box" id="sg-box"><div class="kc-view"></div></div>
@@ -2962,14 +3094,14 @@
             </tr>
           </thead>
           <tbody>
-              <tr><td>Dot-com Bubble Burst</td><td style="text-align:center">2000-03-24</td><td style="text-align:center">2002-10-09</td><td style="color:var(--bear);font-weight:bold;text-align:center">-49.1%</td><td style="text-align:center">3.78% / 10.97%</td><td style="text-align:center">— / —</td><td style="text-align:center">28.0x / 32.0x</td><td style="text-align:center" title="Top: credit (Baa) −3.0, NFCI −1.0. Bottom: credit (Baa) −3.0. MOVE and member breadth not available yet.">−4.0 / −3.0</td></tr>
-              <tr><td>2008 Financial Crisis</td><td style="text-align:center">2007-10-09</td><td style="text-align:center">2009-03-09</td><td style="color:var(--bear);font-weight:bold;text-align:center">-56.8%</td><td style="text-align:center">3.78% / 19.66%</td><td style="text-align:center">— / —</td><td style="text-align:center">22.0x / 110.0x</td><td style="text-align:center" title="Top: credit (Baa) −1.5; −6.0 on 2007-09-10, a month before. Bottom: MOVE −2.0, credit (Baa) −1.5. Member breadth not available yet.">−1.5 / −3.5</td></tr>
-              <tr><td>2011 Debt Ceiling Crisis</td><td style="text-align:center">2011-04-29</td><td style="text-align:center">2011-10-03</td><td style="color:var(--bear);font-weight:bold;text-align:center">-19.4%</td><td style="text-align:center">4.39% / 8.87%</td><td style="text-align:center">— / —</td><td style="text-align:center">16.0x / 13.0x</td><td style="text-align:center" title="Top: none. Bottom: credit (Baa) −3.0, NFCI −2.0. Member breadth not available yet.">0.0 / −5.0</td></tr>
-              <tr><td>2018 Q4 Fed / Trade War</td><td style="text-align:center">2018-09-20</td><td style="text-align:center">2018-12-24</td><td style="color:var(--bear);font-weight:bold;text-align:center">-19.8%</td><td style="text-align:center">3.16% / 5.34%</td><td style="text-align:center">80.0 / 3.0</td><td style="text-align:center">21.0x / 17.5x</td><td style="text-align:center" title="Top: none (−0.8 a week before). Bottom: credit (Baa) −3.0, NFCI −1.0.">0.0 / −4.0</td></tr>
-              <tr><td>2020 COVID-19 Crash</td><td style="text-align:center">2020-02-19</td><td style="text-align:center">2020-03-23</td><td style="color:var(--bear);font-weight:bold;text-align:center">-33.9%</td><td style="text-align:center">3.59% / 10.87%</td><td style="text-align:center">58.0 / 3.0</td><td style="text-align:center">25.0x / 19.0x</td><td style="text-align:center" title="Top: none. Bottom: rate shock −1.0, MOVE −2.0, credit (Baa) −3.0, NFCI −2.0.">0.0 / −8.0</td></tr>
-              <tr><td>2022 Rate Hike Bear</td><td style="text-align:center">2022-01-03</td><td style="text-align:center">2022-10-12</td><td style="color:var(--bear);font-weight:bold;text-align:center">-25.4%</td><td style="text-align:center">3.05% / 5.23%</td><td style="text-align:center">52.0 / 17.0</td><td style="text-align:center">28.0x / 19.0x</td><td style="text-align:center" title="Top: SKEW −0.8; −2.5 on 2021-12-10. Bottom: rate shock −2.0, MOVE −2.0, NFCI −1.0.">−0.8 / −5.0</td></tr>
-              <tr><td>2024.08 Yen Carry Unwind</td><td style="text-align:center">2024-07-16</td><td style="text-align:center">2024-08-05</td><td style="color:var(--bear);font-weight:bold;text-align:center">-8.5%</td><td style="text-align:center">3.05% / 3.81%</td><td style="text-align:center">56.0 / 25.0</td><td style="text-align:center">28.5x / 26.0x</td><td style="text-align:center" title="Top: SKEW −0.8; −1.8 on 2024-06-14. Bottom: MOVE −1.0, HY widening −1.5.">−0.8 / −2.5</td></tr>
-              <tr><td>2025.04 Tariff Shock</td><td style="text-align:center">2025-02-19</td><td style="text-align:center">2025-04-08</td><td style="color:var(--bear);font-weight:bold;text-align:center">-18.9%</td><td style="text-align:center">2.84% / 4.61%</td><td style="text-align:center">50.0 / 4.0</td><td style="text-align:center">30.0x / 23.0x</td><td style="text-align:center" title="Top: SKEW −1.6; −2.6 on 2025-01-17. Bottom: MOVE −2.0, HY widening −3.0, NFCI −1.0.">−1.6 / −6.0</td></tr>
+              <tr><td>Dot-com Bubble Burst</td><td style="text-align:center">2000-03-24</td><td style="text-align:center">2002-10-09</td><td style="color:var(--down);font-weight:bold;text-align:center">-49.1%</td><td style="text-align:center">3.78% / 10.97%</td><td style="text-align:center">— / —</td><td style="text-align:center">28.0x / 32.0x</td><td style="text-align:center" title="Top: credit (Baa) −3.0, NFCI −1.0. Bottom: credit (Baa) −3.0. MOVE and member breadth not available yet.">−4.0 / −3.0</td></tr>
+              <tr><td>2008 Financial Crisis</td><td style="text-align:center">2007-10-09</td><td style="text-align:center">2009-03-09</td><td style="color:var(--down);font-weight:bold;text-align:center">-56.8%</td><td style="text-align:center">3.78% / 19.66%</td><td style="text-align:center">— / —</td><td style="text-align:center">22.0x / 110.0x</td><td style="text-align:center" title="Top: credit (Baa) −1.5; −6.0 on 2007-09-10, a month before. Bottom: MOVE −2.0, credit (Baa) −1.5. Member breadth not available yet.">−1.5 / −3.5</td></tr>
+              <tr><td>2011 Debt Ceiling Crisis</td><td style="text-align:center">2011-04-29</td><td style="text-align:center">2011-10-03</td><td style="color:var(--down);font-weight:bold;text-align:center">-19.4%</td><td style="text-align:center">4.39% / 8.87%</td><td style="text-align:center">— / —</td><td style="text-align:center">16.0x / 13.0x</td><td style="text-align:center" title="Top: none. Bottom: credit (Baa) −3.0, NFCI −2.0. Member breadth not available yet.">0.0 / −5.0</td></tr>
+              <tr><td>2018 Q4 Fed / Trade War</td><td style="text-align:center">2018-09-20</td><td style="text-align:center">2018-12-24</td><td style="color:var(--down);font-weight:bold;text-align:center">-19.8%</td><td style="text-align:center">3.16% / 5.34%</td><td style="text-align:center">80.0 / 3.0</td><td style="text-align:center">21.0x / 17.5x</td><td style="text-align:center" title="Top: none (−0.8 a week before). Bottom: credit (Baa) −3.0, NFCI −1.0.">0.0 / −4.0</td></tr>
+              <tr><td>2020 COVID-19 Crash</td><td style="text-align:center">2020-02-19</td><td style="text-align:center">2020-03-23</td><td style="color:var(--down);font-weight:bold;text-align:center">-33.9%</td><td style="text-align:center">3.59% / 10.87%</td><td style="text-align:center">58.0 / 3.0</td><td style="text-align:center">25.0x / 19.0x</td><td style="text-align:center" title="Top: none. Bottom: rate shock −1.0, MOVE −2.0, credit (Baa) −3.0, NFCI −2.0.">0.0 / −8.0</td></tr>
+              <tr><td>2022 Rate Hike Bear</td><td style="text-align:center">2022-01-03</td><td style="text-align:center">2022-10-12</td><td style="color:var(--down);font-weight:bold;text-align:center">-25.4%</td><td style="text-align:center">3.05% / 5.23%</td><td style="text-align:center">52.0 / 17.0</td><td style="text-align:center">28.0x / 19.0x</td><td style="text-align:center" title="Top: SKEW −0.8; −2.5 on 2021-12-10. Bottom: rate shock −2.0, MOVE −2.0, NFCI −1.0.">−0.8 / −5.0</td></tr>
+              <tr><td>2024.08 Yen Carry Unwind</td><td style="text-align:center">2024-07-16</td><td style="text-align:center">2024-08-05</td><td style="color:var(--down);font-weight:bold;text-align:center">-8.5%</td><td style="text-align:center">3.05% / 3.81%</td><td style="text-align:center">56.0 / 25.0</td><td style="text-align:center">28.5x / 26.0x</td><td style="text-align:center" title="Top: SKEW −0.8; −1.8 on 2024-06-14. Bottom: MOVE −1.0, HY widening −1.5.">−0.8 / −2.5</td></tr>
+              <tr><td>2025.04 Tariff Shock</td><td style="text-align:center">2025-02-19</td><td style="text-align:center">2025-04-08</td><td style="color:var(--down);font-weight:bold;text-align:center">-18.9%</td><td style="text-align:center">2.84% / 4.61%</td><td style="text-align:center">50.0 / 4.0</td><td style="text-align:center">30.0x / 23.0x</td><td style="text-align:center" title="Top: SKEW −1.6; −2.6 on 2025-01-17. Bottom: MOVE −2.0, HY widening −3.0, NFCI −1.0.">−1.6 / −6.0</td></tr>
           </tbody>
         </table>
         </div>
@@ -3078,6 +3210,119 @@
         <div id="fetch-status"></div>
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+
+        <!-- ── What the user has set ─────────────────────────────────────────
+             On this device and, when signed in, with the account (user_settings
+             in Supabase, section 8 of supabase/schema.sql), where the account's
+             values win. Every part of the page adds its own settings here, with
+             usual (the value nobody has chosen yet), get() and put(). -->
+        <script>
+        window.kbPrefs = (() => {
+          const UNSENT = "kb.unsent", REREAD_MS = 5 * 60 * 1000;
+          const all = new Map();
+          let unsent = new Set();     // changed here, not in the account yet
+          try { unsent = new Set(JSON.parse(localStorage.getItem(UNSENT)) || []); } catch (e) {}
+          let place = "device", stuck = false, owner = null, known = false, busy = false, readAt = 0, timer = null;
+          const me = () => (window.ptAuth && window.ptAuth.user ? window.ptAuth.user.id : null);
+          const tell = () => window.dispatchEvent(new CustomEvent("kb:prefs"));
+          const note = () => {
+            try { if (unsent.size) localStorage.setItem(UNSENT, JSON.stringify([...unsent])); else localStorage.removeItem(UNSENT); } catch (e) {}
+          };
+          // The database hands the keys back in another order and without nulls.
+          const plain = (v) => JSON.stringify(v, (k, x) => (!x || typeof x !== "object" || Array.isArray(x) ? x
+            : Object.fromEntries(Object.entries(x).filter(([, y]) => y != null).sort(([a], [b]) => (a < b ? -1 : 1)))));
+          const same = (a, b) => plain(a) === plain(b);
+
+          async function load() {
+            const id = me();
+            let data = null, error = null;
+            try { ({ data, error } = await window.ptAuth.client.from("user_settings").select("settings").maybeSingle()); } catch (e) { error = e; }
+            if (me() !== id) return;
+            place = error ? "device" : "account";
+            if (error) return tell();
+            readAt = Date.now();
+            const kept = (data && data.settings) || {};
+            for (const [name, it] of all) {
+              if (unsent.has(name)) continue;
+              if (!(name in kept)) { if (!same(it.get(), it.usual)) unsent.add(name); }   // new to the account
+              else if (!same(kept[name], it.get())) it.put(kept[name]);
+            }
+            note(); tell();
+            return send();
+          }
+          async function send() {
+            clearTimeout(timer);
+            if (busy || !me() || place !== "account") return;
+            busy = true;
+            try {
+              for (const name of unsent) if (!all.has(name)) unsent.delete(name);
+              while (unsent.size && me()) {
+                const values = JSON.parse(JSON.stringify(Object.fromEntries([...unsent].map((name) => [name, all.get(name).get()]))));
+                const { error } = await window.ptAuth.client.rpc("save_settings", { p_settings: values });
+                stuck = Boolean(error);
+                if (error) break;   // again with the next change, or on coming back to the page
+                for (const name of [...unsent]) if (!(name in values) || same(values[name], all.get(name).get())) unsent.delete(name);
+                note();
+              }
+            } catch (e) { stuck = true; } finally { busy = false; }
+            tell();
+          }
+          function changed(name) {
+            // Signed out, it stays on this device. In the first second nobody
+            // knows yet whether there is an account.
+            if (me() || (!known && window.ptAuth && window.ptAuth.enabled)) {
+              unsent.add(name); note();
+              clearTimeout(timer); timer = setTimeout(send, 800);
+            }
+            tell();
+          }
+          // Another account, or none: what waited isn't theirs, and neither is
+          // what goes with an account (leaves).
+          function whose() {
+            const id = me();
+            if (owner && owner !== id) for (const it of all.values()) if (it.leaves) it.put(it.usual);
+            if (owner ? owner !== id : !id) { unsent.clear(); note(); }
+            owner = id;
+            if (id) return load();
+            place = "device"; tell();
+          }
+
+          function add(name, setting) { all.set(name, setting); }
+          // One of a few words, stored under `key`. The first is the usual one.
+          function choice(name, key, words, use) {
+            add(name, {
+              usual: words[0],
+              get() { let v = null; try { v = localStorage.getItem(key); } catch (e) {} return words.includes(v) ? v : words[0]; },
+              put(v) {
+                if (!words.includes(v)) return;
+                try { if (v === words[0]) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) {}
+                if (use) use(v);
+              },
+            });
+          }
+          document.addEventListener("DOMContentLoaded", async () => {
+            if (!window.ptAuth) return;
+            await window.ptAuth.ready;
+            known = true;
+            whose();
+          });
+          window.addEventListener("pt:auth-change", () => { if (known) whose(); });
+          document.addEventListener("visibilitychange", () => {
+            if (!me()) return;
+            if (!document.hidden && Date.now() - readAt > REREAD_MS) load(); else send();
+          });
+          window.addEventListener("online", () => { if (me()) load(); });
+          return {
+            add, choice, changed,
+            get: (name) => all.get(name).get(),
+            set(name, v) { all.get(name).put(v); changed(name); },
+            isUsual: (name) => same(all.get(name).get(), all.get(name).usual),
+            get place() { return stuck ? "device" : place; },   // where a change is kept
+            beforeSignOut: () => Promise.race([send(), new Promise((done) => setTimeout(done, 2500))]),
+          };
+        })();
+        </script>
+
         <script>
         let indicatorChart = null;
         let currentIndicatorId = "market_regime";
@@ -3090,7 +3335,7 @@
         let _tcCache = null;
         function _tc() {
           const theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
-          if (_tcCache && _tcCache.theme === theme) return _tcCache;
+          if (_tcCache && _tcCache.theme === theme) return _tcCache;   // "kb:theme" empties it when the price colors change
           const cs = getComputedStyle(document.documentElement);
           const dark = theme === "dark";
           const v = (name, lightFb, darkFb) => (cs.getPropertyValue(name) || "").trim() || (dark ? darkFb : lightFb);
@@ -3108,6 +3353,8 @@
             surface: v("--surface", "#fafafa", "#1c1c1c"),
             bull: v("--bull", "#16803d", "#4ade80"),
             bear: v("--bear", "#dc4444", "#f87171"),
+            up: v("--up", "#16803d", "#4ade80"),
+            down: v("--down", "#dc4444", "#f87171"),
             brand: v("--brand", "#a3cf42", "#b7dc59"),
             brandInk: v("--brand-ink", "#466a12", "#b7dc59"),
             chart: v("--chart", "#729e2c", "#b7dc59"),
@@ -3217,13 +3464,22 @@
           };
         }
         const US_LABEL = { open: "US open", pre: "Pre-market", after: "After hours", closed: "US closed" };
-        // "US closed for Christmas, opens Mon 10:30 PM", in the device's time.
-        function usHoursText(us = usMarket(), now = new Date()) {
-          const at = (ms, weekday) => new Date(ms).toLocaleString("en-US", { ...(weekday ? { weekday: "short" } : {}), hour: "numeric", minute: "2-digit" });
+        // ── Times ─────────────────────────────────────────────────────────
+        // This device's, or New York's when that is picked in Settings.
+        const _inNy = () => kbPrefs.get("times") === "ny";
+        const _zone = () => (_inNy() ? { timeZone: "America/New_York" } : {});
+        const _dayAt = (ms) => new Date(ms).toLocaleDateString("en-US", _zone());
+        // "Nov 26, 4:30 PM", or "4:30 PM ET" with an empty `day`.
+        const _stamp = (ms, day = { month: "short", day: "numeric" }) =>
+          new Date(ms).toLocaleString("en-US", { ...day, hour: "numeric", minute: "2-digit", ..._zone() }) + (_inNy() ? " ET" : "");
+
+        // "US closed for Christmas, opens Mon 10:30 PM"
+        function usHoursText(us = usMarket(), now = Date.now()) {
+          const at = (ms, weekday) => _stamp(ms, weekday ? { weekday: "short" } : {});
           if (us.state === "open") return `US open, closes ${us.early ? "early at " : ""}${at(us.closes)}`;
           const is = us.state === "pre" ? "US pre-market" : us.state === "after" ? "US after hours"
             : `US closed${us.holiday ? ` for ${us.holiday}` : ""}`;
-          return `${is}, opens ${at(us.opens, new Date(us.opens).toDateString() !== now.toDateString())}`;
+          return `${is}, opens ${at(us.opens, _dayAt(us.opens) !== _dayAt(now))}`;
         }
 
         // ── Asking the Worker ─────────────────────────────────────────────
@@ -3267,7 +3523,6 @@
             for (const old of all.slice(0, Math.max(0, all.length - 60))) await kept.delete(old);
           } catch (e) { /* no storage in this browser */ }
         }, 10000);
-        const _stamp = (ms) => new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
         let _askTimer = null, _askPause = 0;
         function _sayNoAnswer() {
           const note = document.getElementById("stale-note");
@@ -3331,6 +3586,8 @@
         // marked data-fold="all" (the Glossary), which fold at every width.
         const _phoneMq = window.matchMedia("(max-width: 720px)");
         function _isPhone() { return _phoneMq.matches; }
+        const _isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const _installed = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
         // Phone-sized chart box (a hidden tab reports 0 px: use the media query).
         function _narrowChart(id) {
           const el = document.getElementById(id);
@@ -3861,6 +4118,19 @@
           for (const it of list) if (!out.includes(it)) out.push(it);
           return out;
         }
+        kbPrefs.add("assets", {
+          usual: { custom: [], hidden: [], order: [] },
+          get: () => ({
+            custom: getCustomAssets().slice(0, 30).map((a) => ({ symbol: a.symbol, name: String(a.name || "").slice(0, 50) })),
+            hidden: _readList(ASSET_HIDDEN_KEY), order: _readList(ASSET_ORDER_KEY),
+          }),
+          put(v) {
+            const list = (key) => (v && Array.isArray(v[key]) ? v[key].slice(0, 60) : []);
+            _writeList(ASSET_CUSTOM_KEY, list("custom")); _writeList(ASSET_HIDDEN_KEY, list("hidden")); _writeList(ASSET_ORDER_KEY, list("order"));
+            _loadedAt.delete(loadMarketOverview);
+            if (currentTab === "global") refreshPage();
+          },
+        });
         function addAsset(pick) {
           const sym = String((pick && pick.symbol) || "").toUpperCase();
           if (!ASSET_RE.test(sym)) return;
@@ -3871,6 +4141,7 @@
           } else if (!getCustomAssets().some((a) => a.symbol.toUpperCase() === sym)) {
             _writeList(ASSET_CUSTOM_KEY, [...getCustomAssets(), { symbol: sym, name: String((pick && pick.name) || "").slice(0, 80) }]);
           }
+          kbPrefs.changed("assets");
           loadMarketOverview();
         }
         function removeAsset(key) {
@@ -3881,11 +4152,13 @@
             _writeList(ASSET_HIDDEN_KEY, [..._readList(ASSET_HIDDEN_KEY), key]);
           }
           _writeList(ASSET_ORDER_KEY, _readList(ASSET_ORDER_KEY).filter((k) => k !== key));
+          kbPrefs.changed("assets");
           renderAssets();
         }
         function moveAssetToTop(key) {
           _writeList(ASSET_ORDER_KEY, [key, ..._assetList().map((a) => a.key).filter((k) => k !== key)]);
           _tableSortState.assets = null;  // the manual order is what shows
+          kbPrefs.changed("assets");
           renderAssets();
         }
         function initAssetSearch() {
@@ -4226,7 +4499,7 @@
           const dates = series.map(p => p.date);
           const closes = series.map(p => p.close);
           const isUp = closes[closes.length - 1] >= closes[0];
-          const lineColor = isUp ? T.bull : T.bear;
+          const lineColor = isUp ? T.up : T.down;
           const left = Math.max(...closes) > 9e4 ? 62 : 54, right = 16;
           const byDay = currentStockRange === "1mo" || currentStockRange === "3mo";
           const dateLabel = (v) => !v ? "" : byDay ? v.slice(5) : v.slice(0, 7);
@@ -4777,13 +5050,13 @@
           if (v === null || v === undefined) return T.muted;
           const n = Number(v);
           if (Number.isNaN(n)) return T.muted;
-          return n >= 0 ? T.bull : T.bear;
+          return n >= 0 ? T.up : T.down;
         }
         // Same, as a CSS variable for HTML (tooltips, lists).
         function _chgVar(v) {
           const n = Number(v);
           if (v === null || v === undefined || Number.isNaN(n)) return "var(--muted)";
-          return n >= 0 ? "var(--bull)" : "var(--bear)";
+          return n >= 0 ? "var(--up)" : "var(--down)";
         }
 
         function _truncate(str, n) {
@@ -4854,13 +5127,10 @@
             if (asofEl) {
               const at = data.as_of_utc ? new Date(data.as_of_utc) : null;
               if (at && !Number.isNaN(at.getTime())) {
-                // "8:37 PM", or "25 Nov, 8:37 PM" when it isn't today, so that
+                // "8:37 PM", or "Nov 25, 8:37 PM" when it isn't today, so that
                 // it fits beside the zoom buttons; the whole of it on hover.
-                const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-                const short = at.toDateString() === new Date().toDateString()
-                  ? time : `${at.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`;
-                asofEl.textContent = `as of ${short}`;
-                asofEl.title = at.toLocaleString();
+                asofEl.textContent = `as of ${_dayAt(at) === _dayAt(Date.now()) ? _stamp(at, {}) : _stamp(at)}`;
+                asofEl.title = _stamp(at, { year: "numeric", month: "short", day: "numeric" });
               } else {
                 asofEl.textContent = "";
               }
@@ -5764,8 +6034,7 @@
             const resp = await askApi("/api/market-timing");
             if (!resp.ok) return false;
             const data = await resp.json();
-            const at = data.as_of_utc
-              ? "Updated " + new Date(data.as_of_utc).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+            const at = data.as_of_utc ? "Updated " + _stamp(data.as_of_utc) : "";
             const rows = (data.rows || []).filter(Boolean);
             if (!rows.length) return false;
             list.innerHTML = rows.map((r) => {
@@ -5787,8 +6056,7 @@
         // ── Trade Plan (next session) ──────────────────────────────────────
         // Setups and Special Focus bases from the list on screen and from the
         // market scan, with the buy price, stop and a share count for the risk
-        // set below. Account size and risk stay in this browser
-        // (localStorage), never uploaded.
+        // set below or in Settings.
         const HOLD_HINTS = {
           TRIM_8: "Below EMA 8: trim 1/3 if held",
           EXIT_21: "Below EMA 21: exit if held",
@@ -5799,6 +6067,16 @@
           try { return Object.assign({ acct: null, risk: 1 }, JSON.parse(localStorage.getItem(TP_KEY) || "{}")); }
           catch (e) { return { acct: null, risk: 1 }; }
         }
+        kbPrefs.add("plan", {
+          usual: { risk: 1 }, leaves: true,
+          get() { const { acct, risk } = _tpPrefs(); return { ...(acct > 0 ? { acct } : {}), risk }; },
+          put(v) {
+            const acct = Number(v && v.acct), risk = Number(v && v.risk);
+            try { localStorage.setItem(TP_KEY, JSON.stringify({ acct: acct > 0 ? acct : null, risk: risk > 0 && risk <= 5 ? risk : 1 })); } catch (e) {}
+            renderTradePlan();
+            if (window.kbCards) window.kbCards.rows();
+          },
+        });
         function _tpRiskPct() { const r = Number(_tpPrefs().risk); return r > 0 && r <= 5 ? r : 1; }
         function _tpShares(entry, stop) {
           const acct = Number(_tpPrefs().acct);
@@ -5865,13 +6143,7 @@
           body.innerHTML = (rows ? `<div class="tp-list">${rows}</div>` : `<div class="tp-empty">${none}</div>`) + warn +
             `<div class="tp-acct"><label for="tp-acct">Account $</label><input id="tp-acct" type="number" min="0" step="1000" inputmode="numeric" placeholder="50,000" value="${prefs.acct ?? ""}" />
               <label for="tp-risk">Risk</label><input id="tp-risk" class="tp-risk" type="number" min="0.1" max="5" step="0.25" inputmode="decimal" value="${_tpRiskPct()}" />%</div>`;
-          const save = () => {
-            const acct = Number(document.getElementById("tp-acct").value);
-            const risk = Number(document.getElementById("tp-risk").value);
-            localStorage.setItem(TP_KEY, JSON.stringify({ acct: acct > 0 ? acct : null, risk: risk > 0 && risk <= 5 ? risk : 1 }));
-            renderTradePlan();
-            window.kbCards.rows();
-          };
+          const save = () => kbPrefs.set("plan", { acct: document.getElementById("tp-acct").value, risk: document.getElementById("tp-risk").value });
           document.getElementById("tp-acct").addEventListener("change", save);
           document.getElementById("tp-risk").addEventListener("change", save);
           const all = [...body.querySelectorAll(".tp-row")];
@@ -6169,9 +6441,7 @@
           const meta = document.getElementById("wl-focus-meta");
           if (!wrap) return;
           const focus = wlData.focus || [];
-          const computed = wlData.computed_at
-            ? new Date(wlData.computed_at).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" })
-            : "—";
+          const computed = wlData.computed_at ? _stamp(wlData.computed_at) : "—";
           meta.textContent = `${focus.length} flagged`;
           meta.title = `Updated ${computed}`;
           if (!focus.length) {
@@ -6485,11 +6755,25 @@
         window.loadWatchlist = loadWatchlist;
         window.addWatchlistSymbol = addWatchlistSymbol;
 
+        // ---- Settings → Preferences ----
+        kbPrefs.choice("colors", "kb.colors", ["green", "red"], (v) => {
+          if (v === "red") document.documentElement.setAttribute("data-updown", "red");
+          else document.documentElement.removeAttribute("data-updown");
+          window.dispatchEvent(new CustomEvent("kb:theme"));
+        });
+        kbPrefs.choice("times", "kb.times", ["device", "ny"], () => {
+          _updateLiveStatus();
+          _loadedAt.clear();
+          if (currentTab) refreshPage();
+        });
+
         // ---- Tab navigation ----
         // "chart" has no tab: its address names the stock (#chart/NVDA).
         const TAB_IDS = ["prediction", "watchlist", "market", "global", "signals", "chart"];
         const DEFAULT_TAB = "prediction";
         let currentTab = null;
+        // The page for an address that doesn't name one ("Open on" in Settings).
+        kbPrefs.choice("open", "kb.open", TAB_IDS.slice(0, -1));
 
         // push: the user picked the tab, so it opens from its top.
         function switchTab(address, push) {
@@ -6569,7 +6853,11 @@
           });
           // Back and Forward (popstate comes first, in time for the browser to
           // restore the scroll position), and an address edited by hand.
-          const fromAddress = () => switchTab((location.hash || "").replace(/^#/, "") || DEFAULT_TAB, false);
+          const fromAddress = () => {
+            const name = location.hash.slice(1);
+            if (name !== "notifications") switchTab(name || kbPrefs.get("open"), false);
+            else if (!currentTab) switchTab(kbPrefs.get("open"), false);   // they open on top of it
+          };
           window.addEventListener("popstate", fromAddress);
           window.addEventListener("hashchange", fromAddress);
           fromAddress();
@@ -6678,7 +6966,8 @@
           });
 
           // ── Navbar clock ──────────────────────────────────────────────────
-          // Local-only ticking clock at the far right of the tab bar.
+          // Ticking clock at the far right of the tab bar: this device's time,
+          // or New York's (Settings).
           // Colon breathes every two seconds; the hour and minute fade through
           // the page background color when they roll over. No network calls.
           (function initNavbarClock() {
@@ -6700,14 +6989,13 @@
               const colonEl = document.getElementById("clock-colon");
               if (!dateEl || !hourEl || !minEl || !ampmEl || !colonEl) return;
 
-              const now = new Date();
-              const dateStr = months[now.getMonth()] + " " + now.getDate() + ", " + now.getFullYear();
-              let hr = now.getHours();
-              const ampm = hr >= 12 ? "PM" : "AM";
-              hr = hr % 12;
-              if (hr === 0) hr = 12;
-              const hrStr = String(hr);
-              const minStr = String(now.getMinutes()).padStart(2, "0");
+              const now = new Date(), ny = _inNy() && _nyTime(now), date = ny && new Date(ny.day);
+              const dateStr = ny ? `${months[date.getUTCMonth()]} ${date.getUTCDate()}, ${date.getUTCFullYear()}`
+                : `${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+              const hr = ny ? Math.floor(ny.mins / 60) : now.getHours();
+              const ampm = (hr >= 12 ? "PM" : "AM") + (ny ? " ET" : "");
+              const hrStr = String(hr % 12 || 12);
+              const minStr = String(ny ? ny.mins % 60 : now.getMinutes()).padStart(2, "0");
 
               if (dateEl.textContent !== dateStr) dateEl.textContent = dateStr;
               if (hourEl.textContent !== hrStr) {
@@ -6842,7 +7130,7 @@
               } else {
                 _lastDataUpdate = d;
                 // e.g. "Nov 26, 4:30 PM"
-                if (el) el.textContent = d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+                if (el) el.textContent = _stamp(d);
               }
             }
             _updateLiveStatus();
@@ -6908,6 +7196,12 @@
           ["regime-strong-buy",   "Strong Buy",   "≥ +9.0",       "buy-strong",   9,   13.5],
         ];
         let _signalCounts = { top: null, bottom: null };
+        // What a thumb up or down on this reading keeps, as in the alerts
+        // about it (regimeFacts() in the Worker).
+        const _regimeFacts = (r) => ({
+          model: r.version, at: r.computed_at, label: r.label, score: r.score,
+          inputs: Object.fromEntries((r.contributions || []).filter((c) => !c.stale).map((c) => [c.indicator_id, [Math.round(c.value * 100) / 100, c.points]])),
+        });
 
         async function loadSignalsAndRegime() {
           try {
@@ -6955,7 +7249,7 @@
     <button type="button" class="regime-alert-btn" data-open-alerts title="Get a push notification when the regime changes">${BELL_ICON}<span>Alerts</span></button>
   </div>
   <div class="rg-label">${r.label}</div>
-  <div class="rg-score">${scoreStr}<span>score</span></div>
+  <div class="rg-score">${scoreStr}<span>score</span>${kbRate.html("regime", _regimeFacts(r))}</div>
   <div class="rg-pts"><span class="buy">+${r.buy_points.toFixed(1)} buy</span> / <span class="risk">${r.risk_points > 0 ? "−" : ""}${r.risk_points.toFixed(1)} risk</span> · ${r.coverage}/${r.total} inputs triggered</div>
   <div class="rg-scale" role="img" aria-label="Score ${scoreStr}: ${r.label}, on a scale from Strong Risk to Strong Buy">${segs}<i class="rg-pointer" style="left:${pointer.toFixed(1)}%"></i></div>
   <div class="rg-scale-labels"><span>Risk</span><span>Neutral</span><span>Buy</span></div>
@@ -6999,16 +7293,17 @@
         }
 
         // Phone header: the regime pill shares the top row with the brand and
-        // the buttons. When "Cautious Buy +3.2" doesn't fit, the score shows
-        // alone; when even that doesn't fit, the pill steps aside.
+        // the buttons. When "Cautious Buy +3.2" doesn't fit, the band shows
+        // alone, or else the score; when even that doesn't, the pill steps aside.
         function _fitRegimePill() {
           const pill = document.getElementById("regime-pill");
           const meta = pill && pill.parentElement;
           if (!pill || !meta) return;
-          pill.classList.remove("compact", "no-room");
+          pill.classList.remove("short", "compact", "no-room");
           if (!_isPhone() || !pill.offsetWidth) return;
           const over = () => pill.getBoundingClientRect().right > meta.getBoundingClientRect().right + 0.5;
-          if (over()) pill.classList.add("compact");
+          if (over()) pill.classList.add("short");
+          if (over()) pill.classList.replace("short", "compact");
           if (over()) pill.classList.add("no-room");
         }
         (() => {
@@ -7048,7 +7343,7 @@
           · <a href="https://wenha0zhang.github.io/" target="_blank" rel="noopener">Personal Site</a>
         </div>
         <div class="footer-note">For information only, not investment advice.</div>
-        <div class="footer-copy">&copy; 2026 Wenhao Zhang · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div>
+        <div class="footer-copy">&copy; 2026 Wenhao Zhang · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <button type="button" data-open-settings>Settings</button></div>
       </footer>
     </div>
 
@@ -7072,10 +7367,9 @@
     <script>
     (() => {
       const ua = navigator.userAgent || "";
-      const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isIOS = _isIOS, installed = _installed;
       const isAndroid = /Android/i.test(ua);
       const inApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|WeChat|Weibo|LinkedInApp|TikTok|Snapchat/i.test(ua);
-      const installed = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
       const handheld = () => window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(max-width: 1099px)").matches;
       const DISMISS_KEY = "pt.installDismissedAt";
       const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11v9h12v-9"/></svg>';
@@ -7240,6 +7534,7 @@
         if (!wrap || !slot) return;
         wrap.hidden = false;
         const u = st.session && st.session.user;
+        document.getElementById("hdr-bell").hidden = !u;
         if (!u) {
           slot.innerHTML = `<button type="button" class="auth-signin" id="auth-signin">Sign in</button>` +
             (failure ? ` <span class="auth-error" title="${esc(failure)}">Sign-in failed</span>` : "");
@@ -7299,7 +7594,7 @@
 
       async function signIn() {
         if (!st.client) return;
-        const tab = (location.hash || "#prediction").slice(1);
+        const tab = location.hash.slice(1) || currentTab || "prediction";
         if (useDirect()) {
           try { await startDirect(tab); return; }
           catch (e) { console.warn("Direct Google sign-in unavailable:", e); }
@@ -7383,6 +7678,7 @@
         }
         // Signing out also stops the account's alerts here (or on every
         // device), and drops the kept answers about its list.
+        try { await kbPrefs.beforeSignOut(); } catch (e) {}
         try { if (window.ptAlerts) await window.ptAlerts.beforeSignOut(everywhere); } catch (e) {}
         try { await window.ptDrawings.beforeSignOut(); } catch (e) {}
         try { await st.client.auth.signOut({ scope: "local" }); } catch (e) {}
@@ -7424,9 +7720,12 @@
         const failure = cleanAuthParams() || direct.failure;
         await refreshAdmin();
         renderAuthUI(failure);
-        // If this finished after the 8s fallback, the watchlist already
-        // loaded as signed-out: reload it with the real session.
-        if (st.isReady && st.session && typeof loadWatchlist === "function") loadWatchlist(false);
+        // If this finished after the 8s fallback, the page already loaded as
+        // signed-out: tell it, and reload the watchlist with the real session.
+        if (st.isReady && st.session) {
+          window.dispatchEvent(new CustomEvent("pt:auth-change"));
+          if (typeof loadWatchlist === "function") loadWatchlist(false);
+        }
         // Supabase warns against awaiting auth calls inside this callback.
         st.client.auth.onAuthStateChange((_event, session) => { setTimeout(() => onAuthChange(session), 0); });
       }
@@ -7438,87 +7737,197 @@
     })();
     </script>
 
-    <!-- ── Settings dialog: account, theme, regime alerts, stock lists and
-         delete account. Section bodies are filled in by the script below;
-         the regime card's "Alerts" button opens it at the alerts section. -->
-    <dialog class="alerts-dialog settings-dialog" id="alerts-dialog" aria-labelledby="settings-title">
-      <form method="dialog" class="ad-head">
-        <h3 id="settings-title">Settings</h3>
-        <button class="ad-x" value="close" aria-label="Close">&times;</button>
-      </form>
-      <section class="st-sec" id="st-account" aria-label="Account"></section>
-      <section class="st-sec" aria-labelledby="st-theme-h">
-        <h4 class="st-h" id="st-theme-h">Appearance</h4>
-        <div class="ad-row">
-          <div><b>Theme</b><div class="ad-sub">System follows your device's light or dark mode.</div></div>
-          <div class="st-seg" id="st-theme" role="radiogroup" aria-label="Theme">
-            <button type="button" role="radio" data-theme-choice="system">System</button>
-            <button type="button" role="radio" data-theme-choice="light">Light</button>
-            <button type="button" role="radio" data-theme-choice="dark">Dark</button>
-          </div>
-        </div>
-      </section>
-      <section class="st-sec" id="st-alerts" aria-labelledby="alerts-title">
-        <h4 class="st-h" id="alerts-title">Alerts</h4>
-        <p class="ad-lead">Get a push notification when the market regime moves into a band you pick, or when a watchlist buy point triggers.</p>
-        <div id="alerts-body"></div>
-        <p class="ad-note">A new band has to hold for two checks in a row (about 30–60 min) before an alert goes out, and the same band isn't announced twice within 12 hours. Buy points are checked about every 30 minutes while the US market is open, and each one is sent once. Alerts are an early-warning gauge, not trading advice.</p>
-      </section>
-      <section class="st-sec" id="st-lists" aria-labelledby="st-lists-h"></section>
-      <section class="st-sec" id="st-danger" aria-labelledby="st-danger-h" hidden></section>
+    <!-- ── Thumbs up and down ────────────────────────────────────────────────
+         On the market regime and on the stocks it picks: on their cards and on
+         the alerts about them. Each of the two has a table of its own in
+         Supabase (section 9 of schema.sql), to improve how it is worked out
+         with later; for now the page only shows users what they gave. One
+         thumb per user and day of the regime, and per setup, wherever it is
+         given. Signed out there are none. -->
+    <script>
+    const kbRate = (() => {
+      const nyDate = (at) => (Date.parse(at) ? new Date(_nyTime(Date.parse(at)).day).toISOString().slice(0, 10) : "");
+      const KINDS = {
+        regime: { table: "regime_ratings", key: (d) => ({ day: nyDate(d.at), label: d.label }) },
+        setup: { table: "stock_ratings", key: ({ symbol, setup, day }) => ({ symbol, setup, day }) },
+      };
+      const DAYS = 100;            // alerts are kept for 90
+      const AGAIN = 5 * 60 * 1000; // coming back to the page: asked again when older
+      const THUMB = '<path d="M8.4 10.6l3.3-6.4a2 2 0 0 1 2 2v3.6h4.1a1.8 1.8 0 0 1 1.8 2.1l-1 5.8a2 2 0 0 1-2 1.6H8.4z"/><path d="M8.4 10.6H4.7v8.7h3.7"/>';
+      const about = new Map();     // id → what it is given to: { kind, key, data }
+      let votes = null;            // id → 1 or -1; null as long as they aren't known: no thumbs then
+      let saved = new Map();       // the same, as in the database
+      let given = 0, askedAt = 0, queue = Promise.resolve();
+      const me = () => window.ptAuth.user;
+      const idOf = (kind, key) => [kind, ...Object.values(key)].join("|");
+
+      // Two buttons, or nothing when there is nothing to judge. data is saved
+      // with the vote: what the algorithm said, and its version.
+      function html(kind, data) {
+        const key = data && KINDS[kind] ? KINDS[kind].key(data) : {};
+        if (!Object.keys(key).length || Object.values(key).some((v) => !v)) return "";
+        const id = idOf(kind, key);
+        about.set(id, { kind, key, data });
+        const button = (vote, name) => `<button type="button" data-vote="${vote}" aria-pressed="${Boolean(votes) && votes.get(id) === vote}" aria-label="${name}" title="${name}">` +
+          `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${vote > 0 ? THUMB : `<g transform="rotate(180 12 12)">${THUMB}</g>`}</svg></button>`;
+        return `<span class="rate" data-rate="${_escHtml(id)}"${votes ? "" : " hidden"}><small role="status"></small>${button(1, "Good call")}${button(-1, "Bad call")}</span>`;
+      }
+      function paint(failed) {
+        for (const el of document.querySelectorAll("[data-rate]")) {
+          const vote = votes && votes.get(el.dataset.rate);
+          el.hidden = !votes;
+          el.querySelector("small").textContent = failed === el.dataset.rate ? "Not saved" : "";
+          for (const b of el.querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number(b.dataset.vote) === vote));
+        }
+      }
+      async function load() {
+        const who = me() && me().id, before = given;
+        if (!who) { votes = null; return paint(); }
+        askedAt = Date.now();
+        try {
+          await queue;
+          const since = new Date(Date.now() - DAYS * 864e5).toISOString().slice(0, 10);
+          const got = await Promise.all(Object.entries(KINDS).map(async ([kind, { table }]) => {
+            const { data, error } = await window.ptAuth.client.from(table).select(`${kind === "regime" ? "day,label" : "symbol,setup,day"},vote`).gte("day", since);
+            if (error) throw error;
+            return data.map(({ vote, ...key }) => [idOf(kind, key), vote]);
+          }));
+          if (!me() || me().id !== who || given !== before) return;
+          saved = new Map(got.flat());
+          votes = new Map(saved);
+          paint();
+        } catch (e) { /* the thumbs stay away, or as they were */ }
+      }
+      async function save(id, vote) {
+        const { kind, key, data } = about.get(id), from = window.ptAuth.client.from(KINDS[kind].table);
+        const { error } = await (vote
+          ? from.upsert({ user_id: me().id, ...key, vote, data, rated_at: new Date().toISOString() }, { onConflict: ["user_id", ...Object.keys(key)].join(",") })
+          : from.delete().match(key));
+        if (error) throw error;
+        saved.set(id, vote);
+      }
+      // Shown at once and saved in the order they were given. Pressed again,
+      // a thumb is taken back.
+      document.addEventListener("click", (ev) => {
+        const b = ev.target instanceof Element && ev.target.closest("[data-rate] button");
+        if (!b || !votes) return;
+        const id = b.closest("[data-rate]").dataset.rate, vote = votes.get(id) === Number(b.dataset.vote) ? undefined : Number(b.dataset.vote);
+        given++;
+        votes.set(id, vote);
+        paint();
+        queue = queue.then(() => save(id, vote)).catch(() => {
+          if (!votes || votes.get(id) !== vote) return;
+          votes.set(id, saved.get(id));
+          paint(id);
+        });
+      });
+      window.addEventListener("pt:auth-change", () => { votes = null; paint(); load(); });
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && (!votes || Date.now() - askedAt > AGAIN)) load(); });
+      window.ptAuth.ready.then(load);
+      return { html, load };
+    })();
+
+    // For a dialog over the page: kbSheet(dlg) gives the function that opens
+    // it. A click beside it closes it. The rest is for iPhones.
+    const kbSheet = (() => {
+      let pinnedY = null;
+      return (dlg) => {
+        dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
+        // A drag that starts on the dimmed backdrop must not move the page
+        // behind (the CSS lock should already stop it).
+        let outside = false;
+        dlg.addEventListener("touchstart", (ev) => {
+          const t = ev.touches[0], r = dlg.getBoundingClientRect();
+          outside = ev.target === dlg && !!t && (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom);
+        }, { passive: true });
+        dlg.addEventListener("touchmove", (ev) => { if (outside && ev.cancelable) ev.preventDefault(); }, { passive: false });
+        // In the iOS Home Screen app WebKit ignores overflow: hidden on the page
+        // (WebKit bug 220908), so the page still moved there. Pin it in place
+        // while a dialog is open and put it back where it was afterwards.
+        // Safari tabs honour the CSS lock; pinning there can make the toolbars
+        // jump, so it's only done in the installed app.
+        dlg.addEventListener("close", () => {
+          if (pinnedY === null || document.querySelector("dialog[open]")) return;   // Settings, opened from the other one
+          Object.assign(document.body.style, { position: "", top: "", left: "", right: "" });
+          window.scrollTo(0, pinnedY);
+          pinnedY = null;
+        });
+        return () => {
+          if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+          if (!_isIOS || !_installed() || pinnedY !== null) return;
+          pinnedY = window.scrollY;
+          Object.assign(document.body.style, { position: "fixed", top: `-${pinnedY}px`, left: "0", right: "0" });
+        };
+      };
+    })();
+    </script>
+
+    <!-- ── Settings ──────────────────────────────────────────────────────────
+         Three pages beside the list of them; on phones the list comes first.
+         The script below fills them in. "Alerts" on the regime card and what
+         is under the notifications open the last. -->
+    <dialog class="settings" id="settings" aria-labelledby="st-title">
+      <div class="st-head">
+        <button type="button" class="st-back" id="st-back" aria-label="All settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+        <h2 id="st-title" tabindex="-1" autofocus>Settings</h2>
+        <button type="button" class="find-x" id="st-x" aria-label="Close">&times;</button>
+      </div>
+      <div class="st-body">
+        <nav class="st-nav" id="st-nav" aria-label="Settings"></nav>
+        <div class="st-page" id="st-page"></div>
+      </div>
+      <input type="file" id="st-file" accept=".txt,.csv,text/plain,text/csv" hidden />
     </dialog>
 
-    <!-- ── Settings + regime alerts (Web Push) ──────────────────────────────
-         Alerts: signed-in users subscribe this device (saved in Supabase via
-         the save_push_subscription RPC) and pick which bands to hear about
-         (notification_prefs); the Worker cron does the sending. Delete
-         account goes through the Worker (DELETE /api/account), which removes
-         the sign-in; every user table cascades from it. -->
+    <!-- Alerts are Web Push: a signed-in user subscribes this device (saved in
+         Supabase by save_push_subscription) and picks what to hear about
+         (notification_prefs); the Worker's crons write each alert into
+         notification_log, which the bell in the header lists, and send it.
+         Delete account goes through the Worker (DELETE /api/account), which
+         removes the sign-in; every user table goes with it. -->
     <script>
     (() => {
       const VAPID = String(window.VAPID_PUBLIC_KEY || "").trim();
-      const ALL_BANDS = ["Strong Buy", "Buy", "Cautious Buy", "Neutral", "Caution", "Risk", "Strong Risk"];
-      const DEFAULT_BANDS = ["Strong Buy", "Buy", "Cautious Buy", "Risk", "Strong Risk"];
-      const ASSET_KEYS = ["market.customAssets", "market.hiddenAssets", "market.assetOrder"];
-      const dlg = document.getElementById("alerts-dialog");
-      const body = document.getElementById("alerts-body");
-      const secAccount = document.getElementById("st-account");
-      const secLists = document.getElementById("st-lists");
-      const secDanger = document.getElementById("st-danger");
-      const themeSeg = document.getElementById("st-theme");
-      if (!dlg || !body) return;
+      const BANDS = ["Strong Buy", "Buy", "Cautious Buy", "Neutral", "Caution", "Risk", "Strong Risk"];
+      const PAGES = { account: "Account", prefs: "Preferences", alerts: "Alerts" };
+      const MOST = 100;                 // stocks on a list, as in Supabase
+      const PUSH_KEY = "kb.push";       // the subscription of this device the account knows
+      const ZONE_KEY = "kb.zone";       // the time zone quiet hours were last told
+      const $ = (id) => document.getElementById(id);
+      const dlg = $("settings"), nav = $("st-nav"), view = $("st-page"), file = $("st-file"), show = kbSheet(dlg);
+      const esc = _escHtml;
+      const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+      const keep = (key, v) => { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) {} };
+      const kept = (key) => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+      const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
       const ua = navigator.userAgent || "";
-      const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      const installed = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      const isIOS = _isIOS, installed = _installed;
       const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
-        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const auth = () => window.ptAuth;
-      const sb = () => auth() && auth().client;
-      let prefs = null;          // { regime_alerts, levels, setup_alerts } of the signed-in user
-      let setupCol = true;       // false until Supabase has notification_prefs.setup_alerts
-      let statusText = "";
-      let statusErr = false;
-      let accountDeleted = false;
+      const me = () => (auth() && auth().user) || null;
+      const sb = () => auth().client;
+      const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; } };
 
-      function b64ToBytes(s) {
+      let page = "";          // "": the list of pages, on phones
+      let ready = false;      // whether anybody is signed in is known
+      let wantsBands = false, wantsDelete = false, deleted = false, noPicture = "";
+      let said = {};          // a line under a row: { device, devices, list, … } → { text, bad, undo }
+      // What the pages show; undefined until it was asked for.
+      let has = {};           // alerts, more (the columns of section 8), sub, devices, list
+      const forget = () => { has = {}; said = {}; wantsBands = wantsDelete = false; };
+
+      // ── This device's subscription ──────────────────────────────────────
+      function bytes(s) {
         const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4);
         return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       }
-      function sameKey(buf, b64) {
-        if (!buf) return true;     // browser doesn't expose it: assume ours
-        const a = new Uint8Array(buf), b = b64ToBytes(b64);
+      function sameKey(buf) {
+        if (!buf) return true;     // the browser doesn't tell: assume ours
+        const a = new Uint8Array(buf), b = bytes(VAPID);
         return a.length === b.length && a.every((v, i) => v === b[i]);
       }
-      function setStatus(text, isErr) {
-        statusText = text || "";
-        statusErr = Boolean(isErr);
-        const el = document.getElementById("ad-status");
-        if (el) { el.textContent = statusText; el.classList.toggle("err", statusErr); }
-      }
-
-      async function currentSubscription() {
+      async function subscription() {
         if (!pushSupported()) return null;
         const reg = await navigator.serviceWorker.getRegistration();
         return reg ? reg.pushManager.getSubscription() : null;
@@ -7526,399 +7935,741 @@
       async function saveSubscription(sub) {
         const j = sub.toJSON();
         const { error } = await sb().rpc("save_push_subscription", {
-          p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent,
+          p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
+          p_user_agent: isIOS && !/iPad|iPhone/.test(ua) ? `iPad ${ua}` : ua,   // an iPad says it is a Mac
         });
         if (error) throw error;
+        keep(PUSH_KEY, j.endpoint);
       }
-      async function loadPrefs() {
-        let { data, error } = await sb().from("notification_prefs").select("regime_alerts,levels,setup_alerts").maybeSingle();
-        if (error && /setup_alerts/.test(error.message || "")) {
-          // The buy-point column isn't in Supabase yet: hide that switch.
-          setupCol = false;
-          ({ data, error } = await sb().from("notification_prefs").select("regime_alerts,levels").maybeSingle());
-        }
+      // On each visit: browsers renew their subscriptions, and one that was
+      // removed under Account on another device ends here.
+      async function resync() {
+        if (!auth()) return;
+        try { await auth().ready; } catch (e) {}
+        if (!me()) return keep(PUSH_KEY, null);
+        if (!pushSupported() || Notification.permission !== "granted") return;
+        try {
+          const sub = await subscription();
+          if (!sub) return;
+          if (kept(PUSH_KEY) === sub.endpoint) {
+            const { data, error } = await sb().from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint);
+            if (!error && !data.length) { keep(PUSH_KEY, null); await sub.unsubscribe(); return; }
+          }
+          await saveSubscription(sub);
+          if (kept(ZONE_KEY) !== zone()) {   // quiet hours go by the clock on the wall
+            const { error } = await sb().from("notification_prefs").update({ time_zone: zone() }).eq("user_id", me().id);
+            if (!error) keep(ZONE_KEY, zone());
+          }
+        } catch (e) { /* on the next visit */ }
+      }
+
+      // ── What the account has ────────────────────────────────────────────
+      const MORE = ["summary_alerts", "quiet_hours", "quiet_from", "quiet_to", "time_zone"];
+      async function readAlerts() {
+        const base = "regime_alerts,levels,setup_alerts", from = () => sb().from("notification_prefs");
+        let { data, error } = await from().select(`${base},${MORE.join(",")}`).maybeSingle();
+        has.more = !error;
+        if (error && /column/.test(error.message || "")) ({ data, error } = await from().select(base).maybeSingle());   // section 8 of schema.sql is still to come
         if (error) throw error;
-        prefs = Object.assign({ regime_alerts: true, levels: DEFAULT_BANDS.slice(), setup_alerts: false }, data || {});
-      }
-      async function savePrefs() {
-        const row = {
-          user_id: auth().user.id, regime_alerts: prefs.regime_alerts, levels: prefs.levels,
-          updated_at: new Date().toISOString(),
+        has.alerts = {
+          regime_alerts: true, levels: ["Strong Buy", "Buy", "Cautious Buy", "Risk", "Strong Risk"], setup_alerts: false,
+          summary_alerts: false, quiet_hours: false, quiet_from: "23:00", quiet_to: "07:00", ...data,
         };
-        if (setupCol) row.setup_alerts = Boolean(prefs.setup_alerts);
-        const { error } = await sb().from("notification_prefs").upsert(row, { onConflict: "user_id" });
+      }
+      const readSub = async () => { has.sub = Notification.permission === "granted" ? await subscription() : null; };
+      async function readDevices() {
+        const { data, error } = await sb().from("push_subscriptions").select("endpoint,user_agent,created_at").order("created_at", { ascending: false });
         if (error) throw error;
+        has.devices = data;
+      }
+      // [{ symbol, name }] in the order of the list
+      async function readList() {
+        if (auth().listMode === "admin") {
+          const resp = await fetch(`${window.API_BASE || ""}/api/watchlist`);
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          has.list = (await resp.json()).rows.map(({ symbol, name }) => ({ symbol, name }));
+        } else {
+          const { data, error } = await sb().from("watchlist_items").select("symbol,name").eq("list", "watchlist")
+            .order("sort_order", { ascending: true }).order("added_at", { ascending: true });
+          if (error) throw error;
+          has.list = data;
+        }
+        return has.list;
+      }
+      async function ask() {
+        if (auth()) await auth().ready;
+        ready = true;
+        const who = me() && me().id;
+        if (who) {
+          const jobs = [readAlerts()];
+          if (pushSupported()) jobs.push(readSub());
+          if (page === "account") jobs.push(readDevices(), readList());
+          const failed = (await Promise.allSettled(jobs)).some((r) => r.status === "rejected");
+          if (!me() || me().id !== who) return;
+          has.failed = failed;
+        }
+        draw();
       }
 
-      // ── Regime alerts section ───────────────────────────────────────────
-      async function render() {
+      // ── Rows ────────────────────────────────────────────────────────────
+      const row = (name, sub, control = "") =>
+        `<div class="st-row"><div class="st-what"><b>${name}</b>${sub ? `<span>${sub}</span>` : ""}</div>${control}</div>`;
+      const button = (name, does, cls = "") => `<button type="button" class="st-btn ${cls}" data-do="${does}">${name}</button>`;
+      const flip = (does, name, sub) => `<label class="st-row"><span class="st-what"><b>${name}</b><span>${sub}</span></span>` +
+        `<input type="checkbox" role="switch" class="switch" data-do="${does}"${has.alerts[does] ? " checked" : ""} /></label>`;
+      const pick = (key, name, words) => row(name, "", `<div class="st-seg" role="group" aria-label="${name}">` + words.map(([v, text]) =>
+        `<button type="button" aria-pressed="${kbPrefs.get(key) === v}" data-do="set:${key}:${v}">${text}</button>`).join("") + "</div>");
+      const line = (key) => {
+        const it = said[key];
+        return it ? `<p class="st-say${it.bad ? " bad" : ""}" role="status">${esc(it.text)}${it.undo ? ` ${button("Undo", "undo", "plain")}` : ""}</p>` : "";
+      };
+      function say(key, text, bad, undo) {
+        said[key] = text ? { text, bad, undo } : null;
+        draw();
+      }
+      const why = (e) => { const text = (e && e.message) || String(e); return /failed to fetch|load failed|networkerror/i.test(text) ? "no connection" : text; };
+
+      function who() {
+        const u = me(), md = u.user_metadata || {}, full = String(md.full_name || md.name || "").trim();
+        const initial = (full || u.email || "?").charAt(0).toUpperCase(), picture = md.avatar_url || md.picture;
+        return `<div class="st-who"><span class="st-avatar">${picture && picture !== noPicture ? `<img src="${esc(picture)}" alt="" referrerpolicy="no-referrer" />` : esc(initial)}</span>` +
+          `<span class="st-what"><b>${esc(full || "Signed in")}</b><span>${esc(u.email || "")}<span class="d-only">, signed in with Google</span></span></span></div>`;
+      }
+
+      // ── Account ─────────────────────────────────────────────────────────
+      function deviceName(s) {
+        const what = [[/iPad/, "iPad"], [/iPhone/, "iPhone"], [/Android/, "Android"], [/Windows/, "Windows"], [/Mac/, "Mac"], [/CrOS/, "Chromebook"], [/Linux/, "Linux"]]
+          .find(([re]) => re.test(s));
+        const app = [[/iPad|iPhone/, "Home Screen app"], [/Edg/, "Edge"], [/OPR/, "Opera"], [/SamsungBrowser/, "Samsung Internet"], [/Firefox/, "Firefox"], [/Chrome/, "Chrome"], [/Safari/, "Safari"]]
+          .find(([re]) => re.test(s));
+        return [what, app].filter(Boolean).map(([, name]) => name).join(", ") || "A browser";
+      }
+      const dayName = (at) => (_dayAt(at) === _dayAt(Date.now()) ? "today" : new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", ..._zone() }));
+      function drawAccount() {
         const a = auth();
-        if (!a || !a.enabled || !VAPID) {
-          body.innerHTML = `<p class="ad-msg">Alerts aren't available yet.</p>`;
-          return;
+        if (!ready) return `<p class="st-note">Loading…</p>`;
+        if (!me()) {
+          return deleted ? `<p class="st-note">Your account and everything saved with it were deleted.</p>`
+            : row("Not signed in", "Your own watchlist and alerts", a && a.client ? button("Sign in", "sign-in", "main") : "");
         }
-        if (!a.user) {
-          body.innerHTML = `<p class="ad-msg">Sign in to turn on alerts.</p>`;
-          return;
-        }
-        if (!pushSupported()) {
-          body.innerHTML = isIOS && !installed()
-            ? `<p class="ad-msg">On iPhone and iPad, alerts work in the installed app: tap <b>Share</b> → <b>Add to Home Screen</b>, open kiwiboard from your Home Screen, and turn alerts on there.</p>`
-            : `<p class="ad-msg">This browser can't receive push notifications. Try Chrome, Edge, Firefox or Safari.</p>`;
-          return;
-        }
-        if (Notification.permission === "denied") {
-          body.innerHTML = `<p class="ad-msg">Notifications are blocked for this site. Allow them in your browser's site settings${isIOS ? " (iPhone: Settings → Notifications → kiwiboard)" : ""}, then open this again.</p>`;
-          return;
-        }
-        if (!prefs) {
-          body.innerHTML = `<p class="ad-msg">Loading…</p>`;
-          try { await loadPrefs(); }
-          catch (e) { body.innerHTML = `<p class="ad-msg err">Could not load your settings (${esc(e.message)}).</p>`; return; }
-        }
-        const sub = await currentSubscription();
-        const on = Boolean(sub) && Notification.permission === "granted";
-        body.innerHTML = `
-          <div class="ad-row">
-            <div><b>This device</b><div class="ad-sub">${on ? "Alerts are on." : "Alerts are off."}</div></div>
-            <button type="button" class="ad-btn ${on ? "" : "primary"}" id="ad-toggle">${on ? "Turn off" : "Turn on"}</button>
-          </div>
-          <fieldset class="ad-bands">
-            <legend>Alert me when the regime becomes</legend>
-            ${ALL_BANDS.map((b) => `<label><input type="checkbox" value="${esc(b)}" ${prefs.levels.includes(b) ? "checked" : ""} /> ${esc(b)}</label>`).join("")}
-          </fieldset>
-          ${setupCol ? `<fieldset class="ad-bands ad-one">
-            <legend>Also alert me about</legend>
-            <label><input type="checkbox" id="ad-setups" ${prefs.setup_alerts ? "checked" : ""} /> ${auth().listMode === "admin" ? "Buy points on my watchlist" : "Buy points on the default watchlist"}</label>
-          </fieldset>` : ""}
-          <div class="ad-row">
-            <button type="button" class="ad-btn" id="ad-test" ${on ? "" : "disabled"}>Send test notification</button>
-            <span class="ad-status${statusErr ? " err" : ""}" id="ad-status">${esc(statusText)}</span>
-          </div>`;
-        body.querySelector("#ad-toggle").onclick = on ? turnOff : turnOn;
-        body.querySelector("#ad-test").onclick = sendTest;
-        body.querySelectorAll(".ad-bands input:not(#ad-setups)").forEach((cb) => { cb.onchange = onBandsChange; });
-        const setupBox = body.querySelector("#ad-setups");
-        if (setupBox) setupBox.onchange = () => { prefs.setup_alerts = setupBox.checked; queueSave(); };
+        const admin = a.listMode === "admin", n = has.list ? has.list.length : 0;
+        const devices = (has.devices || []).map((d) => {
+          const here = has.sub && has.sub.endpoint === d.endpoint;
+          return row(esc(deviceName(d.user_agent || "")), here ? "This device" : `Last opened ${dayName(d.created_at)}`, here ? "" : button("Remove", `remove:${esc(d.endpoint)}`));
+        }).join("");
+        return `<div class="st-row">${who()}${button("Sign out", "sign-out")}</div>` +
+          row("Other devices", "Stay signed in", button("Sign out everywhere", "sign-out-all")) +
+          `<h3>Devices with alerts</h3>${devices || `<p class="st-note">${!has.devices ? (has.failed ? "Not loaded" : "Loading…") : "None yet"}</p>`}${line("devices")}
+          <h3>Your data</h3>` +
+          row("Watchlist", !has.list ? (has.failed ? "Not loaded" : "Loading…") : count(n, "stock") + (admin ? ", also what visitors see" : ""),
+            `<div class="st-two">${button("Import", "import")}${button("Export", "export")}</div>`) + line("list") +
+          (n && !admin ? row("Clear watchlist", "Takes every stock off it", button("Clear", "clear")) : "") +
+          row("Delete account", "With everything saved in it", button("Delete", "delete", "bad")) +
+          (wantsDelete ? `<div class="st-sure">
+            <label for="st-del">This can't be undone. Type <b>DELETE</b> to confirm.</label>
+            <input id="st-del" data-do="delete-word" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <div class="st-two">${button("Delete forever", "delete-go", "bad")}${button("Cancel", "delete-no")}</div></div>` : "") + line("delete");
       }
 
+      // ── Preferences ─────────────────────────────────────────────────────
+      const HOMES = [["prediction", "Market"], ["watchlist", "Watchlist"], ["global", "Global"], ["market", "News"], ["signals", "Signals"]];
+      function drawPrefs() {
+        const plan = kbPrefs.get("plan"), assets = kbPrefs.get("assets");
+        const changes = [[assets.custom.length, "added"], [assets.hidden.length, "removed"]].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(", ") || "Your own order";
+        return pick("theme", "Theme", [["system", "System"], ["light", "Light"], ["dark", "Dark"]]) +
+          pick("colors", "Price colors", [["green", "Green up"], ["red", "Red up"]]) +
+          pick("times", "Times", [["device", "This device"], ["ny", "New York"]]) +
+          row("Open on", "", `<span class="st-in st-select"><select data-do="open" aria-label="Open on">${HOMES.map(([v, name]) =>
+            `<option value="${v}"${kbPrefs.get("open") === v ? " selected" : ""}>${name}</option>`).join("")}</select>${ico("M7 10l5 5 5-5")}</span>`) +
+          row("Account size", "For the Trade Plan", `<label class="st-in">$<input data-do="acct" type="text" inputmode="numeric" autocomplete="off" placeholder="Not set" aria-label="Account size in dollars" value="${plan.acct ? plan.acct.toLocaleString("en-US") : ""}" /></label>`) +
+          row("Risk per trade", "", `<label class="st-in"><input data-do="risk" type="text" inputmode="decimal" autocomplete="off" aria-label="Risk per trade in percent" value="${plan.risk}" />%</label>`) +
+          (kbPrefs.isUsual("assets") ? "" : row("Futures &amp; Crypto", changes, button("Reset", "assets"))) +
+          `<p class="st-note">${!me() ? "Saved on this device." : kbPrefs.place === "account" ? "Saved to your account, the same on every device." : "Saved on this device for now."}</p>`;
+      }
+
+      // ── Alerts ──────────────────────────────────────────────────────────
+      const clock = (t) => { const [h, m] = String(t).split(":").map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
+      const deviceOn = () => Boolean(has.sub);
+      function drawAlerts() {
+        const a = auth(), about = row("Market regime", "When it moves into a band you pick") + row("Buy points", "On your watchlist, while the US market is open") +
+          row("After-close summary", "Regime, new setups, earnings");
+        if (!a || !a.enabled || !VAPID) return `<p class="st-note">Alerts aren't available yet.</p>`;
+        if (!me()) return row("Alerts on this device", "Sign in to turn them on", a.client ? button("Sign in", "sign-in", "main") : "") + about;
+        const [state, help] = !pushSupported()
+          ? isIOS && !installed() ? ["Needs the app on your Home Screen", "Tap Share, then Add to Home Screen. Open kiwiboard from there and turn alerts on."]
+            : ["This browser can't receive them", "Chrome, Edge, Firefox and Safari can."]
+          : Notification.permission === "denied" ? ["Blocked", isIOS ? "Allow them in the iPhone's Settings, under Notifications, kiwiboard." : "Allow notifications for this site in your browser's settings, then open this again."]
+          : has.sub === undefined ? ["Loading…"] : [`Push is ${deviceOn() ? "on" : "off"}`];
+        const p = has.alerts, mine = has.more || a.listMode === "admin";
+        const device = row("This device", state, help || has.sub === undefined ? "" : deviceOn()
+          ? `<div class="st-two">${button("Send test", "test")}${button("Turn off", "off")}</div>` : button("Turn on", "on", "main")) + (help ? `<p class="st-say">${help}</p>` : "") + line("device");
+        if (!p) return device + `<p class="st-note">${has.failed ? "Your alert settings didn't load." : "Loading…"}</p>`;
+        const bands = BANDS.filter((b) => p.levels.includes(b)), all = bands.length === BANDS.length ? "Every band" : bands.join(", ") || "Off";
+        return device +
+          row("Market regime", `<span class="d-only">${all}</span><span class="m-only">${bands.length % BANDS.length ? count(bands.length, "band") : all}</span>`, button(wantsBands ? "Done" : "Change", "bands")) +
+          (wantsBands ? `<div class="st-bands" role="group" aria-label="Alert me when the regime becomes">${BANDS.map((b) =>
+            `<label><input type="checkbox" data-do="band:${b}"${p.levels.includes(b) ? " checked" : ""} /> ${b}</label>`).join("")}<p>A new band counts once it has held for two checks, 30 to 60 minutes.</p></div>` : "") +
+          flip("setup_alerts", `Buy points on ${mine ? "my" : "the default"} watchlist`, "While the US market is open") +
+          (has.more ? flip("summary_alerts", "After-close summary", "Regime, new setups, earnings") +
+            flip("quiet_hours", "Quiet hours", `${clock(p.quiet_from)} to ${clock(p.quiet_to)}, sent afterwards`) +
+            (p.quiet_hours ? `<div class="st-times">${[["quiet_from", "From"], ["quiet_to", "To"]].map(([key, name]) =>
+              `<label>${name}<input class="st-in" type="time" data-do="${key}" value="${esc(String(p[key]).slice(0, 5))}" required /></label>`).join("")}</div>` : "") : "") +
+          line("alerts") + `<p class="st-note">The bell at the top lists them too, on every device.</p>`;
+      }
+
+      // ── Drawing ─────────────────────────────────────────────────────────
+      function brief(key) {
+        const u = me();
+        if (key === "account") return u ? "Devices, watchlist file, delete" : "Your own watchlist and alerts";
+        if (key === "prefs") {
+          return [{ system: "System theme", light: "Light", dark: "Dark" }[kbPrefs.get("theme")], kbPrefs.get("colors") === "red" ? "red up" : "green up",
+            kbPrefs.get("times") === "ny" ? "New York time" : "local time"].join(", ");
+        }
+        if (!u) return "Sign in to get them";
+        if (has.sub === undefined || !has.alerts) return pushSupported() && !has.failed ? "&nbsp;" : "Not on this device";
+        const n = has.alerts.levels.length, list = [n ? count(n, "band") : "", has.alerts.setup_alerts ? "buy points" : ""].filter(Boolean).join(" and ");
+        return deviceOn() ? `On${list ? `, ${list}` : ""}` : "Off on this device";
+      }
+      // Only the rows that have changed are replaced, so that a click or a
+      // word being typed in another one isn't lost.
+      function fill(box, html) {
+        const next = document.createElement("template");
+        next.innerHTML = html;
+        const old = [...box.children], now = [...next.content.children], at = document.activeElement;
+        now.forEach((el, i) => {
+          if (!old[i]) return box.append(el);
+          const typing = old[i].contains(at) && /^(text|time)$/.test(at.type) && at.value !== at.defaultValue;
+          const moved = [...old[i].querySelectorAll('[type="checkbox"]')].some((c) => c.checked !== c.defaultChecked);
+          if (!typing && (moved || !old[i].isEqualNode(el))) old[i].replaceWith(el);
+        });
+        old.slice(now.length).forEach((el) => el.remove());
+      }
+      function draw() {
+        if (!dlg.open) return;
+        const at = document.activeElement, focus = at && dlg.contains(at) && at.dataset.do;
+        const shown = page || "account";
+        dlg.dataset.page = page;
+        $("st-title").innerHTML = `<span class="d-only">Settings</span><span class="m-only">${page ? PAGES[page] : "Settings"}</span>`;
+        fill(nav, `<div class="st-row m-only">${me() ? who() : `<div class="st-what"><b>${ready ? "Not signed in" : "&nbsp;"}</b></div>${ready && auth() && auth().client ? button("Sign in", "sign-in", "main") : ""}`}</div>` +
+          Object.entries(PAGES).map(([key, name]) => `<button type="button" class="st-to" data-do="page:${key}"${shown === key ? ' aria-current="page"' : ""}><span class="st-what"><b>${name}</b><span class="m-only">${brief(key)}</span></span>${ico("M9.5 6l6 6-6 6")}</button>`).join("") +
+          `<div class="st-foot m-only"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span>Not investment advice</span></div>`);
+        fill(view, { account: drawAccount, prefs: drawPrefs, alerts: drawAlerts }[shown]());
+        if (focus && !dlg.contains(at)) { const el = dlg.querySelector(`[data-do="${CSS.escape(focus)}"]`); if (el) el.focus({ preventScroll: true }); }
+      }
+      function go(to) {
+        page = to;
+        wantsBands = wantsDelete = false; said = {};
+        view.textContent = "";
+        draw();
+        view.scrollTop = 0;
+        ask();
+      }
+      // A picture that doesn't load: the initial.
+      dlg.addEventListener("error", (ev) => { if (ev.target.matches(".st-avatar img")) { noPicture = ev.target.getAttribute("src"); draw(); } }, true);
+      function open(to) {
+        if (!dlg.open) {
+          // Closing gives the focus back; the account menu is gone by then.
+          if (document.activeElement.closest("#auth-pop")) $("auth-avatar-btn").focus();
+          show();
+        }
+        go(to || (_isPhone() ? "" : me() ? "account" : "prefs"));
+      }
+
+      // ── What the controls do ────────────────────────────────────────────
+      let saveTimer = null;
+      function saveAlerts() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(async () => {
+          const p = has.alerts, u = me();
+          if (!p || !u) return;
+          const values = { user_id: u.id, regime_alerts: p.regime_alerts, levels: p.levels, setup_alerts: p.setup_alerts, updated_at: new Date().toISOString() };
+          if (has.more) Object.assign(values, Object.fromEntries(MORE.map((key) => [key, p[key]])), { time_zone: zone() });
+          const { error } = await sb().from("notification_prefs").upsert(values, { onConflict: "user_id" });
+          if (error || said.alerts) say("alerts", error ? `Not saved: ${why(error)}` : "", true);
+          if (!error && has.more) keep(ZONE_KEY, zone());
+        }, 400);
+      }
       function turnOn() {
-        // The permission prompt must start inside the click itself (Safari).
+        // The question has to come from the click itself (Safari).
         const permission = Notification.requestPermission();
         (async () => {
           try {
-            setStatus("Turning on…");
-            if ((await permission) !== "granted") { setStatus(""); return render(); }
+            say("device", "Turning on…");
+            if ((await permission) !== "granted") return say("device", "");
             const reg = await navigator.serviceWorker.ready;
             let sub = await reg.pushManager.getSubscription();
-            if (sub && !sameKey(sub.options && sub.options.applicationServerKey, VAPID)) {
-              await sub.unsubscribe();   // made with an older key: replace it
-              sub = null;
-            }
-            if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) });
+            if (sub && !sameKey(sub.options && sub.options.applicationServerKey)) { await sub.unsubscribe(); sub = null; }   // made with an older key
+            if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(VAPID) });
             await saveSubscription(sub);
-            prefs.regime_alerts = true;
-            await savePrefs();
-            setStatus("Alerts are on for this device.");
-          } catch (e) {
-            setStatus("Could not turn on alerts: " + (e.message || e), true);
-          }
-          render();
+            has.sub = sub;
+            if (has.alerts) { has.alerts.regime_alerts = true; saveAlerts(); }
+            say("device", "");
+          } catch (e) { say("device", `Couldn't turn them on: ${why(e)}`, true); }
         })();
       }
-
       async function turnOff() {
         try {
-          setStatus("Turning off…");
-          const sub = await currentSubscription();
+          const sub = await subscription();
           if (sub) {
-            await sb().from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+            const { error } = await sb().from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+            if (error) throw error;
+            keep(PUSH_KEY, null);
             await sub.unsubscribe();
           }
-          setStatus("Alerts are off for this device.");
-        } catch (e) {
-          setStatus("Could not turn off alerts: " + (e.message || e), true);
-        }
-        render();
+          has.sub = null;
+          say("device", "");
+        } catch (e) { say("device", `Couldn't turn them off: ${why(e)}`, true); }
       }
-
-      let saveTimer = null;
-      function onBandsChange() {
-        prefs.levels = [...body.querySelectorAll(".ad-bands input:checked:not(#ad-setups)")].map((i) => i.value);
-        queueSave();
-      }
-      function queueSave() {
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(async () => {
-          try { await savePrefs(); setStatus("Saved."); }
-          catch (e) { setStatus("Could not save: " + (e.message || e), true); }
-        }, 400);
-      }
-
       async function sendTest() {
-        setStatus("Sending…");
+        say("device", "Sending…");
         try {
-          const resp = await fetch(`${window.API_BASE || ""}/api/push/test`, {
-            method: "POST", headers: await auth().authHeaders(),
-          });
+          const resp = await fetch(`${window.API_BASE || ""}/api/push/test`, { method: "POST", headers: await auth().authHeaders() });
           const data = await resp.json().catch(() => ({}));
           if (!resp.ok) throw new Error(data.error || "HTTP " + resp.status);
-          if (data.delivered) setStatus(`Sent to ${data.delivered} device${data.delivered > 1 ? "s" : ""}. It should arrive in a few seconds.`);
-          else setStatus("The push service didn't accept it. Try turning alerts off and on again.", true);
-        } catch (e) {
-          setStatus("Test failed: " + (e.message || e), true);
-        }
+          if (data.delivered) say("device", `Sent to ${count(data.delivered, "device")}. It arrives in a few seconds.`);
+          else say("device", "It wasn't accepted. Turn alerts off and on again.", true);
+        } catch (e) { say("device", `The test failed: ${why(e)}`, true); }
+      }
+      async function removeDevice(endpoint) {
+        const { error } = await sb().from("push_subscriptions").delete().eq("endpoint", endpoint);
+        if (!error) has.devices = has.devices.filter((d) => d.endpoint !== endpoint);
+        say("devices", error ? `Not removed: ${why(error)}` : "", true);
       }
 
-      // ── Account section ─────────────────────────────────────────────────
-      function renderAccount() {
-        const a = auth();
-        const u = a && a.user;
-        if (!u) {
-          secAccount.innerHTML = `<h4 class="st-h">Account</h4>` + (accountDeleted
-            ? `<p class="st-done">Your account and everything saved with it were deleted.</p>`
-            : `<div class="ad-row">
-                 <div><b>Not signed in</b><div class="ad-sub">Sign in to keep your own watchlist and get alerts on your devices.</div></div>
-                 ${a && a.enabled ? `<button type="button" class="ad-btn primary" id="st-signin">Sign in</button>` : ""}
-               </div>`);
-          const b = secAccount.querySelector("#st-signin");
-          if (b) b.onclick = () => a.signIn();
-          return;
-        }
-        const md = u.user_metadata || {};
-        const full = String(md.full_name || md.name || "").trim();
-        const initial = ((full || u.email || "?").trim().charAt(0) || "?").toUpperCase();
-        const avatar = md.avatar_url || md.picture;
-        secAccount.innerHTML = `<h4 class="st-h">Account</h4>
-          <div class="ad-row">
-            <div class="st-account">
-              <span class="st-avatar">${avatar ? `<img src="${esc(avatar)}" alt="" referrerpolicy="no-referrer" />` : esc(initial)}</span>
-              <span class="st-who"><b>${esc(full || "Signed in")}</b><span>${esc(u.email || "")}</span></span>
-            </div>
-            <button type="button" class="ad-btn" id="st-signout">Sign out</button>
-          </div>
-          <div class="ad-row">
-            <div><b>Other devices</b><div class="ad-sub">They stay signed in.</div></div>
-            <button type="button" class="ad-btn" id="st-signout-all">Sign out everywhere</button>
-          </div>`;
-        const img = secAccount.querySelector(".st-avatar img");
-        if (img) img.addEventListener("error", () => img.replaceWith(document.createTextNode(initial)));
-        secAccount.querySelector("#st-signout").onclick = () => a.signOut();
-        const everywhere = secAccount.querySelector("#st-signout-all");
-        everywhere.onclick = async () => { everywhere.disabled = true; await a.signOut(true); everywhere.disabled = false; };
+      // ── The watchlist as a file ─────────────────────────────────────────
+      // Reads TradingView's list ("NASDAQ:NVDA,NYSE:BRK.B,###Chips"), a table
+      // with a Symbol column (moomoo, Yahoo), or plain symbols.
+      const ABROAD = { HKEX: ".HK", TSE: ".T", LSE: ".L", TSX: ".TO", TSXV: ".V", XETR: ".DE", ASX: ".AX", SSE: ".SS", SZSE: ".SZ", TWSE: ".TW", TPEX: ".TWO", KRX: ".KS", SGX: ".SI", SIX: ".SW", MIL: ".MI", BME: ".MC", HK: ".HK", SH: ".SS", SZ: ".SZ" };
+      function readSymbol(cell) {
+        const [, place = "", code] = /^(?:([A-Z]+)[:.])?(\^?[A-Z0-9][A-Z0-9.=-]*)$/.exec(cell.toUpperCase().replace(/^US\.|\.US$/, "")) || [];
+        if (!code) return null;
+        const end = ABROAD[place];
+        if (place && !end) return cell.includes(":") ? code.replace(".", "-") : cell.toUpperCase();   // a US exchange, or a dot in the symbol itself
+        if (end === ".HK" || (!place && /^\d{5}$/.test(code))) return `${String(Number(code)).padStart(4, "0")}.HK`;
+        return end ? code + end : code;
       }
-
-      // ── Appearance section ──────────────────────────────────────────────
-      function renderTheme() {
-        if (!themeSeg || !window.kbTheme) return;
-        const choice = window.kbTheme.choice();
-        themeSeg.querySelectorAll("button").forEach((b) =>
-          b.setAttribute("aria-checked", String(b.dataset.themeChoice === choice)));
+      function readSymbols(text) {
+        const rows = text.replace(/^\uFEFF/, "").split(/[\r\n]+/).filter((l) => l.trim()).map((l) =>
+          [...l.matchAll(/(?:^|[,;\t])(?:"((?:[^"]|"")*)"|([^,;\t]*))/g)].map((m) => (m[1] === undefined ? m[2] : m[1]).trim()).filter((c) => !c.startsWith("###")));
+        const col = rows.length ? rows[0].findIndex((c) => /^(symbols?|tickers?|code|代码|股票代码|代碼)$/i.test(c)) : -1;
+        const all = rows.flat().filter(Boolean), good = all.filter((c) => readSymbol(c) && !/[a-z]/.test(c));
+        const cells = col >= 0 ? rows.slice(1).map((r) => r[col] || "") : good.length >= all.length * 0.8 ? all : rows.map((r) => r[0] || "");
+        return [...new Set(cells.map(readSymbol).filter((s) => s && s.length <= 10))].slice(0, 500);
       }
-      if (themeSeg) themeSeg.addEventListener("click", (e) => {
-        const b = e.target.closest("button[data-theme-choice]");
-        if (b && window.kbTheme) window.kbTheme.set(b.dataset.themeChoice);
-      });
-      window.addEventListener("kb:theme-choice", renderTheme);
-
-      // ── Lists section ───────────────────────────────────────────────────
-      function readList(key) {
-        try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; }
-        catch (e) { return []; }
-      }
-      function listsStatus(text, isErr) {
-        const el = document.getElementById("st-lists-status");
-        if (el) { el.textContent = text || ""; el.classList.toggle("err", Boolean(isErr)); }
-      }
-      function renderLists() {
-        const a = auth();
-        const mode = a && a.user ? a.listMode : "public";
-        const rows = [];
-        if (mode === "personal") {
-          const n = (typeof wlData !== "undefined" && wlData && Array.isArray(wlData.rows)) ? wlData.rows.length : null;
-          rows.push(`<div class="ad-row">
-            <div><b>My watchlist</b><div class="ad-sub">${n == null ? "" : `${n} ticker${n === 1 ? "" : "s"}. `}Removes every ticker you added; you can start again from the default list.</div></div>
-            <button type="button" class="ad-btn" id="st-reset-wl"${n === 0 ? " disabled" : ""}>Reset</button>
-          </div>`);
-        } else if (mode === "admin") {
-          rows.push(`<div class="ad-row"><div><b>Watchlist</b><div class="ad-sub">Your watchlist is also the default list visitors see. Edit it on the Watchlist tab.</div></div></div>`);
-        }
-        const aAdded = readList("market.customAssets").length;
-        const aRemoved = readList("market.hiddenAssets").length;
-        const aOrdered = readList("market.assetOrder").length > 0;
-        const aChanged = Boolean(aAdded || aRemoved || aOrdered);
-        const aWhat = aChanged
-          ? [aAdded ? `${aAdded} added` : "", aRemoved ? `${aRemoved} removed` : "", aOrdered ? "custom order" : ""].filter(Boolean).join(", ")
-          : "Default list";
-        rows.push(`<div class="ad-row">
-          <div><b>Futures &amp; Crypto list</b><div class="ad-sub">On the Global tab, saved on this device: ${aWhat}.</div></div>
-          <button type="button" class="ad-btn" id="st-reset-assets"${aChanged ? "" : " disabled"}>Reset</button>
-        </div>`);
-        secLists.innerHTML = `<h4 class="st-h" id="st-lists-h">Lists</h4>${rows.join("")}<div class="ad-status" id="st-lists-status"></div>`;
-        const wlBtn = secLists.querySelector("#st-reset-wl");
-        if (wlBtn) wlBtn.onclick = resetWatchlist;
-        secLists.querySelector("#st-reset-assets").onclick = resetAssets;
-      }
-      async function resetWatchlist() {
-        const a = auth();
-        if (!a || !a.user || a.listMode !== "personal") return;
-        if (!window.confirm("Remove every ticker from your watchlist? This can't be undone.")) return;
+      const some = (list) => (list.length > 6 ? `${list.slice(0, 5).join(", ")} and ${list.length - 5} more` : list.join(", "));
+      const changeDefault = async (method, query, body) => {
+        const resp = await fetch(`${window.API_BASE || ""}/api/watchlist${query}`, {
+          method, headers: { "Content-Type": "application/json", ...(await auth().authHeaders()) }, ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+        if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).error || "HTTP " + resp.status);
+      };
+      async function importList(text) {
+        const asked = readSymbols(text), admin = auth().listMode === "admin", added = [];
+        if (!asked.length) return say("list", "There are no symbols in this file.", true);
         try {
-          const { error } = await sb().from("watchlist_items").delete().eq("user_id", a.user.id).eq("list", "watchlist");
-          if (error) throw error;
-          if (typeof loadWatchlist === "function") await loadWatchlist(false);
-          renderLists();
-          listsStatus("Your watchlist is empty now.");
-        } catch (e) {
-          listsStatus("Could not reset: " + (e.message || e), true);
-        }
+          say("list", `Checking ${count(asked.length, "symbol")}…`);
+          const have = new Set((await readList()).map((x) => x.symbol)), found = [];
+          for (let i = 0; i < asked.length; i += MOST) {
+            const resp = await fetch(`${window.API_BASE || ""}/api/symbol-check?symbols=${encodeURIComponent(asked.slice(i, i + MOST).join(","))}`);
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.error || "HTTP " + resp.status);
+            found.push(...data.found);
+          }
+          const missing = asked.filter((s) => !found.some((f) => f.asked === s));
+          const fresh = found.filter((f, i) => !have.has(f.symbol) && found.findIndex((g) => g.symbol === f.symbol) === i);
+          const fit = admin ? fresh : fresh.slice(0, Math.max(0, MOST - have.size));
+          if (admin) {
+            for (const f of fit) {
+              say("list", `Adding ${added.length + 1} of ${fit.length}…`);
+              await changeDefault("POST", "", { symbol: f.symbol, name: f.name });
+              added.push(f.symbol);
+            }
+          } else if (fit.length) {
+            const { error } = await sb().from("watchlist_items").upsert(fit.map((f, i) => ({
+              user_id: me().id, list: "watchlist", symbol: f.symbol, name: f.name.slice(0, 120), sort_order: have.size + i,
+            })), { onConflict: "user_id,list,symbol", ignoreDuplicates: true });
+            if (error) throw error;
+            added.push(...fit.map((f) => f.symbol));
+          }
+          await readList();
+          say("list", [
+            added.length ? `Added ${count(added.length, "stock")}.` : "Nothing to add.",
+            found.length > fresh.length ? `${found.length - fresh.length} on it already.` : "",
+            fresh.length > fit.length ? `The list is full at ${MOST}, so ${fresh.length - fit.length} were left out.` : "",
+            missing.length ? `Not found: ${some(missing)}.` : "",
+          ].filter(Boolean).join(" "), false, added.length ? added : null);
+        } catch (e) { say("list", `${added.length ? `Added ${added.length}, then it stopped` : "The import failed"}: ${why(e)}`, true, added.length ? added : null); }
+        if (added.length) loadWatchlist(false);
       }
-      function resetAssets() {
-        if (!window.confirm("Restore the default Futures & Crypto list on this device? Anything you added, removed or reordered goes back to BTC, gold and silver.")) return;
-        for (const k of ASSET_KEYS) { try { localStorage.removeItem(k); } catch (e) {} }
-        if (typeof loadMarketOverview === "function") loadMarketOverview();
-        renderLists();
-        listsStatus("Futures & Crypto list restored.");
+      async function undoImport(symbols) {
+        try {
+          if (auth().listMode === "admin") for (const s of symbols) await changeDefault("DELETE", `?symbol=${encodeURIComponent(s)}`);
+          else {
+            const { error } = await sb().from("watchlist_items").delete().eq("list", "watchlist").in("symbol", symbols);
+            if (error) throw error;
+          }
+          await readList();
+          say("list", "");
+        } catch (e) { say("list", `Couldn't undo it: ${why(e)}`, true); }
+        loadWatchlist(false);
+      }
+      async function exportList() {
+        try {
+          const cell = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+          const text = ["Symbol,Name", ...(await readList()).map((x) => `${x.symbol},${cell(String(x.name || x.symbol))}`)].join("\r\n") + "\r\n";
+          const out = new File([text], "kiwiboard-watchlist.csv", { type: "text/csv" });
+          if (isIOS && navigator.canShare && navigator.canShare({ files: [out] })) return void navigator.share({ files: [out] }).catch(() => {});
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(out); a.download = out.name;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        } catch (e) { say("list", `The export failed: ${why(e)}`, true); }
+      }
+      async function clearList() {
+        if (!confirm(`Take all ${count(has.list.length, "stock")} off your watchlist? This can't be undone.`)) return;
+        const { error } = await sb().from("watchlist_items").delete().eq("user_id", me().id).eq("list", "watchlist");
+        if (!error) has.list = [];
+        say("list", error ? `Couldn't clear it: ${why(error)}` : "", true);
+        loadWatchlist(false);
       }
 
-      // ── Delete account section ──────────────────────────────────────────
-      function renderDanger() {
-        const a = auth();
-        if (!a || !a.user) { secDanger.hidden = true; secDanger.innerHTML = ""; return; }
-        secDanger.hidden = false;
-        secDanger.innerHTML = `<h4 class="st-h" id="st-danger-h">Delete account</h4>
-          <div class="ad-row">
-            <div><div class="ad-sub">Permanently deletes your sign-in, your watchlist, chart drawings, alert settings and registered devices. This can't be undone.</div></div>
-            <button type="button" class="ad-btn danger" id="st-del-start">Delete account</button>
-          </div>
-          <div class="st-confirm" id="st-del-confirm" hidden>
-            <label for="st-del-input">Type <b>DELETE</b> to confirm.</label>
-            <input id="st-del-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
-            <div class="st-actions">
-              <button type="button" class="ad-btn danger-solid" id="st-del-go" disabled>Delete forever</button>
-              <button type="button" class="ad-btn" id="st-del-cancel">Cancel</button>
-            </div>
-            <div class="ad-status" id="st-del-status"></div>
-          </div>`;
-        const box = secDanger.querySelector("#st-del-confirm");
-        const input = secDanger.querySelector("#st-del-input");
-        const go = secDanger.querySelector("#st-del-go");
-        secDanger.querySelector("#st-del-start").onclick = () => { box.hidden = false; input.focus(); };
-        secDanger.querySelector("#st-del-cancel").onclick = () => { box.hidden = true; input.value = ""; go.disabled = true; };
-        input.oninput = () => { go.disabled = input.value.trim().toUpperCase() !== "DELETE"; };
-        go.onclick = deleteAccount;
-      }
       async function deleteAccount() {
         const a = auth();
-        const go = document.getElementById("st-del-go");
-        const status = document.getElementById("st-del-status");
-        const say = (t, isErr) => { if (status) { status.textContent = t; status.classList.toggle("err", Boolean(isErr)); } };
-        if (!a || !a.user) return;
-        if (go) go.disabled = true;
-        say("Deleting…");
+        say("delete", "Deleting…");
         try {
           const headers = await a.authHeaders();
           if (!headers.Authorization) throw new Error("not signed in");
-          // Stop this device's alerts first (needs the account to still exist).
+          // This device's alerts stop first (that needs the account).
           try { await beforeSignOut(); } catch (e) {}
           const resp = await fetch(`${window.API_BASE || ""}/api/account`, { method: "DELETE", headers });
           const data = await resp.json().catch(() => ({}));
           if (!resp.ok || !data.deleted) throw new Error(data.error || "HTTP " + resp.status);
-          accountDeleted = true;
+          deleted = true;
           window.ptDrawings.forget(a.user.id);
           try { await a.client.auth.signOut({ scope: "local" }); } catch (e) {}
-          renderAll();
-        } catch (e) {
-          say("Could not delete the account: " + (e.message || e), true);
-          if (go) go.disabled = false;
+        } catch (e) { say("delete", `The account wasn't deleted: ${why(e)}`, true); }
+      }
+
+      const DOES = {
+        page: (to) => { go(to); if (_isPhone()) $("st-title").focus(); },
+        "sign-in": () => auth().signIn(),
+        "sign-out": () => auth().signOut(),
+        "sign-out-all": () => auth().signOut(true),
+        remove: removeDevice,
+        import: () => { file.value = ""; file.click(); },
+        export: exportList, clear: clearList,
+        undo: () => undoImport(said.list.undo),
+        delete: () => { wantsDelete = !wantsDelete; draw(); if (wantsDelete) $("st-del").focus(); },
+        "delete-no": () => { wantsDelete = false; said.delete = null; draw(); },
+        "delete-go": () => { if ($("st-del").value.trim().toUpperCase() === "DELETE") { $("st-del").value = ""; deleteAccount(); } else $("st-del").focus(); },
+        set: (key, v) => kbPrefs.set(key, v),
+        assets: () => kbPrefs.set("assets", { custom: [], hidden: [], order: [] }),
+        on: turnOn, off: turnOff, test: sendTest,
+        bands: () => { wantsBands = !wantsBands; draw(); },
+      };
+      dlg.addEventListener("click", (ev) => {
+        const b = ev.target.closest("button[data-do]");
+        if (!b) return;
+        const [does, ...args] = b.dataset.do.split(":");
+        DOES[does](...(does === "remove" ? [args.join(":")] : args));
+      });
+      dlg.addEventListener("change", (ev) => {
+        const el = ev.target, [does, arg] = (el.dataset.do || "").split(":"), number = Number(String(el.value).replace(/[^\d.]/g, ""));
+        el.defaultValue = el.value;
+        if (el === file) { if (file.files[0]) file.files[0].text().then(importList); }
+        else if (does === "open") kbPrefs.set("open", el.value);
+        else if (does === "acct") kbPrefs.set("plan", { ...kbPrefs.get("plan"), acct: number });
+        else if (does === "risk") kbPrefs.set("plan", { ...kbPrefs.get("plan"), risk: number > 0 && number <= 5 ? number : kbPrefs.get("plan").risk });
+        else if (does === "band") {
+          const on = new Set(has.alerts.levels);
+          if (el.checked) on.add(arg); else on.delete(arg);
+          has.alerts.levels = BANDS.filter((b) => on.has(b));
+          draw(); saveAlerts();
+        } else if (el.type === "checkbox" || (el.type === "time" && el.value)) {
+          has.alerts[does] = el.type === "time" ? el.value : el.checked;
+          draw(); saveAlerts();
         }
-      }
-
-      // ── Open / render ───────────────────────────────────────────────────
-      function renderAll() {
-        renderAccount();
-        renderTheme();
-        render();
-        renderLists();
-        renderDanger();
-      }
-      async function open(section) {
-        statusText = "";
-        statusErr = false;
-        if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); }
-        else dlg.setAttribute("open", "");
-        pinPage();
-        body.innerHTML = `<p class="ad-msg">Loading…</p>`;
-        if (auth()) { try { await auth().ready; } catch (e) {} }
-        renderAll();
-        const target = section === "alerts" ? document.getElementById("st-alerts") : null;
-        if (target) target.scrollIntoView({ block: "start" });
-        else dlg.scrollTop = 0;
-      }
-
-      document.addEventListener("click", (e) => {
-        const t = e.target && e.target.closest && e.target.closest("[data-open-alerts], [data-open-settings]");
-        if (t) { e.preventDefault(); open(t.hasAttribute("data-open-alerts") ? "alerts" : null); }
       });
-      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });   // backdrop
-      // iPhone: a drag that starts on the dimmed backdrop must not move the
-      // page behind (the CSS lock above should already stop it). A tap there
-      // still closes the dialog.
-      let dragFromBackdrop = false;
-      dlg.addEventListener("touchstart", (e) => {
-        const t = e.touches[0], r = dlg.getBoundingClientRect();
-        dragFromBackdrop = e.target === dlg && !!t &&
-          (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom);
-      }, { passive: true });
-      dlg.addEventListener("touchmove", (e) => { if (dragFromBackdrop && e.cancelable) e.preventDefault(); }, { passive: false });
-      // In the iOS Home Screen app WebKit ignores overflow: hidden on the page
-      // (WebKit bug 220908), so the page still moved there. Pin it in place
-      // while the dialog is open and put it back where it was afterwards.
-      // Safari tabs honour the CSS lock; pinning there can make the toolbars
-      // jump, so it's only done in the installed app.
-      let pinnedY = null;
-      function pinPage() {
-        if (!isIOS || !installed() || pinnedY !== null) return;
-        pinnedY = window.scrollY;
-        Object.assign(document.body.style, { position: "fixed", top: `-${pinnedY}px`, left: "0", right: "0" });
-      }
-      function unpinPage() {
-        if (pinnedY === null) return;
-        Object.assign(document.body.style, { position: "", top: "", left: "", right: "" });
-        window.scrollTo(0, pinnedY);
-        pinnedY = null;
-      }
-      dlg.addEventListener("close", unpinPage);
-
-      // Keep Supabase in sync with this device's subscription (the browser can
-      // rotate it, or another account may have signed in here).
-      async function resync() {
-        prefs = null;
-        const a = auth();
-        if (!a) return;
-        try { await a.ready; } catch (e) {}
-        if (!a.user || !pushSupported() || Notification.permission !== "granted") return;
-        try { const sub = await currentSubscription(); if (sub) await saveSubscription(sub); } catch (e) {}
-      }
-      resync();
+      dlg.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.type === "text" && !ev.isComposing) { ev.preventDefault(); if (ev.target.id === "st-del") DOES["delete-go"](); else ev.target.blur(); } });
+      $("st-x").addEventListener("click", () => dlg.close());
+      $("st-back").addEventListener("click", () => { go(""); $("st-title").focus(); });
+      // Android's Back: from a page to the list first.
+      dlg.addEventListener("cancel", (ev) => { if (_isPhone() && page) { ev.preventDefault(); go(""); } });
+      document.addEventListener("click", (ev) => {
+        const t = ev.target instanceof Element && ev.target.closest("[data-open-alerts], [data-open-settings]");
+        if (t) { ev.preventDefault(); open(t.hasAttribute("data-open-alerts") ? "alerts" : ""); }
+      });
+      window.addEventListener("kb:prefs", draw);
       window.addEventListener("pt:auth-change", () => {
-        if (auth() && auth().user) accountDeleted = false;
+        if (me()) deleted = false;
+        forget();
         resync();
-        if (dlg.open) renderAll();
+        if (dlg.open) { draw(); ask(); }
       });
+      resync();
 
-      // Called by sign-out (and before deleting the account): stop this
-      // device, or every device, receiving that account's alerts.
+      // Called by sign-out (and before deleting the account): this device, or
+      // every one, stops getting the account's alerts.
       async function beforeSignOut(everywhere) {
-        if (!sb() || !auth().user) return;
+        if (!me()) return;
         const mine = () => sb().from("push_subscriptions").delete();
-        if (everywhere) { try { await mine().eq("user_id", auth().user.id); } catch (e) {} }
-        const sub = await currentSubscription();
+        if (everywhere) { try { await mine().eq("user_id", me().id); } catch (e) {} }
+        const sub = await subscription();
+        keep(PUSH_KEY, null);
         if (!sub) return;
         try { await mine().eq("endpoint", sub.endpoint); } catch (e) {}
         try { await sub.unsubscribe(); } catch (e) {}
       }
-      window.ptAlerts = { open, beforeSignOut };
+      // Whether this device gets push alerts.
+      const isOn = async () => pushSupported() && Notification.permission === "granted" && Boolean(await subscription());
+      window.ptAlerts = { open, isOn, beforeSignOut };
+    })();
+    </script>
+
+    <!-- ── Notifications ─────────────────────────────────────────────────────
+         The alerts of the last 90 days (notification_log; a cron clears the
+         rest), whether or not a device got them as a push: read once they were
+         listed or opened, and theirs to delete. #notifications in the address
+         (a push about several stocks) opens it. The page and the service
+         worker tell each other what came and what was opened. -->
+    <dialog class="inbox" id="inbox" aria-labelledby="nc-title">
+      <div class="st-head">
+        <h2 id="nc-title" tabindex="-1" autofocus>Notifications</h2>
+        <button type="button" class="nc-edit" id="nc-edit" hidden>Edit</button>
+        <button type="button" class="find-x" id="nc-x" aria-label="Close">&times;</button>
+      </div>
+      <div class="nc-kinds" id="nc-kinds" hidden><div class="st-seg" role="group" aria-label="Show">
+        <button type="button" data-kind="">All</button><button type="button" data-kind="regime">Regime</button><button type="button" data-kind="setup">Buy points</button><button type="button" data-kind="summary">Summary</button>
+      </div></div>
+      <div class="nc-list" id="nc-list"></div>
+      <div class="nc-foot" id="nc-foot" hidden></div>
+    </dialog>
+    <script>
+    (() => {
+      const BASE = "id,kind,title,body,url,sent_at", PAGE = 30, EVERY = 5 * 60 * 1000;
+      const NONE = { "": "No notifications yet", regime: "No regime changes yet", setup: "No buy points yet", summary: "No summaries yet" };
+      const WHAT = { "": "notifications", regime: "regime changes", setup: "buy points", summary: "summaries" };
+      const $ = (id) => document.getElementById(id), esc = _escHtml;
+      const dlg = $("inbox"), bell = $("hdr-bell"), list = $("nc-list"), foot = $("nc-foot"), show = kbSheet(dlg);
+      const me = () => window.ptAuth.user;
+      const log = () => window.ptAuth.client.from("notification_log");
+
+      let ready = false;       // whether anybody is signed in is known
+      let has = {};            // kind ("" is all of them) → { rows, older }, newest first; older: there are more
+      let fresh = new Set();   // the new ones: they keep their dot until the list closes
+      let kind = "", editing = false, failed = false, trouble = "", pushOn = null, countedAt = 0;
+      let full = true;         // section 9 of schema.sql has been run: read_at and data are there
+
+      // ── The bell ────────────────────────────────────────────────────────
+      function tell(n) {
+        const many = n > 9 ? "9+" : String(n);
+        bell.querySelector("b").textContent = n ? many : "";
+        bell.setAttribute("aria-label", n ? `Notifications, ${many} new` : "Notifications");
+      }
+      async function count() {
+        const who = me() && me().id, wasOpen = dlg.open;
+        if (!who || !full) return;
+        countedAt = Date.now();
+        const { data, error } = await log().select("id").is("read_at", null).neq("kind", "test").limit(10);
+        if (error) { if (error.code === "42703") full = false; return; }
+        if (!me() || me().id !== who) return;
+        if (!dlg.open) tell(data.length);
+        else if (wasOpen && data.length) read("");   // else opening it has asked
+      }
+      const mark = async (those) => { await those(log().update({ read_at: new Date().toISOString() }).is("read_at", null)); };
+
+      // ── What there is ───────────────────────────────────────────────────
+      // Of the kind picked. waiting: there are more of it than are here, and
+      // which ones isn't known, or all that were here have been deleted.
+      function shown() {
+        const all = has[""], it = has[kind] || (all && { rows: all.rows.filter((x) => x.kind === kind), older: all.older });
+        return it && { ...it, waiting: it.older && (!has[kind] || !it.rows.length) };
+      }
+      const fill = () => { const it = shown(); if (it && it.waiting) read(); };
+      async function read(of = kind, more = false) {
+        await window.ptAuth.ready;
+        ready = true;
+        const who = me() && me().id, old = has[of] ? has[of].rows : [];
+        if (!who) return draw();
+        const ask = (cols) => {
+          let q = log().select(cols).neq("kind", "test");
+          if (of) q = q.eq("kind", of);
+          if (more) q = q.lt("id", old[old.length - 1].id);
+          return q.order("id", { ascending: false }).limit(PAGE + 1);
+        };
+        let { data, error } = await ask(full ? `${BASE},read_at,data` : BASE);
+        if (error && error.code === "42703") { full = false; ({ data, error } = await ask(BASE)); }
+        if (!me() || me().id !== who) return;
+        failed = Boolean(error);
+        if (error) { if (old.length) trouble = "Not loaded. Check your connection."; return draw(); }
+        const got = data.slice(0, PAGE), last = got.length ? got[got.length - 1].id : 0;
+        trouble = "";
+        for (const x of got) if (full && !x.read_at) fresh.add(x.id);
+        // Asked again, what was loaded further down stays.
+        const tail = more || data.length <= PAGE ? [] : old.filter((x) => x.id < last);
+        has[of] = { rows: more ? [...old, ...got] : [...got, ...tail], older: tail.length ? has[of].older : data.length > PAGE };
+        draw();
+        if (!full || !dlg.open || more || of || !got.length) return;
+        tell(0);
+        if (fresh.size) mark((q) => q.lte("id", got[0].id));
+        // Seen here, they can go from this device's lock screen.
+        try { for (const n of await (await navigator.serviceWorker.getRegistration()).getNotifications()) n.close(); } catch (e) {}
+      }
+
+      // ── Drawing ─────────────────────────────────────────────────────────
+      const dayName = (at) => {
+        const day = _dayAt(at), now = Date.now();
+        return day === _dayAt(now) ? "Today" : day === _dayAt(now - 864e5) ? "Yesterday"
+          : new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ..._zone() });
+      };
+      function row(x) {
+        const to = /^\/(#[\w/.^=-]+)$/.exec(x.url || ""), isNew = fresh.has(x.id), title = esc(x.title);
+        return `<li class="nc-row${isNew ? " is-new" : ""}">` +
+          (editing ? `<span class="nc-to">${title}</span>` : `<a class="nc-to" href="${to ? esc(to[1]) : "#prediction"}"${isNew ? ` aria-label="New: ${title}"` : ""}>${title}</a>`) +
+          (editing ? `<button type="button" class="nc-x" data-nc="delete:${x.id}" aria-label="Delete: ${title}">Delete</button>`
+            : `<time datetime="${esc(x.sent_at)}" title="${esc(_stamp(x.sent_at))}">${esc(_stamp(x.sent_at, {}))}</time>`) +
+          `<div class="nc-body"><span>${(x.body || "").split(" · ").map((part) => `<i>${esc(part)}</i>`).join("")}</span></div>${kbRate.html(x.kind, x.data)}</li>`;
+      }
+      function draw() {
+        if (!dlg.open) return;
+        const u = me(), it = u && shown(), rows = it ? it.rows : [], waiting = !ready || (u && (!it || it.waiting) && !failed);
+        if (!rows.length && !waiting) editing = false;
+        $("nc-edit").hidden = !full || !rows.length;
+        $("nc-edit").textContent = editing ? "Done" : "Edit";
+        $("nc-kinds").hidden = !u || !has[""] || !has[""].rows.length;
+        for (const b of $("nc-kinds").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.kind === kind));
+        const none = (title, more = "") => `<div class="nc-none"><b>${title}</b>${more}</div>`;
+        const button = (name, does) => `<button type="button" class="st-btn" data-nc="${does}">${name}</button>`;
+        list.classList.toggle("is-editing", editing);
+        let day = "", html = "";
+        for (const x of rows) {
+          const d = dayName(x.sent_at);
+          if (d !== day) html += `${day ? "</ul>" : ""}<h3>${d}</h3><ul>`;
+          day = d;
+          html += row(x);
+        }
+        list.innerHTML = rows.length ? `${html}</ul><p class="nc-end">${waiting ? "Loading…" : it.older ? '<button type="button" class="nc-link" data-nc="older">Show older</button>' : "Kept for 90 days"}</p>`
+          : waiting ? '<p class="nc-end">Loading…</p>'
+          : !u ? none("Sign in to see them", `<span>Regime changes and buy points on your list</span>${window.ptAuth.client ? button("Sign in", "sign-in") : ""}`)
+          : failed ? none("Not loaded", `<span>Check your connection</span>${button("Try again", "again")}`)
+          : none(NONE[kind], kind ? "" : "<span>Regime changes and buy points show up here</span>");
+        drawFoot();
+      }
+      function drawFoot() {
+        foot.hidden = !me();
+        foot.innerHTML = editing ? `<span class="bad" role="status">${trouble}</span><button type="button" class="nc-x" data-nc="clear">Delete all ${kind ? WHAT[kind] : ""}</button>`
+          : trouble ? `<span class="bad" role="status">${trouble}</span>`
+          : pushOn === null ? "" : `<span>Push is ${pushOn ? "on" : "off on this device"}</span><button type="button" class="nc-link" data-open-alerts>${pushOn ? "Settings" : "Turn on"}</button>`;
+      }
+
+      // ── What the controls do ────────────────────────────────────────────
+      function place() {
+        const r = document.querySelector(".hdr-right").getBoundingClientRect();
+        dlg.style.setProperty("--nc-top", `${Math.max(12, Math.round(r.bottom) + 10)}px`);
+        dlg.style.setProperty("--nc-right", `${Math.max(12, Math.round(document.documentElement.clientWidth - r.right))}px`);
+      }
+      function open() {
+        if (dlg.open) return;
+        trouble = "";
+        place();
+        show();
+        draw();
+        list.scrollTop = 0;
+        read();
+        kbRate.load();
+        window.ptAlerts.isOn().catch(() => false).then((on) => { pushOn = on; drawFoot(); });
+      }
+      dlg.addEventListener("close", () => { fresh.clear(); kind = ""; editing = false; });
+      function pick(to) {
+        kind = to;
+        failed = false;
+        draw();
+        list.scrollTop = 0;
+        fill();
+      }
+      const gone = (which) => { for (const it of Object.values(has)) it.rows = it.rows.filter((x) => !which(x)); };
+      async function remove(id, at) {
+        const { error } = await log().delete().eq("id", id);
+        trouble = error ? "Not deleted. Check your connection." : "";
+        if (!error) gone((x) => x.id === id);
+        draw();
+        fill();
+        const next = list.querySelectorAll(".nc-x");
+        (next[Math.min(at, next.length - 1)] || $("nc-title")).focus();
+      }
+      async function clear() {
+        const of = kind;
+        if (!confirm(`Delete all your ${WHAT[of]}? This can't be undone.`)) return;
+        const { error } = await (of ? log().delete().eq("kind", of) : log().delete().neq("kind", "test"));
+        trouble = error ? "Not deleted. Check your connection." : "";
+        if (!error) {
+          gone((x) => !of || x.kind === of);
+          if (has[of]) has[of].older = false;
+        }
+        draw();
+        $("nc-title").focus();
+      }
+      const DOES = {
+        "sign-in": () => window.ptAuth.signIn(),
+        again: () => { failed = false; draw(); read(); },
+        older: async () => { const n = shown().rows.length; await read(kind, true); const next = list.querySelectorAll(".nc-to")[n]; if (next) next.focus({ preventScroll: true }); },
+        delete: (id, b) => remove(Number(id), [...list.querySelectorAll(".nc-x")].indexOf(b)),
+        clear,
+      };
+      dlg.addEventListener("click", (ev) => {
+        const b = ev.target.closest("[data-nc], [data-kind], [data-open-alerts], a.nc-to");
+        if (!b) return;
+        if (b.matches("a")) {
+          if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;   // to another tab
+          ev.preventDefault();
+          const [name, stock] = b.hash.slice(1).split("/");
+          // The page is let go first, so that the next one opens at its top.
+          dlg.addEventListener("close", () => { if (name === "chart") window.kbChart.open(stock); else switchTab(name, true); }, { once: true });
+        }
+        if (b.matches("a, [data-open-alerts]")) dlg.close();     // Settings opens by itself
+        else if ("kind" in b.dataset) pick(b.dataset.kind);
+        else { const [does, id] = b.dataset.nc.split(":"); DOES[does](id, b); }
+      });
+      // Escape, and Android's Back: out of editing first.
+      dlg.addEventListener("cancel", (ev) => { if (editing) { ev.preventDefault(); editing = false; draw(); } });
+      $("nc-x").addEventListener("click", () => dlg.close());
+      $("nc-edit").addEventListener("click", () => { editing = !editing; trouble = ""; draw(); });
+      bell.addEventListener("click", open);
+      window.addEventListener("resize", () => { if (dlg.open) place(); });
+      window.addEventListener("kb:prefs", draw);   // the times
+
+      // ── When to look ────────────────────────────────────────────────────
+      window.addEventListener("pt:auth-change", () => {
+        has = {}; fresh.clear(); full = true;
+        tell(0);
+        if (dlg.open) { draw(); read(); } else count();
+      });
+      window.ptAuth.ready.then(() => { if (!dlg.open) count(); });
+      setInterval(() => { if (!document.hidden) count(); }, EVERY);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - countedAt > 20000) count(); });
+      async function opened(id) {   // from its push
+        await window.ptAuth.ready;
+        if (!me() || !full || !id) return;
+        await mark((q) => q.eq("id", id));
+        count();
+      }
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.addEventListener("message", ({ data }) => {
+          if (data && data.type === "alert") count();
+          if (data && data.type === "opened") opened(data.id);
+        });
+      }
+      function fromAddress() {
+        const url = new URL(location.href), id = Number(url.searchParams.get("alert")), all = url.hash === "#notifications";
+        if (!id && !all) return;
+        url.searchParams.delete("alert");
+        if (all) url.hash = currentTab === "chart" ? `chart/${window.kbChart.symbol()}` : currentTab;
+        history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+        if (id) opened(id);
+        if (all) open();
+      }
+      window.addEventListener("hashchange", fromAddress);
+      window.addEventListener("load", fromAddress);   // after the first page has opened
     })();
     </script>
 
@@ -7926,23 +8677,19 @@
          The <head> script already applied the saved or system theme. This
          wires the header toggle, keeps <meta name="theme-color"> in step,
          follows the system setting until the user picks one, and fires
-         "kb:theme" so the charts redraw. -->
+         "kb:theme" so the charts redraw (so does a change of price colors). -->
     <script>
     (() => {
-      const KEY = "kb.theme";
       const root = document.documentElement;
       const meta = document.getElementById("meta-theme-color");
       const btn = document.getElementById("theme-toggle");
       const ati = document.getElementById("apple-touch-icon");
       const man = document.getElementById("app-manifest");
       const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-      const saved = () => {
-        try { const t = localStorage.getItem(KEY); return t === "light" || t === "dark" ? t : null; } catch (e) { return null; }
-      };
-      function apply(theme, persist) {
+      const system = () => (mq && mq.matches ? "dark" : "light");
+      function apply(theme) {
         const changed = root.getAttribute("data-theme") !== theme;
         root.setAttribute("data-theme", theme);
-        if (persist) { try { localStorage.setItem(KEY, theme); } catch (e) {} }
         if (meta) meta.setAttribute("content", theme === "dark" ? "#141414" : "#ffffff");
         if (btn) {
           const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
@@ -7958,30 +8705,15 @@
         if (ati) ati.setAttribute("href", dark ? "/apple-touch-icon.png" : "/apple-touch-icon-light.png?v=2");
         if (man) man.setAttribute("href", dark ? "/manifest-dark.webmanifest" : "/manifest.webmanifest");
       }
-      const choiceChanged = () => window.dispatchEvent(new CustomEvent("kb:theme-choice"));
-      apply(root.getAttribute("data-theme") === "dark" ? "dark" : "light", false);
+      kbPrefs.choice("theme", "kb.theme", ["system", "light", "dark"], (v) => apply(v === "system" ? system() : v));
+      apply(root.getAttribute("data-theme") === "dark" ? "dark" : "light");
       syncInstallIcons();
-      if (btn) btn.addEventListener("click", () => {
-        apply(root.getAttribute("data-theme") === "dark" ? "light" : "dark", true);
-        choiceChanged();
-      });
+      if (btn) btn.addEventListener("click", () => kbPrefs.set("theme", root.getAttribute("data-theme") === "dark" ? "light" : "dark"));
       if (mq) {
-        const onSystem = (e) => { syncInstallIcons(); if (!saved()) apply(e.matches ? "dark" : "light", false); };
+        const onSystem = () => { syncInstallIcons(); if (kbPrefs.get("theme") === "system") apply(system()); };
         if (mq.addEventListener) mq.addEventListener("change", onSystem);
         else if (mq.addListener) mq.addListener(onSystem);
       }
-      // Settings → Appearance: "system" forgets the saved choice.
-      window.kbTheme = {
-        choice: () => saved() || "system",
-        set(choice) {
-          if (choice === "light" || choice === "dark") apply(choice, true);
-          else {
-            try { localStorage.removeItem(KEY); } catch (e) {}
-            apply(mq && mq.matches ? "dark" : "light", false);
-          }
-          choiceChanged();
-        },
-      };
     })();
     </script>
 
@@ -8245,7 +8977,7 @@
       // of its periods. A line has a name, its values v, and a colour: a slot
       // of the palette, or color(T, i). kind: "bars", "dots" or "fill" (to: the
       // other edge) for the ones that aren't lines.
-      const upDown = (test) => (T, i) => (test(i) ? T.bull : T.bear);
+      const upDown = (test) => (T, i) => (test(i) ? T.up : T.down);
       const gray = (T) => T.muted;
       const bandLines = (b, dash) => [
         { kind: "fill", v: b.up, to: b.low, color: gray },
@@ -8286,13 +9018,13 @@
         VOL: { chip: "Vol", name: "Volume", about: "Against its average", p: [["Average", 20, 1, 400]], big: true, min: 0, not: noVolume,
           make: (d, [n]) => {
             const avg = sma(d.v, n);
-            return [{ kind: "bars", name: "", v: d.v, color: (T, i) => _alpha(d.c[i] >= (i ? d.c[i - 1] : d.o[i]) ? T.bull : T.bear, avg[i] && d.v[i] >= 1.5 * avg[i] ? 0.85 : 0.42) }, plain("Avg", avg, 1, { w: 1.1 })];
+            return [{ kind: "bars", name: "", v: d.v, color: (T, i) => _alpha(d.c[i] >= (i ? d.c[i - 1] : d.o[i]) ? T.up : T.down, avg[i] && d.v[i] >= 1.5 * avg[i] ? 0.85 : 0.42) }, plain("Avg", avg, 1, { w: 1.1 })];
           } },
         RSI: { name: "RSI", about: "Hot over 70, cold under 30", many: [14], more: [6, 12, 24, 2, 9], dp: 1, marks: [30, 70], min: 25, max: 75, make: periods((d, n) => rsi(d.c, n)) },
         MACD: { name: "MACD", about: "The trend and its turns", p: [["Fast", 12, 1, 400], ["Slow", 26, 2, 400], ["Signal", 9, 1, 400]], price: true, marks: [0],
           make: (d, [a, b, n]) => {
             const m = macd(d.c, a, b, n), x = m.bar;
-            return [{ kind: "bars", zero: true, name: "Hist", v: x, color: (T, i) => _alpha(x[i] >= 0 ? T.bull : T.bear, i && x[i - 1] != null && Math.abs(x[i]) < Math.abs(x[i - 1]) ? 0.38 : 0.75) },
+            return [{ kind: "bars", zero: true, name: "Hist", v: x, color: (T, i) => _alpha(x[i] >= 0 ? T.up : T.down, i && x[i - 1] != null && Math.abs(x[i]) < Math.abs(x[i - 1]) ? 0.38 : 0.75) },
               plain("DIF", m.dif, 0), plain("DEA", m.dea, 1)];
           } },
         KDJ: { name: "KDJ", about: "Quick turns, 20 and 80", p: [["Period", 9, 2, 400], ["K", 3, 1, 100], ["D", 3, 1, 100]], dp: 1, marks: [20, 80],
@@ -8307,7 +9039,7 @@
         ATR: { name: "ATR", about: "Average range, in price", p: [["Period", 14, 1, 400]], price: true, make: (d, [n]) => [plain("", atr(d, n))] },
         ADR: { chip: "ADR", name: "ADR%", about: "Average range, in %", p: [["Period", 20, 1, 400]], dp: 2, unit: "%", make: (d, [n]) => [plain("", sma(map2(d.h, d.l, (a, b) => (a / b - 1) * 100), n))] },
         DMI: { chip: "ADX", name: "ADX and DMI", about: "Strong trend over 25", p: [["DI", 14, 1, 400], ["ADX", 14, 1, 400]], dp: 1, marks: [25], min: 0,
-          make: (d, [n, m]) => { const x = dmi(d, n, m); return [plain("ADX", x.adx, 0, { w: 1.8 }), { name: "+DI", v: x.up, color: (T) => T.bull }, { name: "−DI", v: x.down, color: (T) => T.bear }]; } },
+          make: (d, [n, m]) => { const x = dmi(d, n, m); return [plain("ADX", x.adx, 0, { w: 1.8 }), { name: "+DI", v: x.up, color: (T) => T.up }, { name: "−DI", v: x.down, color: (T) => T.down }]; } },
         CCI: { name: "CCI", about: "Off the average", p: [["Period", 20, 2, 400]], dp: 1, marks: [-100, 100],
           make: (d, [n]) => { const x = typical(d), avg = sma(x, n), off = spread(x, n, true); return [plain("", x.map((v, i) => (avg[i] == null ? null : off[i] ? (v - avg[i]) / (0.015 * off[i]) : 0)))]; } },
         WR: { chip: "%R", name: "Williams %R", about: "0 is the top of its range", p: [["Period", 14, 2, 400]], dp: 1, marks: [-80, -20], min: -100, max: 0,
@@ -8673,13 +9405,13 @@
             grid: { horizontal: { color: T.grid, style: "solid" }, vertical: { show: false } },
             candle: {
               bar: {
-                upColor: T.bull, downColor: T.bear, noChangeColor: T.muted,
-                upBorderColor: T.bull, downBorderColor: T.bear, noChangeBorderColor: T.muted,
-                upWickColor: T.bull, downWickColor: T.bear, noChangeWickColor: T.muted,
+                upColor: T.up, downColor: T.down, noChangeColor: T.muted,
+                upBorderColor: T.up, downBorderColor: T.down, noChangeBorderColor: T.muted,
+                upWickColor: T.up, downWickColor: T.down, noChangeWickColor: T.muted,
               },
               priceMark: {
                 high: { show: false }, low: { show: false },
-                last: { compareRule: "previous_close", upColor: T.bull, downColor: T.bear, noChangeColor: T.muted, text: { ...tag, backgroundColor: null } },
+                last: { compareRule: "previous_close", upColor: T.up, downColor: T.down, noChangeColor: T.muted, text: { ...tag, backgroundColor: null } },
               },
               tooltip: { showRule: "none" },
             },
@@ -8910,7 +9642,7 @@
             const x1 = X(s) - C.chart.getBarSpace().halfBar, x2 = X(last) + C.chart.getBarSpace().halfBar;
             ctx.save();
             ctx.globalCompositeOperation = "destination-over";
-            ctx.fillStyle = _alpha(p.kind === "htf" ? T.bull : T.lines[0], 0.07);
+            ctx.fillStyle = _alpha(p.kind === "htf" ? T.up : T.lines[0], 0.07);
             ctx.fillRect(x1, 0, x2 - x1, h);
             ctx.restore();
             const pts = p.points.map((q) => ({ ...q, i: snapDay(q.date) })).filter((q) => q.i >= 0);
@@ -8937,7 +9669,7 @@
         // The plan, ahead of the last candle: the risk in red, the way to each
         // target in green.
         const LEVELS = [["stop", "Stop"], ["entry", "Entry"], ["tp1", "TP1"], ["tp2", "TP2"]];
-        const levelTone = (T, k) => (k === "stop" ? T.bear : k === "entry" ? T.body : T.bull);
+        const levelTone = (T, k) => (k === "stop" ? T.down : k === "entry" ? T.body : T.up);
         function paintPlan(ctx, w, h, at) {
           const p = planOf(C.info.symbol), T = _tc();
           const x = p ? X(C.bars.length - 1) + C.chart.getBarSpace().halfBar + 5 : w;
@@ -8947,7 +9679,7 @@
             const y1 = at(Math.max(a, b)), y2 = at(Math.min(a, b));
             ctx.fillStyle = _alpha(color, alpha); ctx.fillRect(x, y1, w - x, y2 - y1);
           };
-          zone(p.entry, p.stop, T.bear, 0.16); zone(p.entry, p.tp1, T.bull, 0.17); zone(p.tp1, p.tp2, T.bull, 0.08);
+          zone(p.entry, p.stop, T.down, 0.16); zone(p.entry, p.tp1, T.up, 0.17); zone(p.tp1, p.tp2, T.up, 0.08);
           ctx.font = `600 ${phone() ? 10.5 : 11.5}px ${T.font}`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineWidth = 1;
           const put = [];
           for (const [k, name] of LEVELS) {
@@ -9153,8 +9885,8 @@
       }
 
       // ═════ The user's own indicators ═════
-      // One list for the Watchlist chart and the full page, kept on this
-      // device: { k, p: its numbers, c: the colours of its periods, on }.
+      // One list for the Watchlist chart and the full page:
+      // { k, p: its numbers, c: the colours of its periods, on }.
       const MOST = 6;   // panes under the chart at once
       const START = { EMA: 1, MA: 0, BOLL: 0, PLAN: 0, DRAW: 1, VOL: 1, RSI: 0, MACD: 0, KDJ: 0, ATR: 0 };
       const isWhole = (low) => low % 1 === 0;
@@ -9179,11 +9911,16 @@
       const inOrder = () => [...mine.filter((it) => onPrice(it.k)), ...mine.filter((it) => !onPrice(it.k))];
       const active = () => inOrder().filter((it) => it.on);
       const strips = [];
-      function changed() {
+      function show() {
         prefs.inds = mine; keepPrefs();
         charts.filter((C) => C.opts.mine).forEach((C) => C.apply());
         strips.forEach((renew) => renew());
       }
+      const changed = () => { show(); kbPrefs.changed("inds"); };
+      kbPrefs.add("inds", {
+        usual: start(), get: () => mine,
+        put(v) { if (Array.isArray(v)) { mine = valid(v); show(); if (panel.open) drawPanel(); } },
+      });
       function toggle(k, on) {   // false: there are enough panes already
         const it = find(k);
         if (on && !onPrice(k) && !it.on && active().filter((o) => !onPrice(o.k)).length >= MOST) return false;
@@ -9227,7 +9964,7 @@
           ? it.p.map((n, i) => `<span class="ind-num" data-i="${i}"><button type="button" data-do="hue" style="--c:${hueOf(it.c[i])}" aria-label="Another color for ${n}" title="Another color"></button><input type="text" inputmode="numeric" maxlength="3" value="${n}" aria-label="${def.name} period" />${it.p.length > 1 ? `<button type="button" data-do="less" aria-label="Remove ${n}" title="Remove">${ICON_REMOVE}</button>` : ""}</span>`).join("") +
             (it.p.length < 6 ? `<button type="button" class="ind-plus" data-do="more" aria-label="Another period" title="Another period">${ico('<path d="M12 5v14M5 12h14"/>')}</button>` : "")
           : (def.p || []).map(([name, , low], i) => `<label class="ind-num" data-i="${i}"><small>${name}</small><input type="text" inputmode="${isWhole(low) ? "numeric" : "decimal"}" maxlength="5" value="${it.p[i]}" /></label>`).join("");
-        return `<div class="ind-row" data-k="${it.k}"><label class="ind-name"><input type="checkbox" role="switch" class="ind-on"${it.on ? " checked" : ""} /><span><b>${def.name}</b><small>${def.about}</small></span></label>` +
+        return `<div class="ind-row" data-k="${it.k}"><label class="ind-name"><input type="checkbox" role="switch" class="switch"${it.on ? " checked" : ""} /><span><b>${def.name}</b><small>${def.about}</small></span></label>` +
           `<span class="stock-row-actions"><button type="button" class="stock-move-top-btn" data-do="top" aria-label="Move ${def.name} to the front" title="Move to the front">${ICON_MOVE_TOP}</button><button type="button" class="stock-remove-btn" data-do="remove" aria-label="Remove ${def.name}" title="Remove">${ICON_REMOVE}</button></span>` +
           (nums && it.on ? `<div class="ind-nums">${nums}</div>` : "") + "</div>";
       }
@@ -9326,7 +10063,7 @@
           if (!toggle(it.k, ev.target.checked)) { ev.target.checked = false; note.textContent = FULL; return; }
           const focused = document.activeElement === ev.target;
           again(row, it);
-          if (focused) list.querySelector(`.ind-row[data-k="${it.k}"] .ind-on`).focus();
+          if (focused) list.querySelector(`.ind-row[data-k="${it.k}"] .switch`).focus();
           return;
         }
         const i = Number(ev.target.closest("[data-i]").dataset.i), v = Number(ev.target.value.replace(",", ".")), [, , low, high] = def.many ? [0, 0, 1, 400] : def.p[i];
@@ -9473,18 +10210,36 @@
           if (got) { plan(); C.apply(); } else banner(el.querySelector(".wl-plan-banner"), null, true);
         });
       }
-      // The setups and bases found in its candles.
+      // What a thumb up or down keeps about the setup behind the plan, as in
+      // the alerts about it (SetupFacts in the Worker).
+      function setupFacts(m) {
+        const s = (m.setups || []).find((x) => x.label === m.plan_label) || (m.setups || [])[0];
+        const it = s ? { setup: s.code, day: s.signal_date, label: s.label, trigger: s.trigger, stop: s.stop }
+          : m.plan_kind === "breakout" ? { setup: "BASE", day: m.as_of, label: m.plan_label || "Base breakout", trigger: m.entry, stop: m.stop } : null;
+        return it && { model: m.rules ?? null, symbol: m.symbol, ...it, score: m.focus_score ?? null, stress: m.stress ?? null };
+      }
+      // The same for a stock without a plan like that which is on a list of the
+      // market scan; the one that is open, when it is on both.
+      function listed(sym) {
+        const { status, screens } = _msData || {}, x = status && (screens || []).find((r) => r.symbol === sym);
+        if (!x) return null;
+        const label = x.leader && !(x.momentum && _msTab === "momentum") ? "Leaders" : "Momentum";
+        const { leader, momentum, setup, chg_1d_pct, ...numbers } = x;
+        return { model: status.rules ?? null, setup: label.toUpperCase(), day: status.scan_date, label, stress: status.stress ?? null, ...numbers };
+      }
+      // That list, then the setups and bases found in its candles.
       function base(m) {
-        const el = cards.signals.part("base");
+        const el = cards.signals.part("base"), its = m && setupFacts(m), list = m && !its ? listed(m.symbol) : null;
+        cards.signals.part("rate").innerHTML = m ? kbRate.html("setup", its || list) : "";
         if (!m) { el.innerHTML = "&nbsp;"; return; }
         const found = (m.setups || []).map((s) => [s.label, s.note || ""]);
         for (const p of m.pattern_matches || []) {
           const unit = p.timeframe === "weekly" ? "weeks" : "days";
           found.push([p.label, [p.pole_gain_pct == null ? "" : `Pole +${p.pole_gain_pct.toFixed(0)}%`, p.flag_depth_pct == null ? "" : `${p.flag_depth_pct.toFixed(1)}% deep`, p.flag_bars == null ? "" : `${p.flag_bars} ${unit}`, p.note || ""].filter(Boolean).join(" · ")]);
         }
-        el.innerHTML = found.length ? found.map(([label, note]) => `<span class="wl-pattern-pill">${_escHtml(label)}</span><span class="kc-none">${_escHtml(note)}</span>`).join(" ")
-          : '<span class="kc-none">No setup right now</span>';
-        el.title = found.map(([label, note]) => `${label}: ${note}`).join("\n");
+        el.innerHTML = (list ? `<b>${list.label}</b> ` : "") + (found.map(([label, note]) => `<span class="wl-pattern-pill">${_escHtml(label)}</span><span class="kc-none">${_escHtml(note)}</span>`).join(" ")
+          || '<span class="kc-none">No setup right now</span>');
+        el.title = [list ? `On the ${list.label} list of the market scan` : "", ...found.map(([label, note]) => `${label}: ${note}`)].filter(Boolean).join("\n");
       }
 
       // Entry, stop, +3R, +5R, then size and management.
@@ -9804,7 +10559,7 @@
         if (![...g.at, ...g.lines.map(([, y]) => ({ x: 0, y }))].every((q) => Number.isFinite(q.x + q.y))) return;   // below zero on a log axis
         const [ink, width, dashed] = d.s;
         const rise = d.t === "range" ? d.p[1][1] - d.p[0][1] : 0;
-        const color = d.t === "range" ? (rise < 0 ? T.bear : T.bull) : pen(ink);
+        const color = d.t === "range" ? (rise < 0 ? T.down : T.up) : pen(ink);
         const lit = chosen || under;
         ctx.lineWidth = width; ctx.strokeStyle = color; ctx.lineCap = dashed ? "butt" : "round";
         ctx.setLineDash(dashed ? [3 * width + 2, 2 * width + 2] : []);
@@ -10483,7 +11238,7 @@
       setInterval(() => { if (onPage() && !document.hidden) load(); }, 60 * 1000);   // asks only when they are FRESH_MS old
       document.addEventListener("visibilitychange", () => { if (onPage() && !document.hidden) { load(); pull(); } });
 
-      window.kbChart = { show: showPage, open, syncList, showOn, tagOn, pull };
+      window.kbChart = { show: showPage, open, symbol: () => sym, syncList, showOn, tagOn, pull };
 
       // ═════ Search ═════
       const finder = $("find-dialog"), field = $("find-input"), found = $("find-list");
