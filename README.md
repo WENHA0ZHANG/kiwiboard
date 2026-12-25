@@ -42,17 +42,27 @@ other app.
   sparse axes and a zoom bar wide enough to drag.
 - **Details on demand.** Explanations, long lists and secondary columns fold
   behind a tap, so every screen starts with the numbers.
-- **Regime alerts.** Turn on notifications and kiwiboard tells you when the
-  market regime moves into a new band, for example "Regime: Buy (+4.7)". You
-  choose the bands; Neutral and Caution are off by default. You can also opt
-  in to buy-point alerts: "NVDA: buy point hit" when a setup on the default
-  watchlist triggers during the session. On iPhone and iPad, notifications
-  need iOS 16.4 or later and the home-screen app.
+- **Alerts.** Turn on notifications and kiwiboard tells you when the market
+  regime moves into a new band, for example "Regime: Buy (+4.7)". You choose
+  the bands; Neutral and Caution are off by default. Two more are yours to
+  switch on: "NVDA: buy point hit" when a setup on your watchlist triggers
+  during the session, and a summary after the close with the regime, the
+  setups on your list and its next earnings. What falls into your quiet hours
+  is sent afterwards. On iPhone and iPad, notifications need iOS 16.4 or later
+  and the home-screen app.
+- **Notifications.** The bell at the top counts the new ones and lists the last
+  90 days on every device you sign in on, also where push is off. Show one
+  kind, open what an alert is about, delete one or all.
+- **Thumbs up, thumbs down.** On the regime, on a stock's setup, on what the
+  market scan picked and on the alerts about them: was it a good call? They
+  are kept to improve the rules with later.
 - **Your own watchlist.** Signed out, the Watchlist tab shows the default
   watchlist (the site owner's list). Sign in with Google to keep your own list
   that follows you between phone and desktop. Add stocks by ticker or by company
-  name ("apple" finds AAPL).
-- **Light and dark.** Follows your system setting, or pick one in Settings.
+  name ("apple" finds AAPL), or import a list from TradingView or a CSV file.
+- **Your settings.** Light or dark, green or red for rising prices, your own
+  time or New York's, the page the site opens on, and the account size and
+  risk for the Trade Plan. Signed in, they are the same on every device.
 
 Everything except a personal watchlist and alerts works without signing in.
 
@@ -162,7 +172,7 @@ Your stocks and your own chart, nothing else.
   and more). Each takes your own periods, such as EMA 13 and 34, and your own
   colours. The strip under the chart turns the ones on your list on and off;
   *Indicators* opens the list itself. Your drawings show here too, and so can
-  the trade plan. The settings stay on your device.
+  the trade plan. Signed in, your choice is the same on every device.
 - **Candles** of a day, a week, a month, a quarter or a year at a tap, and of
   5 minutes to 4 hours in the menu beside them. The prices and readings of the
   candle you point at show on the chart.
@@ -201,9 +211,8 @@ on the page to chart it.
   and a share count for the risk you set: the ones on your watchlist and the
   ones the Market Scan found (marked with a green dot). Outside the S&P 500
   and Nasdaq 100 only IPO bases count: other setups there had no edge in the
-  backtest. Your account size stays in your browser. When two or more of the
-  regime's stress inputs fire, pullback setups are paused (they lost money in
-  stressed markets).
+  backtest. When two or more of the regime's stress inputs fire, pullback
+  setups are paused (they lost money in stressed markets).
 - **Today's Special Focus** ranks the stocks with a daily setup or a base that
   held an edge in a 2018–2026 backtest of ~600 liquid US stocks: an EP gap
   (8%+ gap on 3× volume that holds), a tight pullback after a fast run, a
@@ -368,9 +377,11 @@ replaying this model on the stored readings
 
 ## Platform
 
-- **Accounts.** Sign in with Google to keep your own watchlist, drawings and
-  alerts. *Sign out* ends this device only; *Sign out everywhere*, in
-  Settings, ends every device and stops their alerts.
+- **Accounts.** Sign in with Google to keep your own watchlist, drawings,
+  settings and alerts. *Sign out* ends this device only; *Sign out
+  everywhere*, in Settings, ends every device and stops their alerts. Settings
+  also lists the devices that get alerts, imports and exports the watchlist,
+  and deletes the account.
 - **When the data service is down.** Each page keeps the last answers it got,
   so it shows the last data with its time, tries again by itself and has a
   *Try again* button.
@@ -384,11 +395,22 @@ replaying this model on the stored readings
 - **Regime alerts.** Sent from the Worker with Web Push. A band has to hold
   for two refreshes in a row before it's announced, and the same band isn't
   announced twice within 12 hours.
-- **Buy-point alerts.** While the US market is open, each 30-minute refresh
-  of the default watchlist checks today's forming bar: a logged buy-stop
-  (tight pullback, 21 EMA pullback, base breakout) whose trigger has been
-  crossed, or an EP gap forming (buy near the close). Each one is sent once,
-  only to users who turned "Buy points" on (`notification_prefs.setup_alerts`).
+- **Buy-point alerts.** While the US market is open, today's forming bar is
+  checked every 30 minutes for a buy-stop (tight pullback, 21 EMA pullback,
+  base breakout) whose trigger has been crossed, or an EP gap forming (buy
+  near the close). The refresh checks the default watchlist, a cron of its own
+  the other stocks on users' lists. Each one is sent once, only to users who
+  turned buy points on and have the stock on their list.
+- **After-close summary.** At 18:45 in New York: the S&P 500's day, the
+  regime, and the setups and next-session earnings on the user's list.
+- **Quiet hours.** Every alert is first written into the user's log and sent
+  from there, so what falls into quiet hours waits until they end. The bell
+  lists the same log. An alert read there first isn't pushed any more.
+- **Ratings.** Thumbs on the two models go to a table each in Supabase:
+  `regime_ratings` (by day and band) and `stock_ratings` (by stock, day and
+  what picked it: a setup, a base, or the scan's Leaders and Momentum lists).
+  Each keeps the numbers of that moment and the version of the rules (`RULES`
+  in `analysis.ts`, `version` of the regime). Nothing reads them yet.
 - **Market scan.** A GitHub Actions job runs after each US close (21:40 UTC
   on weekdays, with a retry at 23:50). It bundles the Worker's own rules with
   esbuild, takes the stocks from Yahoo's screener (market cap, shares and
@@ -398,7 +420,7 @@ replaying this model on the stored readings
   the screens on watchlist names). A scan that reaches less than 90% of the
   list is not saved; if the screener fails, it rescans the last list.
 - **Optional accounts.** Google sign-in through Supabase. Personal watchlists,
-  chart drawings and alert settings are stored in Supabase behind row-level
+  chart drawings, settings and alerts are stored in Supabase behind row-level
   security, and deleting your account in Settings deletes them too.
 - **No missing days.** For hours at a time Yahoo's daily prices can lack the
   previous session, which turns a 1-day change into a 2-day one. The Worker
@@ -421,7 +443,7 @@ replaying this model on the stored readings
          │ /api/* JSON
          ▼
   ┌──────────────┐     Google sign-in, personal watchlists, chart drawings,
-  │  Pages PWA   │ ──▶ alert subscriptions (Supabase, row-level security)
+  │  Pages PWA   │ ──▶ settings and alerts (Supabase, row-level security)
   └──────────────┘
 
   ┌──────────────┐     after each US close: the Worker's rules on ~2,100 stocks,
@@ -493,9 +515,11 @@ npx wrangler pages deploy ../pages --project-name <your-pages-project>
    ```
 
 4. `PUSH_ENABLED = "true"` in `wrangler.toml` turns sending on. Run
-   `supabase/schema.sql` again after updates (it is idempotent); buy-point
-   alerts need its `setup_alerts` column and `setup_alert_targets()`, and
-   drawings its `chart_drawings` table (without it they stay on the device).
+   `supabase/schema.sql` again after updates (it is idempotent). Without
+   section 7 drawings stay on the device; without section 8 so do settings,
+   and buy points come from the default watchlist for everybody; without
+   section 9 the bell lists alerts, but none can be marked as read, deleted or
+   rated.
 
 ### Cron Schedule
 
@@ -503,7 +527,7 @@ Defined in `cloudflare/worker/wrangler.toml`:
 
 ```toml
 [triggers]
-crons = ["*/30 * * * *", "10 21,22,23 * * MON-FRI"]
+crons = ["*/30 * * * *", "10 21,22,23 * * MON-FRI", "15,45 * * * *"]
 ```
 
 Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
@@ -519,6 +543,10 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
   so they run apart), with the third run retrying whichever failed. Each run
   also starts the market scan on GitHub if that close isn't scanned yet
   (needs the Worker secret `GH_DISPATCH_TOKEN`).
+- **At 15 and 45 minutes past:** alerts on the stocks that are only on users'
+  own lists (scored after the close, compared with their buy-stops while the
+  market is open), the after-close summary, and what waited for quiet hours to
+  end. It is a cron of its own because each run may make 50 requests.
 - **GitHub Actions (21:40 UTC on weekdays, retry at 23:50):** the market
   scan. It can also be run by hand under Actions → Market scan. GitHub turns
   scheduled workflows off after 60 days without commits; the page then says
@@ -547,6 +575,7 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
 | `GET /api/stock-analysis?symbol=…&tf=d1y` | One stock's trade plan, metrics and detected bases, with its bars. |
 | `GET /api/bars?symbol=…&tf=1d` | Candles for the charts: any Yahoo symbol, `tf` = `5m`, `15m`, `30m`, `1h`, `1d`, `1w` or `1m`. |
 | `GET /api/symbol-search?q=…` | Ticker and company-name lookup (US stocks and ETFs first); `&kind=assets` searches crypto and futures, `&kind=all` everything with a chart. |
+| `GET /api/symbol-check?symbols=NVDA,BRK.B` | Which of up to 100 symbols exist, with the spelling used here and the name (for the watchlist import). |
 | `GET /api/status` | Heartbeat and which data keys are configured. |
 | `POST /api/refresh` | Out-of-cycle data refresh (rate-limited per IP). |
 
@@ -562,10 +591,10 @@ Signed-in endpoints take the Supabase access token: `GET /api/me`,
 | `FRED_API_KEY` | secret | HY OAS and the 10Y–2Y yield curve from FRED. |
 | `FINNHUB_KEY` | secret | Stock, map and market news, and the earnings dates. Free key at https://finnhub.io/register. |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | vars | Google sign-in (both values are public). |
-| `SUPABASE_SECRET_KEY` | secret | Lets the Worker read alert subscriptions and delete accounts. |
+| `SUPABASE_SECRET_KEY` | secret | Lets the Worker read who wants which alerts, log what it sends and delete accounts. |
 | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | vars | Web Push identity. |
 | `VAPID_PRIVATE_KEY` | secret | Signs push messages. |
-| `PUSH_ENABLED` | var | `"true"` sends regime and buy-point alerts; anything else only tracks them. |
+| `PUSH_ENABLED` | var | `"true"` sends the alerts; with anything else nothing is sent. |
 | `ADMIN_EMAILS` | secret | Accounts allowed to edit the default watchlist (the site owner's list that visitors see). |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_TOKEN` | GitHub Actions secrets | The market scan's access to D1 (the token has only Account · D1 · Edit). |
 
