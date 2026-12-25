@@ -7473,6 +7473,7 @@
       const DIRECT_KEY = "kb.gsi";               // this attempt: state, raw nonce, tab
       const DIRECT_RESULT_KEY = "kb.gsi.result"; // written by /auth/callback
       const DIRECT_OFF_KEY = "kb.gsi.off";       // after a failure: old way for a day
+      const ADMIN_KEY = "kb.admin";              // the user who was the admin here last
       const st = { client: null, session: null, admin: false, isReady: false, directOff: false };
       let markReady;
       const ready = new Promise((resolve) => { markReady = () => { st.isReady = true; resolve(); }; });
@@ -7581,15 +7582,22 @@
       }
 
       // Admin status comes from the Worker (ADMIN_EMAILS is a Worker secret).
+      // Until it answers, and when it can't, it is what it was the last time
+      // on this device: that only decides which list is shown. Changes to the
+      // default list are checked by the Worker.
       async function refreshAdmin() {
         st.admin = false;
         if (!st.session) return;
+        const id = st.session.user.id;
+        try { st.admin = localStorage.getItem(ADMIN_KEY) === id; } catch (e) {}
         try {
           const resp = await fetch(`${window.API_BASE || ""}/api/me`, {
             headers: { Authorization: "Bearer " + st.session.access_token },
           });
-          if (resp.ok) st.admin = Boolean((await resp.json()).admin);
-        } catch (e) { /* treat as a regular user */ }
+          if (resp.status >= 500) return;
+          st.admin = resp.ok && Boolean((await resp.json()).admin);
+          if (st.admin) localStorage.setItem(ADMIN_KEY, id); else localStorage.removeItem(ADMIN_KEY);
+        } catch (e) { /* no answer, or no storage */ }
       }
 
       async function signIn() {
@@ -7682,6 +7690,7 @@
         try { if (window.ptAlerts) await window.ptAlerts.beforeSignOut(everywhere); } catch (e) {}
         try { await window.ptDrawings.beforeSignOut(); } catch (e) {}
         try { await st.client.auth.signOut({ scope: "local" }); } catch (e) {}
+        try { localStorage.removeItem(ADMIN_KEY); } catch (e) {}
         try { await caches.delete(API_KEPT); } catch (e) {}
       }
 
@@ -7892,6 +7901,8 @@
       const PAGES = { account: "Account", prefs: "Preferences", alerts: "Alerts" };
       const MOST = 100;                 // stocks on a list, as in Supabase
       const PUSH_KEY = "kb.push";       // the subscription of this device the account knows
+      const SEEN_KEY = "kb.push.seen";  // when it was last told that this one is in use
+      const UNUSED = 14;                // days: then an icon on the Home Screen counts as gone
       const ZONE_KEY = "kb.zone";       // the time zone quiet hours were last told
       const $ = (id) => document.getElementById(id);
       const dlg = $("settings"), nav = $("st-nav"), view = $("st-page"), file = $("st-file"), show = kbSheet(dlg);
@@ -7940,9 +7951,24 @@
         });
         if (error) throw error;
         keep(PUSH_KEY, j.endpoint);
+        keep(SEEN_KEY, Date.now());
+        if (isIOS) dropOld(j.endpoint).catch(() => {});
+      }
+      // An icon that is added to the Home Screen again is a new device, and
+      // Apple goes on taking alerts for the old one (WebKit bug 249766). So the
+      // app takes those of its kind off that weren't opened for two weeks, by
+      // the database's clock.
+      async function dropOld(endpoint) {
+        const { data } = await sb().from("push_subscriptions").select("id,endpoint,user_agent,created_at");
+        const mine = (data || []).find((d) => d.endpoint === endpoint);
+        if (!mine) return;
+        const name = (d) => deviceName(d.user_agent || ""), since = Date.parse(mine.created_at) - UNUSED * 864e5;
+        const old = data.filter((d) => name(d) === name(mine) && Date.parse(d.created_at) < since).map((d) => d.id);
+        if (old.length) await sb().from("push_subscriptions").delete().in("id", old);
       }
       // On each visit: browsers renew their subscriptions, and one that was
-      // removed under Account on another device ends here.
+      // removed under Account on another device ends here. Not after two weeks
+      // away: it may have been taken for an old icon, and is saved again.
       async function resync() {
         if (!auth()) return;
         try { await auth().ready; } catch (e) {}
@@ -7951,7 +7977,7 @@
         try {
           const sub = await subscription();
           if (!sub) return;
-          if (kept(PUSH_KEY) === sub.endpoint) {
+          if (kept(PUSH_KEY) === sub.endpoint && Date.now() - Number(kept(SEEN_KEY)) < UNUSED * 864e5) {
             const { data, error } = await sb().from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint);
             if (!error && !data.length) { keep(PUSH_KEY, null); await sub.unsubscribe(); return; }
           }
@@ -8053,13 +8079,15 @@
             : row("Not signed in", "Your own watchlist and alerts", a && a.client ? button("Sign in", "sign-in", "main") : "");
         }
         const admin = a.listMode === "admin", n = has.list ? has.list.length : 0;
+        const icons = (has.devices || []).map((d) => deviceName(d.user_agent || "")).filter((name) => /Home Screen/.test(name));
         const devices = (has.devices || []).map((d) => {
           const here = has.sub && has.sub.endpoint === d.endpoint;
           return row(esc(deviceName(d.user_agent || "")), here ? "This device" : `Last opened ${dayName(d.created_at)}`, here ? "" : button("Remove", `remove:${esc(d.endpoint)}`));
         }).join("");
         return `<div class="st-row">${who()}${button("Sign out", "sign-out")}</div>` +
           row("Other devices", "Stay signed in", button("Sign out everywhere", "sign-out-all")) +
-          `<h3>Devices with alerts</h3>${devices || `<p class="st-note">${!has.devices ? (has.failed ? "Not loaded" : "Loading…") : "None yet"}</p>`}${line("devices")}
+          `<h3>Devices with alerts</h3>${devices || `<p class="st-note">${!has.devices ? (has.failed ? "Not loaded" : "Loading…") : "None yet"}</p>`}${line("devices")}${
+            new Set(icons).size < icons.length ? `<p class="st-note">Unused icons are removed after ${UNUSED} days.</p>` : ""}
           <h3>Your data</h3>` +
           row("Watchlist", !has.list ? (has.failed ? "Not loaded" : "Loading…") : count(n, "stock") + (admin ? ", also what visitors see" : ""),
             `<div class="st-two">${button("Import", "import")}${button("Export", "export")}</div>`) + line("list") +
@@ -8407,6 +8435,10 @@
         if (dlg.open) { draw(); ask(); }
       });
       resync();
+      // An app on the Home Screen can stay open for days without loading again.
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && kept(PUSH_KEY) && _dayAt(Number(kept(SEEN_KEY))) !== _dayAt(Date.now())) resync();
+      });
 
       // Called by sign-out (and before deleting the account): this device, or
       // every one, stops getting the account's alerts.

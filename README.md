@@ -381,7 +381,8 @@ replaying this model on the stored readings
   settings and alerts. *Sign out* ends this device only; *Sign out
   everywhere*, in Settings, ends every device and stops their alerts. Settings
   also lists the devices that get alerts, imports and exports the watchlist,
-  and deletes the account.
+  and deletes the account. An iPhone icon that is added again counts as a new
+  device; the old one is taken off the list after 14 days.
 - **When the data service is down.** Each page keeps the last answers it got,
   so it shows the last data with its time, tries again by itself and has a
   *Try again* button.
