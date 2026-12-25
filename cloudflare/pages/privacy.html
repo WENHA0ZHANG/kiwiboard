@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Privacy · kiwiboard</title>
+    <meta name="description" content="What kiwiboard saves about you, where it is kept and how to delete it." />
+    <link rel="canonical" href="https://poortrader.com/privacy" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" id="meta-theme-color" content="#ffffff" />
+    <!-- The theme picked on the dashboard, else the system's. -->
+    <script>
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem("kb.theme"); } catch (e) {}
+        if (t !== "light" && t !== "dark") t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+        document.getElementById("meta-theme-color").setAttribute("content", t === "dark" ? "#141414" : "#ffffff");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #ffffff; --text-strong: #171717; --text: #262626; --muted: #737373; --border: #e5e5e5;
+        --brand: #a3cf42; --focus: #729e2c;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #141414; --text-strong: #f5f5f5; --text: #e5e5e5; --muted: #a3a3a3; --border: #303030;
+        --brand: #b7dc59; --focus: #b7dc59;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); }
+      body {
+        margin: 0; color: var(--text); background: var(--bg);
+        font: 16px/1.65 "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      header { border-bottom: 1px solid var(--border); padding: env(safe-area-inset-top) 0 0; }
+      header > div, main, footer { max-width: 720px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+      header > div { display: flex; align-items: center; height: 68px; }
+      .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--text-strong); text-decoration: none; }
+      .brand svg { width: 34px; height: 34px; }
+      .brand span { font-size: 21px; font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
+      main { padding-top: 44px; padding-bottom: 32px; }
+      h1 { margin: 0; font-size: 34px; line-height: 1.2; letter-spacing: -0.03em; color: var(--text-strong); }
+      .when { margin: 8px 0 32px; font-size: 14.5px; color: var(--muted); }
+      h2 { margin: 34px 0 8px; font-size: 18px; line-height: 1.4; letter-spacing: -0.01em; color: var(--text-strong); }
+      p, ul { margin: 0 0 12px; }
+      ul { padding-left: 20px; }
+      li { margin-bottom: 6px; }
+      li::marker { color: var(--muted); }
+      a { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+      a:hover { color: var(--text-strong); text-decoration-color: currentColor; }
+      a.brand { text-decoration: none; }
+      a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+      footer { padding-top: 20px; padding-bottom: calc(40px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--muted); }
+      @media (max-width: 720px) {
+        header > div { height: 60px; }
+        header > div, main, footer { padding-left: 18px; padding-right: 18px; }
+        main { padding-top: 28px; }
+        h1 { font-size: 28px; }
+        body { font-size: 15.5px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <a class="brand" href="/" title="Back to kiwiboard">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" fill="var(--brand)"/><circle cx="50" cy="50" r="14" fill="#f5f7e8"/><g fill="#252525"><ellipse cx="50" cy="24" rx="2.5" ry="4.5"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(30 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(60 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(90 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(120 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(150 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(180 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(210 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(240 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(270 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(300 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(330 50 50)"/></g></svg>
+          <span>kiwiboard</span>
+        </a>
+      </div>
+    </header>
+    <main>
+      <h1>Privacy</h1>
+      <p class="when">Last updated December 25, 2026</p>
+      <p>kiwiboard is a free dashboard for the US stock market, made by one person. It shows no ads, runs no analytics and doesn't track you. You can use it without an account.</p>
+
+      <h2>When you sign in with Google</h2>
+      <p>Google gives kiwiboard your name, your email address and your profile picture. They are used to sign you in and to show you which account you are using, and for nothing else. kiwiboard asks for no other access to your Google account.</p>
+      <p>kiwiboard's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. That information is never sold, never used for ads and never used to train AI models.</p>
+
+      <h2>What is saved with your account</h2>
+      <ul>
+        <li>The stocks on your watchlist.</li>
+        <li>Which alerts you want. For each device that gets them, the push address its browser gives out and the browser's name and version.</li>
+        <li>The alerts that were sent to you, with their time.</li>
+        <li>The lines you draw on charts.</li>
+      </ul>
+      <p>Only you can read this through the site. The author can reach the database to keep the site running.</p>
+
+      <h2>What stays on your device</h2>
+      <p>Your theme, your chart settings, your crypto and futures list, the last numbers the site showed, the account size and risk you type into the Trade Plan and, while you are signed in, the sign-in itself. Without an account your drawings stay there too. The account size and risk are never sent anywhere.</p>
+
+      <h2>Who helps to run the site</h2>
+      <ul>
+        <li><a href="https://supabase.com/privacy" target="_blank" rel="noopener">Supabase</a> keeps the accounts and what is saved with them.</li>
+        <li><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare</a> delivers the site and its data. The symbols you look at are sent there to get their prices and scores.</li>
+        <li><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google</a> does the sign-in and delivers the font. jsDelivr delivers the chart software.</li>
+        <li>Alerts travel through the push service of your browser, run by Apple, Google, Mozilla or Microsoft.</li>
+      </ul>
+      <p>Like any website, these services see your IP address when your browser asks them for something. Your data isn't shared with anyone else.</p>
+
+      <h2>Deleting your data</h2>
+      <p>Settings, then Delete account, removes your account and everything saved with it at once. This can't be undone. You can also take away kiwiboard's access in your <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Google account</a>.</p>
+
+      <h2>Changes</h2>
+      <p>If this page changes, the date at the top changes with it.</p>
+
+      <h2>Questions</h2>
+      <p>Write through the project on <a href="https://github.com/WENHA0ZHANG/kiwiboard" target="_blank" rel="noopener">GitHub</a> or the contact on the author's <a href="https://wenha0zhang.github.io/" target="_blank" rel="noopener">personal site</a>.</p>
+    </main>
+    <footer>&copy; 2026 Wenhao Zhang · <a href="/">Home</a> · <a href="/terms">Terms</a></footer>
+  </body>
+</html>

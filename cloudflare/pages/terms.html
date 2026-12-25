@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Terms · kiwiboard</title>
+    <meta name="description" content="kiwiboard is for information only and is not investment advice." />
+    <link rel="canonical" href="https://poortrader.com/terms" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" id="meta-theme-color" content="#ffffff" />
+    <!-- The theme picked on the dashboard, else the system's. -->
+    <script>
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem("kb.theme"); } catch (e) {}
+        if (t !== "light" && t !== "dark") t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+        document.getElementById("meta-theme-color").setAttribute("content", t === "dark" ? "#141414" : "#ffffff");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #ffffff; --text-strong: #171717; --text: #262626; --muted: #737373; --border: #e5e5e5;
+        --brand: #a3cf42; --focus: #729e2c;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #141414; --text-strong: #f5f5f5; --text: #e5e5e5; --muted: #a3a3a3; --border: #303030;
+        --brand: #b7dc59; --focus: #b7dc59;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); }
+      body {
+        margin: 0; color: var(--text); background: var(--bg);
+        font: 16px/1.65 "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      header { border-bottom: 1px solid var(--border); padding: env(safe-area-inset-top) 0 0; }
+      header > div, main, footer { max-width: 720px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+      header > div { display: flex; align-items: center; height: 68px; }
+      .brand { display: inline-flex; align-items: center; gap: 12px; color: var(--text-strong); text-decoration: none; }
+      .brand svg { width: 34px; height: 34px; }
+      .brand span { font-size: 21px; font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
+      main { padding-top: 44px; padding-bottom: 32px; }
+      h1 { margin: 0; font-size: 34px; line-height: 1.2; letter-spacing: -0.03em; color: var(--text-strong); }
+      .when { margin: 8px 0 32px; font-size: 14.5px; color: var(--muted); }
+      h2 { margin: 34px 0 8px; font-size: 18px; line-height: 1.4; letter-spacing: -0.01em; color: var(--text-strong); }
+      p, ul { margin: 0 0 12px; }
+      ul { padding-left: 20px; }
+      li { margin-bottom: 6px; }
+      li::marker { color: var(--muted); }
+      a { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+      a:hover { color: var(--text-strong); text-decoration-color: currentColor; }
+      a.brand { text-decoration: none; }
+      a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+      footer { padding-top: 20px; padding-bottom: calc(40px + env(safe-area-inset-bottom)); font-size: 14px; color: var(--muted); }
+      @media (max-width: 720px) {
+        header > div { height: 60px; }
+        header > div, main, footer { padding-left: 18px; padding-right: 18px; }
+        main { padding-top: 28px; }
+        h1 { font-size: 28px; }
+        body { font-size: 15.5px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <a class="brand" href="/" title="Back to kiwiboard">
+          <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" fill="var(--brand)"/><circle cx="50" cy="50" r="14" fill="#f5f7e8"/><g fill="#252525"><ellipse cx="50" cy="24" rx="2.5" ry="4.5"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(30 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(60 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(90 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(120 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(150 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(180 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(210 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(240 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(270 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(300 50 50)"/><ellipse cx="50" cy="24" rx="2.5" ry="4.5" transform="rotate(330 50 50)"/></g></svg>
+          <span>kiwiboard</span>
+        </a>
+      </div>
+    </header>
+    <main>
+      <h1>Terms</h1>
+      <p class="when">Last updated December 25, 2026</p>
+      <p>By using kiwiboard you agree to what is on this page.</p>
+
+      <h2>Not investment advice</h2>
+      <p>Everything on kiwiboard is for information only. The market regime, the setups, the buy and stop prices, the share counts, the scans and the alerts are worked out by fixed rules from public data. They don't know your situation, they can be wrong, and none of them is a recommendation to buy or sell anything.</p>
+      <p>Trading can lose you money. Results of the past, the Signal Record included, say nothing certain about the future. What you do with your money is your own decision and your own responsibility.</p>
+
+      <h2>The data</h2>
+      <p>Prices, indicators and news come from other sources, such as Yahoo Finance, CNN, FRED and Finnhub. They can be late, incomplete or wrong, and the site can be down. Check prices with your broker before you trade. Alerts can arrive late or not at all, so don't rely on them alone.</p>
+      <p>News stories and linked pages belong to their publishers.</p>
+
+      <h2>Your account</h2>
+      <p>An account is free. You can delete it in Settings at any time. An account that is used to harm the site or other people can be closed.</p>
+
+      <h2>Fair use</h2>
+      <p>Use the site as a person would. Please don't attack or overload it, and don't copy its data in bulk or sell it.</p>
+
+      <h2>No warranty</h2>
+      <p>kiwiboard is offered as it is, without any warranty. As far as the law allows, its author isn't liable for losses that come from using it or from not being able to use it.</p>
+
+      <h2>Changes</h2>
+      <p>The site and these terms can change. The date at the top says when they last did.</p>
+
+      <h2>Questions</h2>
+      <p>Write through the project on <a href="https://github.com/WENHA0ZHANG/kiwiboard" target="_blank" rel="noopener">GitHub</a> or the contact on the author's <a href="https://wenha0zhang.github.io/" target="_blank" rel="noopener">personal site</a>.</p>
+    </main>
+    <footer>&copy; 2026 Wenhao Zhang · <a href="/">Home</a> · <a href="/privacy">Privacy</a></footer>
+  </body>
+</html>
