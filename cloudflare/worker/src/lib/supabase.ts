@@ -1,7 +1,8 @@
 import type { Env } from "./types";
 
 // Server-side Supabase access with the project's secret key (bypasses RLS).
-// Only used for push: finding who to alert, pruning dead devices, logging.
+// Only used for push (finding who to alert, pruning dead devices, logging) and
+// for deleting an account.
 // New-style keys (sb_secret_…) go in `apikey` only; a legacy service_role JWT
 // also has to be sent as the bearer token.
 
@@ -55,9 +56,11 @@ export async function sbDeleteUser(env: Env, userId: string): Promise<void> {
   await check(resp, "delete user");
 }
 
-export async function sbDeleteSubscription(env: Env, endpoint: string): Promise<void> {
+/** Twenty at most, in one request; the others are found gone again next time. */
+export async function sbDeleteSubscriptions(env: Env, endpoints: string[]): Promise<void> {
+  const list = endpoints.slice(0, 20).map((e) => `"${e.replace(/["\\]/g, "\\$&")}"`).join(",");
   const resp = await fetch(
-    `${base(env)}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
+    `${base(env)}/rest/v1/push_subscriptions?endpoint=in.(${encodeURIComponent(list)})`,
     { method: "DELETE", headers: headers(env, { Prefer: "return=minimal" }) },
   );
   await check(resp, "delete push_subscriptions");

@@ -16,6 +16,7 @@ interface YahooChartMeta {
   currentTradingPeriod?: { regular?: { start?: number | null } } | null;
   longName?: string | null;
   shortName?: string | null;
+  instrumentType?: string | null;
   currency?: string | null;
   /** Decimals Yahoo shows the price with. */
   priceHint?: number | null;
@@ -357,6 +358,44 @@ export async function fetchIndexSessions(symbols: readonly string[]): Promise<Ma
     out.set(symbol, {
       points: days.map((d) => ({ date: new Date(d.day * 86400_000).toISOString().slice(0, 10), close: d.close })),
       at: days[days.length - 1].at,
+    });
+  }
+  return out;
+}
+
+export interface DayQuote {
+  /** The session it belongs to, by the exchange's calendar (YYYY-MM-DD). */
+  date: string;
+  tz: string;
+  name: string;
+  /** Yahoo's word for it: EQUITY, ETF, INDEX … */
+  type: string;
+  price: number;
+  /** The daily change in percent. */
+  chg: number | null;
+  /** The price five minutes after the open, the day's high and the close before. */
+  open: number;
+  high: number;
+  prev: number | null;
+}
+
+/** Today's numbers (or the last session's) of many stocks, one request per 20. Those Yahoo doesn't know are left out. */
+export async function fetchDayQuotes(symbols: readonly string[]): Promise<Map<string, DayQuote>> {
+  const out = new Map<string, DayQuote>();
+  for (const [symbol, result] of await sparkResults(symbols, "1d", "5m")) {
+    const meta = result.meta ?? {};
+    const closes = (result.indicators?.quote?.[0]?.close ?? []).filter((c): c is number => c != null);
+    const { regularMarketPrice: price, regularMarketTime: at, regularMarketChangePercent: chg } = meta;
+    if (typeof price !== "number" || typeof at !== "number") continue;
+    out.set(symbol, {
+      date: new Date((at + (meta.gmtoffset ?? 0)) * 1000).toISOString().slice(0, 10),
+      tz: meta.exchangeTimezoneName ?? "",
+      name: meta.longName || meta.shortName || symbol,
+      type: meta.instrumentType ?? "",
+      price, chg: chg ?? null,
+      open: closes[0] ?? price,
+      high: meta.regularMarketDayHigh ?? Math.max(price, ...closes),
+      prev: typeof chg === "number" && chg > -100 ? price / (1 + chg / 100) : null,
     });
   }
   return out;

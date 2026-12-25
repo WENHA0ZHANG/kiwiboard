@@ -21,8 +21,12 @@ import {
 } from "./lib/db";
 import type { WatchlistRow } from "./lib/db";
 import { getSupabaseUser, isAdmin } from "./lib/auth";
-import { checkRegimeAlert, currentRegime, deliver, pushConfigured, regimeMessage } from "./lib/alerts";
-import type { AlertTarget } from "./lib/alerts";
+import { checkRegimeAlert, currentRegime, regimeMessage } from "./lib/alerts";
+import { readJsonKv, writeJsonKv } from "./lib/kv";
+import { runUserAlerts } from "./lib/own-lists";
+import { deliver, pushConfigured } from "./lib/push";
+import type { AlertTarget } from "./lib/push";
+import { loadWatchContext, metricsContext, scoreSymbols } from "./lib/score";
 import { sbDeleteUser, sbSelect, supabaseAdminConfigured } from "./lib/supabase";
 import { computeSignals } from "./lib/signals";
 import { REGIME_SERIES_ID, getRegime, readRegimeSnapshot, refreshRegimeSnapshot } from "./lib/regime-store";
@@ -30,10 +34,9 @@ import {
   fetchChartSeries, fetchDailyBars, fetchIndexDaily, fetchIndexSessions, fetchYahooChart, fetchYahooOHLCV, fetchYahooNews, fetchYahooSpark,
 } from "./lib/yahoo";
 import type { IndexSessions, YahooBar, YahooChartPoint } from "./lib/yahoo";
-import { ASSET_RE, assetLabel, cleanAssetName, resolveSymbol, searchSymbols, verifySymbol } from "./lib/symbols";
+import { ASSET_RE, assetLabel, checkSymbols, cleanAssetName, resolveSymbol, searchSymbols, verifySymbol } from "./lib/symbols";
 import type { SymbolKind, SymbolMatch } from "./lib/symbols";
 import { computeMetrics, ema } from "./lib/analysis";
-import type { MetricsContext, ScreenMeta } from "./lib/analysis";
 import type { WatchMetrics } from "./lib/analysis";
 import {
   getActiveSignals, gradeSignal, insertSignals, recentSignals, signalChanged, signalsFromMetrics, updateSignals,
@@ -42,7 +45,7 @@ import type { SignalRow } from "./lib/signal-log";
 import { findBuyPoints, pushBuyPoints } from "./lib/setup-alerts";
 import type { BuyPointAlert } from "./lib/setup-alerts";
 import { lastBarComplete, nyClock } from "./lib/market-clock";
-import { getMarketScan, readScanMeta, readScanStatus } from "./lib/market-scan";
+import { getMarketScan, readScanStatus } from "./lib/market-scan";
 import { startScanIfBehind } from "./lib/scan-dispatch";
 import { fetchStooqDailyCloses, fetchStooqQuote } from "./lib/stooq";
 import { fetchCompanyNews, fetchGeneralNews, newsTickerForYahooSymbol } from "./lib/finnhub";
@@ -323,57 +326,6 @@ function buildMarketTiming(yahooSym: string, name: string, bars: YahooBar[] = []
   } as Record<string, unknown>;
 }
 
-// ── Watchlist metric builder (page 05) ───────────────────────────────────────
-type ScoredSymbol = { metrics: WatchMetrics & { name: string }; bars: YahooBar[]; complete: boolean };
-
-// Pull ~2y of daily OHLCV from Yahoo for some symbols (watchlist symbols are
-// stored as plain Yahoo tickers) and run the analysis library over them.
-// Symbols Yahoo gave nothing for are left out.
-async function scoreSymbols(
-  entries: Array<{ symbol: string; name: string | null }>, wctx: WatchContext,
-): Promise<ScoredSymbol[]> {
-  const all = await fetchDailyBars(entries.map((e) => e.symbol), "2y");
-  const out: ScoredSymbol[] = [];
-  for (const { symbol, name } of entries) {
-    const bars = all.get(symbol);
-    if (!bars) continue;
-    const complete = lastBarComplete(bars);
-    try {
-      const m = computeMetrics(symbol, bars, metricsContext(wctx, symbol, complete));
-      out.push({ metrics: { ...m, name: name ?? symbol }, bars, complete });
-    } catch (e) {
-      console.error("scoring failed", symbol, e);   // one odd history must not stop the rest
-    }
-  }
-  return out;
-}
-
-// What the watchlist scoring needs besides the stock's own bars: the regime
-// stress count (pullback setups don't score at 2 or more), SPY's 6-month
-// change for the relative-strength tag, and the market caps the last market
-// scan stored (for the Leaders / Momentum screens; cached per isolate).
-// Two one-row reads plus, at most every 15 minutes, a third.
-type WatchContext = { stress: number | null; spy6m: number | null; caps: Map<string, ScreenMeta> };
-
-async function loadWatchContext(env: Env): Promise<WatchContext> {
-  const [v2, spx, caps] = await Promise.all([
-    readRegimeSnapshot(env).catch(() => null),
-    env.DB.prepare("SELECT meta_json FROM observations WHERE indicator_id = 'sp500_off_high' ORDER BY as_of DESC LIMIT 1")
-      .first<{ meta_json: string | null }>().catch(() => null),
-    readScanMeta(env.DB).catch(() => new Map<string, ScreenMeta>()),
-  ]);
-  let spy6m: number | null = null;
-  try {
-    const meta = spx?.meta_json ? JSON.parse(spx.meta_json) as { chg_6m_pct?: number } : null;
-    if (typeof meta?.chg_6m_pct === "number") spy6m = meta.chg_6m_pct;
-  } catch { /* keep null */ }
-  return { stress: v2?.stress_count ?? null, spy6m, caps };
-}
-
-function metricsContext(wctx: WatchContext, symbol: string, complete: boolean): MetricsContext {
-  return { stress: wctx.stress, spy6m: wctx.spy6m, meta: wctx.caps.get(symbol) ?? null, lastBarComplete: complete };
-}
-
 // ── Watchlist access control ────────────────────────────────────────────────
 // The default watchlist (the owner's list) is what every visitor sees, so writing to it requires
 // a signed-in Supabase user whose email is in the ADMIN_EMAILS secret.
@@ -543,10 +495,10 @@ async function refreshWatchlistMetrics(
   if (pace && scored.length) {
     try { logged = await logAndGradeSignals(env, scored, new Set(wl.map((w) => w.symbol))); } catch (e) { console.error("signal log failed", e); }
   }
-  // Buy points crossed on today's forming bar: push them to opted-in users.
+  // Buy points crossed on today's forming bar: to the users who want them.
   let alerts = "none";
   if (logged.buyPoints.length) {
-    try { alerts = await pushBuyPoints(env, logged.buyPoints); } catch (e) { alerts = "failed"; console.error("buy-point alerts failed", e); }
+    try { alerts = await pushBuyPoints(env, logged.buyPoints, wl.map((w) => w.symbol)); } catch (e) { alerts = "failed"; console.error("buy-point alerts failed", e); }
   }
   return { wrote: out.length, due: targets.length, total: wl.length, added: logged.added, graded: logged.graded, alerts };
 }
@@ -607,18 +559,6 @@ async function logAndGradeSignals(
 // this often; the time of each one's last successful fetch lives in kv_store.
 const DAILY_SOURCE_HOURS = 6;
 const DAILY_SOURCE_KEY = "providers:last_ok";
-
-async function readJsonKv<T = Record<string, number>>(env: Env, key: string): Promise<Partial<T>> {
-  const row = await env.DB.prepare("SELECT value FROM kv_store WHERE key = ?").bind(key).first<{ value: string }>();
-  try { return row ? JSON.parse(row.value) as Partial<T> : {}; } catch { return {}; }
-}
-
-async function writeJsonKv(env: Env, key: string, value: unknown): Promise<void> {
-  await env.DB.prepare(
-    "INSERT INTO kv_store (key, value, updated_at) VALUES (?, ?, datetime('now')) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  ).bind(key, JSON.stringify(value)).run();
-}
 
 // ── World index quotes (Global map, Market tab cards) ────────────────────────
 // The last good quotes stay in kv_store: visits within five minutes share one
@@ -697,6 +637,9 @@ async function worldHeadlines(env: Env, ctx: ExecutionContext, meta: WorldIndex)
 // only handled on Sunday. MON-FRI can't be misread.
 const AFTER_CLOSE_CRON = "10 21,22,23 * * MON-FRI";
 const AFTER_CLOSE_KEY = "afterclose:last_ok";
+// The alerts on users' own lists and the ones that waited (lib/own-lists.ts,
+// lib/alert-queue.ts): the third entry of `crons`, between two data runs.
+const ALERTS_CRON = "15,45 * * * *";
 // The minute and hour fields of a cron string. The scheduled handler matches
 // the after-close trigger on these, so the way the weekday field is written
 // can't send an after-close run down the 30-minute path.
@@ -961,6 +904,13 @@ export default {
       // Matches barely change; let the browser reuse them for a few minutes.
       if (body.results.length || body.exact) resp.headers.set("Cache-Control", "public, max-age=300");
       return resp;
+    }
+
+    // Which symbols of an imported watchlist are stocks or ETFs (Settings).
+    if (pathname === "/api/symbol-check" && request.method === "GET") {
+      if (!allowSymbolSearch(request)) return err("Too many searches, slow down a little", 429);
+      const found = await checkSymbols(symbolList(url));
+      return found ? json({ found }) : err("Symbols can't be checked right now", 502);
     }
 
     // ── /api/market-overview ─────────────────────────────────────────────────
@@ -1325,7 +1275,7 @@ export default {
       );
       if (!targets.length) return err("No device is subscribed for this account yet", 404);
       const msg = regimeMessage(await currentRegime(env), null);
-      const r = await deliver(env, targets, { ...msg, title: `Test · ${msg.title}`, body: "Alerts work on this device." }, "test");
+      const r = await deliver(env, targets, { ...msg, title: `Test · ${msg.title}`, body: "Alerts work on this device.", tag: "test" }, "test");
       return json({ ok: r.delivered > 0, devices: targets.length, ...r });
     }
 
@@ -1597,6 +1547,12 @@ export default {
       console.log(`${label}: outbound requests=${requests ?? "n/a"}/50`);
     if (cronTime(controller.cron) === cronTime(AFTER_CLOSE_CRON)) {
       ctx.waitUntil(countSubrequests(() => runAfterCloseJobs(env)).then(logRequests("after-close")));
+      return;
+    }
+    if (cronTime(controller.cron) === cronTime(ALERTS_CRON)) {
+      ctx.waitUntil(countSubrequests(async () => {
+        try { console.log(await runUserAlerts(env)); } catch (e) { console.error("alerts run failed", e); }
+      }).then(logRequests("alerts")));
       return;
     }
     ctx.waitUntil(

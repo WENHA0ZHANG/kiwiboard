@@ -1,5 +1,5 @@
 import { WORLD_INDICES } from "./world";
-import { fetchYahooQuote } from "./yahoo";
+import { fetchDayQuotes, fetchYahooQuote } from "./yahoo";
 
 // ── Ticker / company-name lookup for the "add" boxes ───────────────────────
 // People type "google" or "apple" as often as "GOOG". Yahoo Finance's public
@@ -159,6 +159,26 @@ export async function verifySymbol(symbol: string): Promise<SymbolMatch | null> 
   const listed = (await searchSymbols(sym))?.find((r) => r.symbol === sym);
   if (listed) return listed;
   return (await hasPrices(sym)) ? { symbol: sym, name: sym, exchange: "", type: "EQUITY" } : null;
+}
+
+/**
+ * Which of these are stocks or ETFs, and their names: for a watchlist read
+ * from a file. One request per 19; null when one of them failed.
+ */
+export async function checkSymbols(symbols: string[]): Promise<Array<{ asked: string; symbol: string; name: string }> | null> {
+  // Share classes are usually written "BRK.B"; Yahoo's symbol is "BRK-B".
+  const meant = symbols.map((asked) => ({ asked, symbol: asked.replace(/^([A-Z]{1,6})\.([ABC])$/, "$1-$2") }));
+  const batches: string[][] = [];
+  for (let i = 0; i < meant.length; i += 19) batches.push(meant.slice(i, i + 19).map((m) => m.symbol));
+  // Yahoo leaves out what it doesn't know. SPY in each request tells that
+  // from a request that failed.
+  const answers = await Promise.all(batches.map((b) => fetchDayQuotes([...new Set([...b, "SPY"])])));
+  if (answers.some((a) => !a.has("SPY"))) return null;
+  const known = new Map(answers.flatMap((a) => [...a]));
+  return meant.flatMap(({ asked, symbol }) => {
+    const q = known.get(symbol);
+    return q && KIND_TYPES.stocks.has(q.type) ? [{ asked, symbol, name: q.name }] : [];
+  });
 }
 
 /**

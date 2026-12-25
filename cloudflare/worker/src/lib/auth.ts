@@ -30,11 +30,8 @@ export async function getSupabaseUser(request: Request, env: Env): Promise<AuthU
 }
 
 // ADMIN_EMAILS is a Worker secret: comma/space separated list of emails.
+export const adminEmails = (env: Env): string[] => (env.ADMIN_EMAILS || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+
 export function isAdmin(user: AuthUser | null, env: Env): boolean {
-  if (!user) return false;
-  const admins = (env.ADMIN_EMAILS || "")
-    .toLowerCase()
-    .split(/[\s,;]+/)
-    .filter(Boolean);
-  return admins.includes(user.email);
+  return user !== null && adminEmails(env).includes(user.email);
 }

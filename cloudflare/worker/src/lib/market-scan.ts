@@ -150,6 +150,7 @@ export interface ScanStatus {
   leaders?: number;            // scan v3: stocks passing each screen
   momentum?: number;
   themes?: number;
+  rules?: number;              // RULES in analysis.ts it ran with
 }
 
 /** What one market_scan row holds since v3; older rows are a bare ScanCandidate. */

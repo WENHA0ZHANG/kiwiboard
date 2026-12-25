@@ -35,7 +35,7 @@
 
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { computeMetrics, FOCUS_MIN } from "../worker/src/lib/analysis";
+import { computeMetrics, FOCUS_MIN, RULES } from "../worker/src/lib/analysis";
 import type { WatchMetrics } from "../worker/src/lib/analysis";
 import { lastBarComplete, nyClock } from "../worker/src/lib/market-clock";
 import {
@@ -544,7 +544,7 @@ async function main(): Promise<void> {
     logged: store ? fresh.length : 0, graded: changed.length, stress,
     seconds: Math.round((Date.now() - t0) / 1000),
     leaders: screenRows.filter((r) => r.leader).length, momentum: screenRows.filter((r) => r.momentum).length,
-    themes: themes.themes.length,
+    themes: themes.themes.length, rules: RULES,
   };
   // Market caps ($M) and shares (thousands) of every stock the scan knows, for the Worker's screens.
   const caps: ScanMetaRow["caps"] = {};

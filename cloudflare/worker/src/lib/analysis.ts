@@ -70,6 +70,7 @@ function pctChange(cur: number, prev: number | null | undefined): number | null 
 
 export interface WatchMetrics {
   symbol: string;
+  rules: number;          // RULES when this was worked out
   price: number | null;
   as_of: string | null;
   chg_1d_pct: number | null;
@@ -157,9 +158,16 @@ const BASE_POINTS: Record<string, number> = {
 };
 export const FOCUS_MIN = 4;
 
+/**
+ * The version of the setups, the score and the scan's lists (screens.ts). Users'
+ * thumbs up and down keep it (stock_ratings in Supabase), so raise it whenever
+ * one of their rules changes.
+ */
+export const RULES = 3;
+
 export function computeMetrics(symbol: string, bars: YahooBar[], ctx: MetricsContext = {}): WatchMetrics {
   const base: WatchMetrics = {
-    symbol,
+    symbol, rules: RULES,
     price: null, as_of: null,
     chg_1d_pct: null, chg_1w_pct: null, chg_1m_pct: null, chg_3m_pct: null, chg_6m_pct: null,
     lod: null, hod: null, adr_pct: null, atr: null, atr_pct: null, rsi: null,
