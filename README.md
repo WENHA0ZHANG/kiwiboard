@@ -150,7 +150,7 @@ next in your own time zone, holidays and early closes included. It shows:
 - **Market Timing** first: a verdict on the S&P 500, Nasdaq 100 and Dow 30
   (through SPY, QQQ and DIA) in one word, such as Constructive or Mixed, and
   the reason under it, from where the price stands against its 8/21/50-day
-  EMAs. The VIX and Fear & Greed are beside them;
+  EMAs;
 - the **Market Regime** card, with the live score, its band and the buy and
   risk points;
 - the trend chart, which opens on the regime's daily history since May 2025;
