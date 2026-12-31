@@ -1015,6 +1015,8 @@
       .wl-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
       .wl-lists, .wl-chart-slot { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
       .wl-table-card thead th { position: sticky; top: 0; z-index: 2; }
+      /* Wider than its card, as on a phone, the table is swiped sideways. */
+      .wl-table-scroll { overflow: auto hidden; }
       @media (min-width: 721px) {
         .wl-lists > .card > :is(h2, .wl-head) { padding-left: 22px; padding-right: 22px; }
       }
