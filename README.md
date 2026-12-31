@@ -163,16 +163,19 @@ next in your own time zone, holidays and early closes included. It shows:
 
 ### Watchlist
 Your stocks and your own chart, nothing else.
-- **The list** shows each stock's price, its change over a day, a week and a
-  month, relative volume, ADR and RSI. Sort it by any of them, drag rows to
-  reorder, and add stocks by ticker or company name. Tap a row to chart it.
+- **The list** has two views. *Overview* shows each stock's price, its change
+  over a day, a week and a month, relative volume, ADR and RSI. *Plan* shows
+  where to buy, the stop, both targets and how far the price is from the buy
+  price. Sort by any column that has arrows, drag rows to reorder, and add
+  stocks by ticker or company name; new ones go on top. Tap a row to chart it.
 - **The chart is yours to set up.** Pick from 38 indicators: any number on the
   price (EMA, MA, Bollinger Bands, Supertrend, VWAP and more) and up to six
   below it (volume, RSI, MACD, KDJ, ATR, relative strength against the S&P 500
   and more). Each takes your own periods, such as EMA 13 and 34, and your own
   colours. The strip under the chart turns the ones on your list on and off;
-  *Indicators* opens the list itself. Your drawings show here too, and so can
-  the trade plan. Signed in, your choice is the same on every device.
+  *Indicators* opens the list itself. The trade plan is on from the start, and
+  your drawings show here too. Signed in, your choice is the same on every
+  device.
 - **Candles** of a day, a week, a month, a quarter or a year at a tap, and of
   5 minutes to 4 hours in the menu beside them. The prices and readings of the
   candle you point at show on the chart.
@@ -200,10 +203,12 @@ Your stocks and your own chart, nothing else.
 What to trade next, and how the earlier calls turned out. Tap a name anywhere
 on the page to chart it.
 - **The chart** here is the same set of technicals for every stock: its trade
-  plan with the entry, a structural stop (the signal day's low, or the pivot
-  less one ATR, at most 7–8% away) and the +2R / +3R / +5R levels, the bases
-  the scan found, EMA 8/21/50, MA 200, volume, relative strength against the
-  S&P 500, MACD and RSI.
+  plan with the buy price, a structural stop (the signal day's low, or the buy
+  price less one ATR, at most 7–8% away) and the +2R / +3R / +5R levels, the
+  bases the scan found, EMA 8/21/50, MA 200, volume, relative strength against
+  the S&P 500, MACD and RSI. The buy price is a setup's or a base's; a stock
+  with neither gets the high of the last 20 sessions, a level to plan with
+  that scores nothing and sends no alert.
 - **Technicals**, under the chart, reads 24 daily numbers in four groups
   (trend, momentum, strength against the S&P 500, range and volume) and counts
   how many point up and how many down.

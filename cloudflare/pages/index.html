@@ -483,7 +483,8 @@
       .indicator-chart-controls button,
       .stock-detail-controls button,
       .index-detail-controls button,
-      .ms-tabs button {
+      .ms-tabs button,
+      .wl-view button {
         margin: 0; padding: 6px 11px; border: 1px solid transparent; border-radius: var(--radius);
         background: transparent; color: var(--muted);
         font-size: 15px; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none;
@@ -493,12 +494,14 @@
       .stock-detail-controls button:hover,
       .index-detail-controls button:hover,
       .kc-tfs button:hover,
-      .ms-tabs button:hover { color: var(--text-strong); background: var(--surface-hover); }
+      .ms-tabs button:hover,
+      .wl-view button:hover { color: var(--text-strong); background: var(--surface-hover); }
       .indicator-chart-controls button.active,
       .stock-detail-controls button.active,
       .index-detail-controls button.active,
       .kc-tfs button.active,
-      .ms-tabs button.active { color: var(--text-strong); background: var(--surface); border-color: var(--border); }
+      .ms-tabs button.active,
+      .wl-view button[aria-pressed="true"] { color: var(--text-strong); background: var(--surface); border-color: var(--border); }
 
       /* ═══════════════════ Tables ═══════════════════ */
       table { width: 100%; border-collapse: collapse; }
@@ -1018,8 +1021,9 @@
       @media (min-width: 1440px) { .wl-split { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       @media (min-width: 1025px) and (max-width: 1439px) { .wl-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } }
       @media (min-width: 1025px) {
-        /* Watchlist: the list and the chart fill the screen under the header. */
-        [data-page="watchlist"] .wl-chart-slot { min-height: clamp(640px, calc(100vh - 252px), 1000px); }
+        /* Watchlist: scrolled to, the list and the chart fill the screen
+           under the header. */
+        [data-page="watchlist"] .wl-chart-slot { min-height: clamp(780px, calc(100vh - var(--hdr-h) - 32px), 1240px); }
         .wl-lists { contain: size; }
         .wl-lists > .card { display: flex; flex-direction: column; min-height: 0; }
         .wl-lists > .card > :is(h2, .wl-head) { flex: none; }
@@ -1040,9 +1044,9 @@
       /* In half a page the table keeps the columns people sort by; the range
          and the RSI are in the Technicals on Signals. */
       @media (min-width: 1025px) and (max-width: 1439px) {
-        .wl-table-card :is(th, td):is(:nth-child(7), :nth-child(8)) { display: none; }
+        .wl-table-card table:not(.is-plan) :is(th, td):is(:nth-child(7), :nth-child(8)) { display: none; }
       }
-      @media (min-width: 1025px) and (max-width: 1179px) { .wl-table-card :is(th, td):nth-child(6) { display: none; } }
+      @media (min-width: 1025px) and (max-width: 1179px) { .wl-table-card table:not(.is-plan) :is(th, td):nth-child(6) { display: none; } }
 
       .wl-focus-card > h2 .wl-focus-icon {
         display: inline-block; width: 8px; height: 8px; border-radius: 50%;
@@ -1085,8 +1089,8 @@
          Crypto. The full-width box keeps the suggestion list wide enough
          for whole company names at every page width. */
       .wl-head {
-        display: grid; grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas: "title reload" "tools tools";
+        display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "title view reload" "tools tools tools";
         align-items: center; gap: 14px 16px;
         padding: 22px 26px 12px;
       }
@@ -1097,6 +1101,8 @@
         color: var(--text-strong);
       }
       .wl-head > :is(.wl-add-row, .wl-signin-row) { grid-area: tools; min-width: 0; }
+      /* The columns: the quotes, or the trade plan of every stock. */
+      .wl-view { grid-area: view; display: flex; gap: 2px; margin: -4px 0; }
       .wl-head > .wl-reload {
         grid-area: reload; font-size: 14px; font-weight: 500;
         color: var(--muted); text-decoration: none;
@@ -1153,9 +1159,9 @@
       @media (min-width: 1025px) { .wl-table-card :is(td, th):not(:first-child) { padding-left: 9px; } .wl-table-card :is(td, th):not(:last-child) { padding-right: 9px; } }
       /* A list that can't be edited has no buttons at the end. */
       .wl-table-card .is-readonly :is(td, th):last-child:not(:first-child) { display: none; }
-      @media (min-width: 721px) { .wl-table-card .is-readonly :is(td, th):nth-child(8) { padding-right: 22px; } }
-      @media (min-width: 1025px) and (max-width: 1439px) { .wl-table-card .is-readonly :is(td, th):nth-child(6) { padding-right: 22px; } }
-      @media (min-width: 1025px) and (max-width: 1179px) { .wl-table-card .is-readonly :is(td, th):nth-child(5) { padding-right: 22px; } }
+      @media (min-width: 721px) { .wl-table-card .is-readonly:not(.is-plan) :is(td, th):nth-child(8) { padding-right: 22px; } }
+      @media (min-width: 1025px) and (max-width: 1439px) { .wl-table-card .is-readonly:not(.is-plan) :is(td, th):nth-child(6) { padding-right: 22px; } }
+      @media (min-width: 1025px) and (max-width: 1179px) { .wl-table-card .is-readonly:not(.is-plan) :is(td, th):nth-child(5) { padding-right: 22px; } }
       /* Your own list has buttons at the end of each row, so its columns sit
          closer, and a narrow card shows fewer of them. */
       @media (min-width: 721px) {
@@ -1163,9 +1169,42 @@
         .wl-table-card table:not(.is-readonly) :is(td, th):not(:last-child) { padding-right: 7px; }
         .wl-table-card table:not(.is-readonly) :is(td, th):last-child { padding-left: 2px; padding-right: 16px; }
       }
-      @media (min-width: 721px) and (max-width: 759px) { .wl-table-card table:not(.is-readonly) :is(td, th):nth-child(8) { display: none; } }
-      @media (min-width: 1025px) and (max-width: 1279px) { .wl-table-card table:not(.is-readonly) :is(td, th):nth-child(6) { display: none; } }
-      @media (min-width: 1025px) and (max-width: 1139px) { .wl-table-card table:not(.is-readonly) :is(td, th):nth-child(5) { display: none; } }
+      @media (min-width: 721px) and (max-width: 759px) { .wl-table-card table:not(.is-readonly, .is-plan) :is(td, th):nth-child(8) { display: none; } }
+      @media (min-width: 1025px) and (max-width: 1279px) { .wl-table-card table:not(.is-readonly, .is-plan) :is(td, th):nth-child(6) { display: none; } }
+      @media (min-width: 1025px) and (max-width: 1139px) { .wl-table-card table:not(.is-readonly, .is-plan) :is(td, th):nth-child(5) { display: none; } }
+      /* The plan's columns take the place of the quotes'. A real setup or
+         base stands out from the 20-day highs. */
+      .wl-table-card table:not(.is-plan) .wl-p, .wl-table-card table.is-plan .wl-q, .wl-table-card .wl-lv { display: none; }
+      .wl-table-card .wl-from { white-space: nowrap; color: var(--muted); }
+      .wl-table-card .wl-setup :is(.wl-buy, .wl-from) { font-weight: 600; color: var(--text-strong); }
+      .wl-table-card .wl-late { color: var(--warning); }
+      @media (min-width: 721px) {
+        .wl-table-card table.is-plan :is(td, th):not(:first-child) { padding-left: 5px; }
+        .wl-table-card table.is-plan :is(td, th):not(:last-child) { padding-right: 5px; }
+        .wl-table-card table.is-plan.is-readonly .wl-from { padding-right: 22px; }
+      }
+      @media (min-width: 721px) and (max-width: 820px) { .wl-table-card .is-plan .wl-grip { display: none; } }
+      @media (min-width: 721px) and (max-width: 759px) { .wl-table-card .is-plan .wl-gap { display: none; } }
+      /* Half a page has no room for all of them. */
+      @media (min-width: 1025px) and (max-width: 1439px) {
+        .wl-table-card .is-plan :is(.wl-from, th:last-child, .wl-row td:last-child) { display: none; }
+        .wl-table-card table.is-plan :is(td, th).wl-gap { padding-right: 20px; }
+      }
+      @media (min-width: 1025px) and (max-width: 1279px) {
+        .wl-table-card .is-plan :is(.wl-gap, .wl-grip) { display: none; }
+        .wl-table-card table.is-plan :is(td, th).wl-tp2 { padding-right: 20px; }
+      }
+      /* The row's buttons don't make it higher. */
+      @media (min-width: 1025px) { .wl-table-card .stock-row-actions { margin: -6px 0; vertical-align: middle; } }
+      /* On your own list the plan leaves them no column: they come up in
+         place of the setup's name, with the mouse or the keyboard on the row. */
+      @media (min-width: 1440px) and (hover: hover) {
+        .wl-table-card table.is-plan:not(.is-readonly) :is(td, th):last-child { position: relative; width: 0; padding: 0; }
+        .wl-table-card table.is-plan:not(.is-readonly) .wl-from { padding-right: 22px; }
+        .wl-table-card .is-plan .stock-row-actions { position: absolute; right: 16px; top: 50%; margin: 0; transform: translateY(-50%); visibility: hidden; }
+        .wl-table-card .is-plan .wl-row:is(:hover, :focus-within) .stock-row-actions { visibility: visible; }
+        .wl-table-card .is-plan:not(.is-readonly) .wl-row:is(:hover, :focus-within) .wl-from { color: transparent; }
+      }
       .wl-table-card tr.wl-row { cursor: pointer; }
       .wl-table-card tr.wl-row:hover td { background: var(--surface-hover); }
       .wl-table-card tr.wl-row.is-hot td { background: var(--warning-soft); }
@@ -1177,6 +1216,8 @@
       .wl-table-card td.down { color: var(--down); }
       .wl-table-card tr.wl-row.is-active td.up { color: var(--up); }
       .wl-table-card tr.wl-row.is-active td.down { color: var(--down); }
+      .wl-table-card tr.wl-row.is-active td.wl-late { color: var(--warning); }
+      .wl-table-card tr.wl-row.is-active:not(.wl-setup) td.wl-from { color: var(--muted); }
       .wl-table-card .wl-vr-bad { color: var(--warning); font-weight: 700; }
       .wl-table-card .wl-vr-up { color: var(--up); font-weight: 600; }
       .wl-table-card .wl-sym-cell { font-weight: 700; color: var(--text-strong); white-space: nowrap; }
@@ -1454,7 +1495,7 @@
          end opens the list of all of them. */
       .kc-strip { flex: none; display: flex; align-items: center; border-top: 1px solid var(--border); }
       .kc-strip:empty { min-height: 45px; }
-      .kc-chips { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 1px; padding: 7px 14px 7px 13px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(to left, transparent, #000 20px); mask-image: linear-gradient(to left, transparent, #000 20px); }
+      .kc-chips { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 3px; padding: 7px 14px 7px 13px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(to left, transparent, #000 20px); mask-image: linear-gradient(to left, transparent, #000 20px); }
       .kc-chips::-webkit-scrollbar { display: none; }
       .kc-chip {
         flex: none; margin: 0; padding: 0 8px; height: 30px; border: 0; border-radius: var(--radius-sm);
@@ -2145,6 +2186,35 @@
         .wl-table-scroll :is(th, td):first-child { padding-left: 16px; padding-right: 16px; }
         .wl-table-scroll :is(th, td):nth-child(2) { padding-left: 16px; }
         .wl-table-scroll :is(th, td):last-child { padding-right: 16px; }
+        /* The plan: two lines per stock, as in Market Scan. */
+        .wl-view button { padding: 6px 9px; font-size: 13px; }
+        .wl-table-card .is-plan thead { display: none; }
+        .wl-table-card .is-plan, .wl-table-card .is-plan :is(tbody, tr:not(.wl-row), tr:not(.wl-row) td) { display: block; }
+        .wl-table-card .is-plan tr.wl-row {
+          display: grid; grid-template-columns: max-content minmax(0, 1fr) auto auto;
+          grid-template-areas: "sym from price gap" "lv lv lv lv"; align-items: baseline; gap: 3px 10px;
+          padding: 11px 16px; border-top: 1px solid var(--border);
+        }
+        .wl-table-card table.is-plan tbody tr.wl-row td:nth-child(n) { display: none; position: static; padding: 0; border: 0; background: none; box-shadow: none; }
+        .wl-table-card .is-plan tr.wl-row td:is(.wl-sym-cell, .wl-from, .wl-price, .wl-gap):nth-child(n) { display: block; }
+        .wl-table-card .is-plan .wl-sym-cell { grid-area: sym; font-size: 15px; }
+        .wl-table-card .is-plan .wl-grip { display: none; }
+        .wl-table-card .is-plan .wl-from { grid-area: from; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; font-size: 13.5px; }
+        .wl-table-card .is-plan .wl-price { grid-area: price; }
+        .wl-table-card .is-plan .wl-gap { grid-area: gap; font-size: 13.5px; }
+        .wl-table-card .is-plan td.wl-gap::before { content: "vs buy "; font-size: 12px; color: var(--muted); }
+        .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { display: flex; grid-area: lv; justify-content: space-between; gap: 4px; font-size: clamp(10.6px, 3.33vw, 13px); color: var(--muted); white-space: nowrap; overflow: hidden; }
+        .wl-table-card .wl-lv b { color: var(--text-strong); font-weight: 600; }
+        .wl-table-card .is-plan tr.wl-row:hover { background: var(--surface-hover); }
+        .wl-table-card .is-plan tr.wl-row.is-hot { background: var(--warning-soft); }
+        .wl-table-card .is-plan tr.wl-row.is-active { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
+        @media (max-width: 374px) {
+          .wl-view button { padding: 6px; }
+          .wl-table-card .is-plan tr.wl-row { column-gap: 8px; }
+          .wl-table-card .is-plan tr.wl-row :is(.wl-from, .wl-gap, .wl-price) { font-size: 12.5px; }
+          .wl-table-card .is-plan td.wl-gap::before { font-size: 11px; }
+        }
+        @media (max-width: 345px) { .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { flex-wrap: wrap; justify-content: flex-start; gap: 1px 14px; font-size: 12px; } }
         /* Market Scan: a two-line row per stock (like Key Indicators), the
            first few rows, then "Show N more". */
         .wl-scan-card thead { display: none; }
@@ -2228,6 +2298,8 @@
         .wl-focus-empty { padding: 2px 16px 16px; }
         .wl-head { gap: 10px 12px; padding: 16px 16px 10px; }
         .wl-head > h2 { font-size: 18px; }
+        @media (max-width: 374px) { .wl-head { column-gap: 8px; } }
+        @media (max-width: 359px) { .wl-head > .wl-reload { display: none; } }
         .wl-table-card .wl-signin-row { flex-wrap: wrap; }
         .wl-signin-row #wl-signin-text { white-space: normal; }
         .kc-head { gap: 8px; min-height: 42px; padding: 14px 16px 0; line-height: 26px; }
@@ -2301,9 +2373,9 @@
         .kc-row, .kc-ohlc { gap: 8px; min-height: 16px; }
         .kc-row > span { gap: 3px; }
         .kc-row i { width: 9px; }
-        .kc-chips { gap: 0; padding: 6px 4px 6px 8px; }
-        .kc-chip { height: 34px; font-size: 14px; }
-        .kc-split { margin: 0 6px; }
+        .kc-chips { gap: 2px; padding: 6px 4px 6px 8px; }
+        .kc-chip { height: 34px; padding: 0 7px; font-size: 14px; }
+        .kc-split { margin: 0 4px; }
         .kc-set { width: 36px; height: 34px; margin: 0 12px 0 4px; padding: 0; justify-content: center; }
         .kc-set span { display: none; }
         /* Technicals: the count; tap for the numbers. */
@@ -2980,11 +3052,11 @@
             <div class="gl-item"><code>Momentum</code><span>$500M+, $50M/day, RSI 60+</span></div>
             <div class="gl-item"><code>Theme</code><span>Industry with 4+ in Momentum</span></div>
             <div class="gl-item"><code>Breadth</code><span>Liquid stocks in an uptrend</span></div>
-            <div class="gl-item"><code>Entry</code><span>Setup trigger or base pivot</span></div>
-            <div class="gl-item"><code>Stop</code><span>Signal low or pivot − 1 ATR</span></div>
+            <div class="gl-item"><code>Buy above</code><span>Setup, base or 20-day high</span></div>
+            <div class="gl-item"><code>Stop</code><span>Signal low or buy − 1 ATR</span></div>
             <div class="gl-item"><code>TP1 / TP2</code><span>Profit targets at +3R / +5R</span></div>
             <div class="gl-item"><code>Stress</code><span>Regime v2 stress inputs firing</span></div>
-            <div class="gl-item"><code>R</code><span>Risk (entry − stop) per share</span></div>
+            <div class="gl-item"><code>R</code><span>Risk (buy − stop) per share</span></div>
             <div class="gl-item"><code>(W)</code><span>Pattern on the weekly chart</span></div>
           </div>
         </div>
@@ -3098,6 +3170,10 @@
                  the full width, like Futures & Crypto. -->
             <div class="wl-head">
               <h2 id="wl-list-title">My Watchlist</h2>
+              <div class="wl-view" id="wl-view" role="group" aria-label="Columns">
+                <button type="button" data-view="quotes" aria-pressed="true">Overview</button>
+                <button type="button" data-view="plan" aria-pressed="false">Plan</button>
+              </div>
               <!-- Shown instead of the add row when signed out (the default list is read-only). -->
               <div class="wl-signin-row" id="wl-signin-row" hidden>
                 <span id="wl-signin-text">Sign in to keep your own watchlist.</span>
@@ -3116,12 +3192,18 @@
                 <tr>
                   <th>Symbol</th>
                   <th>Price</th>
-                  <th class="th-sortable" data-sort-col="chg_1d_pct"><span class="th-sort-label">1D <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
-                  <th class="th-sortable" data-sort-col="chg_1w_pct"><span class="th-sort-label">1W <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
-                  <th class="th-sortable" data-sort-col="chg_1m_pct"><span class="th-sort-label">1M <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
-                  <th class="th-sortable" data-sort-col="vol_ratio" title="Volume vs. its 21-day average"><span class="th-sort-label">VolR <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
-                  <th class="th-sortable" data-sort-col="adr_pct" title="Average daily range over 20 days"><span class="th-sort-label">ADR% <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
-                  <th class="th-sortable" data-sort-col="rsi" title="Relative strength index (14 days)"><span class="th-sort-label">RSI <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                  <th class="wl-q th-sortable" data-sort-col="chg_1d_pct"><span class="th-sort-label">1D <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                  <th class="wl-q th-sortable" data-sort-col="chg_1w_pct"><span class="th-sort-label">1W <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                  <th class="wl-q th-sortable" data-sort-col="chg_1m_pct"><span class="th-sort-label">1M <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                  <th class="wl-q th-sortable" data-sort-col="vol_ratio" title="Volume vs. its 21-day average"><span class="th-sort-label">VolR <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                  <th class="wl-q th-sortable" data-sort-col="adr_pct" title="Average daily range over 20 days"><span class="th-sort-label">ADR% <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                  <th class="wl-q th-sortable" data-sort-col="rsi" title="Relative strength index (14 days)"><span class="th-sort-label">RSI <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                  <th class="wl-p" title="Where to buy: the setup's or the base's price, else the high of the last 20 sessions">Buy above</th>
+                  <th class="wl-p" title="Where to get out if it goes wrong: under the setup's low, or one day's range (ATR) under the buy price">Stop</th>
+                  <th class="wl-p" title="First target, 3 times the risk: sell a quarter to a third">TP1</th>
+                  <th class="wl-p wl-tp2" title="Second target, 5 times the risk: trail the rest by the EMA 21">TP2</th>
+                  <th class="wl-p wl-gap th-sortable" data-sort-col="gap" title="The price against the buy price. Below 0% it isn't there yet"><span class="th-sort-label">vs buy <span class="th-sort-arrows"><span class="th-arrow-up">▲</span><span class="th-arrow-dn">▼</span></span></span></th>
+                  <th class="wl-p wl-from" title="What the buy price comes from">Setup</th>
                   <th></th>
                 </tr>
               </thead>
@@ -3129,6 +3211,15 @@
                 <tr><td colspan="9" class="meta">Loading watchlist...</td></tr>
               </tbody>
             </table>
+            <!-- The columns chosen last time on this device, before the first paint. -->
+            <script>
+              try {
+                if (localStorage.getItem("kb:wl-view") === "plan") {
+                  document.querySelector('[data-table-key="watchlist"]').classList.add("is-plan");
+                  document.querySelectorAll("#wl-view button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === "plan"));
+                }
+              } catch (e) {}
+            </script>
             </div>
           </div>
         </div>
@@ -5596,7 +5687,7 @@
           (scored.rows || []).forEach(r => { metricsBySym[r.symbol] = r.metrics; });
           const rows = items.map(i => {
             const m = metricsBySym[i.symbol] || null;
-            return { symbol: i.symbol, name: i.name || (m && m.name) || i.symbol, note: i.note, added_at: i.added_at, metrics: m };
+            return { symbol: i.symbol, name: i.name || (m && m.name) || i.symbol, note: i.note, added_at: i.added_at, order: i.sort_order, metrics: m };
           });
           const score = r => (r.metrics && r.metrics.focus_score) || 0;
           const focus = rows.filter(r => score(r) >= 4).sort((a, b) => score(b) - score(a));
@@ -6412,6 +6503,40 @@
           _wlMark();
         }
 
+        // The columns show the quotes (Overview) or the trade plan of every
+        // stock: its setup's, its base's, or the high of the last 20 sessions as
+        // a buy price to plan with.
+        const _wlIsPlan = () => document.getElementById("wl-tbody").parentElement.classList.contains("is-plan");
+        function _wlSetView(view) {
+          const plan = view === "plan", sort = _tableSortState.watchlist;
+          try { localStorage.setItem("kb:wl-view", view); } catch (e) {}
+          document.getElementById("wl-tbody").parentElement.classList.toggle("is-plan", plan);
+          document.querySelectorAll("#wl-view button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === view));
+          if (sort && (sort.col === "gap") !== plan) _tableSortState.watchlist = null;   // its column is away
+          if (wlData.rows) renderWatchlistTable();
+        }
+        const _wlLevel = (v) => _wlFmt(v, v < 1000 ? 2 : 1);
+        // The price against the buy price, in %.
+        const _wlGap = (m) => (m.entry > 0 && m.price != null ? (m.price / m.entry - 1) * 100 : null);
+        function _wlPlanCells(m) {
+          const gap = _wlGap(m);
+          if (gap == null) return `<td class="wl-p">—</td>`.repeat(4) + `<td class="wl-p wl-gap">—</td><td class="wl-p wl-from">—</td>`;
+          // Up to one risk above the buy price it is still the trade planned.
+          const late = gap > m.stop_pct, there = gap >= 0 && !late;
+          const how = late ? "Late: more than one risk above the buy price" : there ? "At the buy price or just above it" : `${_wlFmt(-gap)}% below the buy price`;
+          const setup = (m.setups || []).find((x) => x.label === m.plan_label);
+          const about = m.plan_kind === "generic" ? "No setup right now: the highest price of the last 20 sessions, to plan with"
+            : !setup ? m.plan_label
+              : `${setup.label}: ${setup.note}${setup.code === "PB21" && setup.stress_warning ? ". Market stress is high, and these lost money then" : ""}`;
+          return `<td class="wl-p wl-buy"${setup && setup.entry_type === "close" ? ' title="Bought at the close of the day"' : ""}>${_wlLevel(m.entry)}</td>
+              <td class="wl-p" title="${_wlFmt(m.stop_pct)}% under the buy price">${_wlLevel(m.stop)}</td>
+              <td class="wl-p">${_wlLevel(m.tp1)}</td>
+              <td class="wl-p wl-tp2">${_wlLevel(m.tp2)}</td>
+              <td class="wl-p wl-gap${late ? " wl-late" : there ? " up" : ""}" title="${how}">${_wlFmtPct(gap)}</td>
+              <td class="wl-p wl-from" title="${_escHtml(about)}">${_escHtml(_msSetup({ label: m.plan_label }))}</td>
+              <td class="wl-lv">${[["Buy", m.entry], ["Stop", m.stop], ["TP1", m.tp1], ["TP2", m.tp2]].map(([name, v]) => `<span>${name} <b>${_wlLevel(v)}</b></span>`).join("")}</td>`;
+        }
+
         function renderWatchlistTable() {
           const tbody = document.getElementById("wl-tbody");
           if (!tbody) return;
@@ -6430,11 +6555,11 @@
           // In the saved (drag) order, unless a column header sorts what's
           // shown; wlData.rows keeps the saved order either way. Signed out,
           // the default list is read-only: no drag handle, no remove button.
-          const sort = _tableSortState.watchlist;
+          const sort = _tableSortState.watchlist, plan = _wlIsPlan();
           const draggable = editable && !sort;
           const pendingSyms = new Set(wlData.pending || []);
           _refreshSortHeaders();
-          tbody.innerHTML = _sortRows(rows, sort, (r) => r.metrics || {}).map(r => {
+          tbody.innerHTML = _sortRows(rows, sort, (r) => (sort.col === "gap" ? { gap: _wlGap(r.metrics || {}) } : r.metrics || {})).map(r => {
             const m = r.metrics || {};
             // Scored but nothing came back: usually a ticker that doesn't exist.
             const noData = !r.metrics && !pendingSyms.has(r.symbol);
@@ -6443,15 +6568,16 @@
             const chg1w = m.chg_1w_pct;
             const chg1m = m.chg_1m_pct;
             const sym = _escHtml(r.symbol);
-            return `<tr class="wl-row${isHot ? " is-hot" : ""}" data-sym="${sym}" tabindex="0" draggable="${draggable}">
+            const isSetup = plan && m.entry != null && m.plan_kind !== "generic";
+            return `<tr class="wl-row${isHot ? " is-hot" : ""}${isSetup ? " wl-setup" : ""}" data-sym="${sym}" tabindex="0" draggable="${draggable}">
               <td class="wl-sym-cell">${draggable ? `<span class="wl-grip" title="Drag to reorder">⠿</span>` : ""}${sym}${noData ? `<small class="wl-nodata" title="No prices found for this ticker. Remove it with × at the end of the row.">no data</small>` : ""}${r.note ? `<small>${_escHtml(r.note)}</small>` : ""}</td>
-              <td>${_wlFmt(m.price)}</td>
-              <td class="${_wlChgClass(chg1d)}">${_wlFmtPct(chg1d)}</td>
+              <td class="wl-price">${_wlFmt(m.price)}</td>
+              ${plan ? _wlPlanCells(m) : `<td class="${_wlChgClass(chg1d)}">${_wlFmtPct(chg1d)}</td>
               <td class="${_wlChgClass(chg1w)}">${_wlFmtPct(chg1w)}</td>
               <td class="${_wlChgClass(chg1m)}">${_wlFmtPct(chg1m)}</td>
               <td class="${_wlVolRClass(m.vol_ratio)}">${m.vol_ratio == null ? "—" : _wlFmt(m.vol_ratio, 2) + "×"}</td>
               <td>${m.adr_pct == null ? "—" : _wlFmt(m.adr_pct, 2) + "%"}</td>
-              <td>${_wlFmt(m.rsi, 1)}</td>
+              <td>${_wlFmt(m.rsi, 1)}</td>`}
               <td>${editable ? `<span class="stock-row-actions"><button type="button" class="stock-move-top-btn" title="Move to top" aria-label="Move ${sym} to top" data-top="${sym}">${ICON_MOVE_TOP}</button><button type="button" class="stock-remove-btn" title="Remove" aria-label="Remove ${sym}" data-rm="${sym}">${ICON_REMOVE}</button></span>` : ""}</td>
             </tr>`;
           }).join("");
@@ -6483,9 +6609,9 @@
           rows.unshift(rows.splice(from, 1)[0]);
           renderWatchlistTable();
           if (from > 0) _wlPersistOrder();
-          const scroller = document.querySelector(".wl-table-scroll");
-          if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
+          _wlToTop();
         }
+        function _wlToTop() { document.getElementById("wl-rows").scrollTo({ top: 0, behavior: "smooth" }); }
 
         // ── Drag-to-reorder for My Watchlist rows ────────────────────────────
         let _wlDragSym = null;
@@ -6577,7 +6703,7 @@
             if (mode === "personal") {
               const { error } = await window.ptAuth.client.from("watchlist_items").insert({
                 list: "watchlist", symbol: raw, name,
-                sort_order: (wlData.rows || []).length,
+                sort_order: Math.min(1, ...(wlData.rows || []).map((r) => r.order)) - 1,
               });
               if (error) {
                 status.textContent = error.code === "23505" ? `${raw} is already in your list.` : (error.message || "Failed to add.");
@@ -6598,9 +6724,11 @@
               }
             }
             status.textContent = `Added ${raw}. Scoring…`;
-            // The new stock is the one in the chart.
+            // The new stock is the one in the chart, and the first in the list.
             _wlPicks.watchlist = raw;
+            _tableSortState.watchlist = null;
             await loadWatchlist(false);
+            _wlToTop();
             status.textContent = `Added ${raw}.`;
             setTimeout(() => { status.textContent = ""; }, 3000);
           } catch (e) {
@@ -6690,6 +6818,10 @@
           // Ticker or company name → matches; Enter / pick adds.
           _wlSymSearch = attachSymbolSearch(document.getElementById("wl-add-symbol"), {
             onPick: (r) => addWatchlistSymbol(r),
+          });
+          document.getElementById("wl-view").addEventListener("click", (ev) => {
+            const b = ev.target.closest("button");
+            if (b) _wlSetView(b.dataset.view);
           });
           const signinBtn = document.getElementById("wl-signin-btn");
           if (signinBtn) signinBtn.addEventListener("click", () => { if (window.ptAuth) window.ptAuth.signIn(); });
@@ -7955,7 +8087,7 @@
           if (!resp.ok) throw new Error("HTTP " + resp.status);
           has.list = (await resp.json()).rows.map(({ symbol, name }) => ({ symbol, name }));
         } else {
-          const { data, error } = await sb().from("watchlist_items").select("symbol,name").eq("list", "watchlist")
+          const { data, error } = await sb().from("watchlist_items").select("symbol,name,sort_order").eq("list", "watchlist")
             .order("sort_order", { ascending: true }).order("added_at", { ascending: true });
           if (error) throw error;
           has.list = data;
@@ -8246,15 +8378,17 @@
           const missing = asked.filter((s) => !found.some((f) => f.asked === s));
           const fresh = found.filter((f, i) => !have.has(f.symbol) && found.findIndex((g) => g.symbol === f.symbol) === i);
           const fit = admin ? fresh : fresh.slice(0, Math.max(0, MOST - have.size));
+          // On top of the list, in the order of the file.
           if (admin) {
-            for (const f of fit) {
+            for (const f of [...fit].reverse()) {
               say("list", `Adding ${added.length + 1} of ${fit.length}…`);
               await changeDefault("POST", "", { symbol: f.symbol, name: f.name });
               added.push(f.symbol);
             }
           } else if (fit.length) {
+            const top = Math.min(fit.length, ...has.list.map((x) => x.sort_order)) - fit.length;
             const { error } = await sb().from("watchlist_items").upsert(fit.map((f, i) => ({
-              user_id: me().id, list: "watchlist", symbol: f.symbol, name: f.name.slice(0, 120), sort_order: have.size + i,
+              user_id: me().id, list: "watchlist", symbol: f.symbol, name: f.name.slice(0, 120), sort_order: top + i,
             })), { onConflict: "user_id,list,symbol", ignoreDuplicates: true });
             if (error) throw error;
             added.push(...fit.map((f) => f.symbol));
@@ -8983,7 +9117,7 @@
           } },
         BBI: { on: "price", name: "BBI", about: "Mean of four averages", p: [["MA", 3, 1, 400], ["MA", 6, 1, 400], ["MA", 12, 1, 400], ["MA", 24, 1, 400]],
           make: (d, p) => { const m = p.map((n) => sma(d.c, n)); return [plain("", m[3].map((v, i) => (m.some((x) => x[i] == null) ? null : (m[0][i] + m[1][i] + m[2][i] + v) / 4)), 4)]; } },
-        PLAN: { on: "price", chip: "Plan", name: "Trade plan", about: "Entry, stop and targets" },
+        PLAN: { on: "price", chip: "Plan", name: "Trade plan", about: "Buy price, stop and targets", not: (d) => (d.sym[0] === "^" ? "No plan for an index" : "") },
         BASE: { on: "price", chip: "Bases", name: "Bases", about: "Patterns the scan found" },
         DRAW: { on: "price", chip: "Drawings", name: "My drawings", about: "From the full chart" },
 
@@ -9069,7 +9203,7 @@
       const SPECIAL = new Set(["PLAN", "BASE", "DRAW"]);
       const onPrice = (k) => INDS[k].on === "price";
       const chipName = (k) => INDS[k].chip || k;
-      const usual = (k) => ({ k, p: INDS[k].many ? [...INDS[k].many] : (INDS[k].p || []).map(([, v]) => v), on: true });
+      const usual = (k) => ({ k, p: INDS[k].many ? [...INDS[k].many] : (INDS[k].p || []).map(([, v]) => v), on: true, ...(k === "PLAN" && { v: 2 }) });
 
       // The plan and the bases of a stock: in the watchlist's rows, else asked for.
       const facts = new Map();   // symbol → { at, m }
@@ -9094,9 +9228,7 @@
       }
       function planOf(sym) {
         const m = factsOf(sym);
-        if (!m || m.stop == null || m.tp1 == null) return null;
-        const entry = m.entry == null ? m.price : m.entry;   // rows from before the v2 plan used the price
-        return { entry, stop: m.stop, tp1: m.tp1, tp2: m.tp2, pivot: m.pivot, generic: m.entry == null || m.plan_kind === "generic" };
+        return m && m.entry != null && m.stop != null ? { entry: m.entry, stop: m.stop, tp1: m.tp1, tp2: m.tp2 } : null;
       }
 
       // What was last chosen, on this device.
@@ -9525,10 +9657,10 @@
           });
           // While the last candle is on screen, so are the plan's levels, as
           // long as they leave the candles most of the height.
-          const plan = /^1[dw]$/.test(C.tf) && items.some((it) => it.k === "PLAN") && planOf(C.info.symbol), last = out[out.length - 1];
+          const plan = items.some((it) => it.k === "PLAN") && planOf(C.info.symbol), last = out[out.length - 1];
           if (plan) {
-            const seen = C.bars.slice(-80), top = Math.max(...seen.map((b) => b.high)), floor = Math.min(...seen.map((b) => b.low)), far = (top - floor) * 0.4;
-            const v = [plan.entry, plan.stop, plan.tp1, last.low, last.high].filter((x) => x != null && x < top + far && x > floor - far);
+            const seen = C.bars.slice(-80), top = Math.max(...seen.map((b) => b.high)), floor = Math.min(...seen.map((b) => b.low)), far = (top - floor) * 0.6;
+            const v = [plan.entry, plan.stop, plan.tp1, plan.tp2, last.low, last.high].filter((x) => x != null && x < top + far && x > floor - far);
             last.low = Math.min(...v); last.high = Math.max(...v);
           }
           return out;
@@ -9640,7 +9772,7 @@
         }
         // The plan, ahead of the last candle: the risk in red, the way to each
         // target in green.
-        const LEVELS = [["stop", "Stop"], ["entry", "Entry"], ["tp1", "TP1"], ["tp2", "TP2"]];
+        const LEVELS = [["stop", "Stop"], ["entry", "Buy"], ["tp1", "TP1"], ["tp2", "TP2"]];
         const levelTone = (T, k) => (k === "stop" ? T.down : k === "entry" ? T.body : T.up);
         function paintPlan(ctx, w, h, at) {
           const p = planOf(C.info.symbol), T = _tc();
@@ -9651,22 +9783,34 @@
             const y1 = at(Math.max(a, b)), y2 = at(Math.min(a, b));
             ctx.fillStyle = _alpha(color, alpha); ctx.fillRect(x, y1, w - x, y2 - y1);
           };
-          zone(p.entry, p.stop, T.down, 0.16); zone(p.entry, p.tp1, T.up, 0.17); zone(p.tp1, p.tp2, T.up, 0.08);
-          ctx.font = `600 ${phone() ? 10.5 : 11.5}px ${T.font}`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineWidth = 1;
-          const put = [];
-          for (const [k, name] of LEVELS) {
-            if (p[k] == null) continue;
-            const y = Math.round(at(p[k])) + 0.5;
+          ctx.font = `600 ${phone() ? 10.5 : 11.5}px ${T.font}`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.lineWidth = 1; ctx.setLineDash([]);
+          const levels = LEVELS.filter(([k]) => p[k] != null).map(([k, name]) => ({ k, name, y: Math.round(at(p[k])) + 0.5 }));
+          const lines = [...levels.map((l) => l.y), at(C.bars[C.bars.length - 1].close)], put = [];
+          for (const { k, y } of levels) {
             ctx.strokeStyle = levelTone(T, k);
             ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(w, y); ctx.stroke();
-            const ty = k === "stop" || y < 14 ? y + 9 : y - 8;   // clear of the lines, and of each other
-            if (put.some((v) => Math.abs(v - ty) < 12)) continue;
-            put.push(ty);
-            ctx.fillStyle = levelTone(T, k);
-            ctx.fillText(k === "entry" && p.generic ? "Price" : name, x + 5, ty);
           }
+          for (const { k, name, y } of levels) {
+            // The name on the side with more room to the other lines and names.
+            const room = (v) => Math.min(8, ...lines.filter((o) => o !== y).map((o) => Math.abs(o - v)));
+            const ty = (k === "stop" ? [y + 9, y - 8] : [y - 8, y + 9]).filter((v) => v > 6 && !put.some((o) => Math.abs(o - v) < 12)).sort((a, b) => room(b) - room(a))[0];
+            if (ty == null) continue;
+            put.push(ty);
+            if (room(ty) < 8) {   // a line that still runs through it stops at the letters
+              ctx.save();
+              ctx.globalCompositeOperation = "destination-out"; ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = T.body;
+              ctx.strokeText(name, x + 5, ty);
+              ctx.restore();
+            }
+            ctx.fillStyle = levelTone(T, k); ctx.fillText(name, x + 5, ty);
+          }
+          ctx.save();
+          ctx.globalCompositeOperation = "destination-over";
+          zone(p.entry, p.stop, T.down, 0.16); zone(p.entry, p.tp1, T.up, 0.17); zone(p.tp1, p.tp2, T.up, 0.08);
+          ctx.restore();
         }
-        // On the price axis: the plan's prices, clear of the latest price.
+        // On the price axis: the plan's prices in their order, those over the
+        // latest price's own label upwards from it, the others downwards.
         C.pill = (ctx, x, y, w, h, color) => {
           ctx.fillStyle = color; ctx.beginPath();
           if (ctx.roundRect) ctx.roundRect(x, y, w, h, 3); else ctx.rect(x, y, w, h);
@@ -9682,15 +9826,15 @@
           ctx.save();
           const p = main.some((it) => it.k === "PLAN") && X(C.bars.length - 1) < C.pane.clientWidth && planOf(C.info.symbol);
           if (p) {
-            const T = _tc(), put = [C.Y(C.bars[C.bars.length - 1].close)];
-            for (const [k] of LEVELS) {
-              if (p[k] == null || (k === "entry" && p.generic)) continue;
-              let y = C.Y(p[k]);
-              if (y < 0 || y > C.pane.clientHeight) continue;
-              put.forEach((v) => { if (Math.abs(y - v) < 19) y = v + (y < v ? -19 : 19); });
-              if (put.some((v) => Math.abs(y - v) < 18)) continue;
-              put.push(y);
-              C.tag(ctx, p[k], y, levelTone(T, k));
+            const T = _tc(), h = C.pane.clientHeight, now = C.Y(C.bars[C.bars.length - 1].close);
+            const levels = LEVELS.filter(([k]) => p[k] != null).map(([k]) => ({ k, y: C.Y(p[k]) })).filter((l) => l.y >= 0 && l.y <= h);
+            for (const way of [-1, 1]) {
+              let y = now;
+              for (const l of levels.filter((o) => (o.y < now) === (way < 0)).sort((a, b) => way * (a.y - b.y))) {
+                y = way * Math.max(way * clamp(l.y, 9, h - 9), way * y + 19);
+                if (y < 9 || y > h - 9) break;
+                C.tag(ctx, p[l.k], y, levelTone(T, l.k));
+              }
             }
           }
           if (opts.tags) opts.tags(ctx);
@@ -9860,13 +10004,17 @@
       // One list for the Watchlist chart and the full page:
       // { k, p: its numbers, c: the colours of its periods, on }.
       const MOST = 6;   // panes under the chart at once
-      const START = { EMA: 1, MA: 0, BOLL: 0, PLAN: 0, DRAW: 1, VOL: 1, RSI: 0, MACD: 0, KDJ: 0, ATR: 0 };
+      const START = { EMA: 1, MA: 0, BOLL: 0, PLAN: 1, DRAW: 1, VOL: 1, RSI: 0, MACD: 0, KDJ: 0, ATR: 0 };
+      // The plan is on from the start since December 30, 2026 (v: 2); a list
+      // kept from before gets it switched on once.
+      const isOld = (list) => list.some((it) => it && it.k === "PLAN" && !it.v);
       const isWhole = (low) => low % 1 === 0;
       const isFit = (v, low, high) => Number.isFinite(v) && v >= low && v <= high && (!isWhole(low) || v % 1 === 0);
       const start = () => Object.keys(START).map((k) => ({ ...usual(k), c: { EMA: [0, 1, 2], MA: [3, 5] }[k] || [0, 1, 2], on: Boolean(START[k]) }));
       function valid(list) {
         const seen = new Set();
         return list.filter((it) => it && own(INDS, it.k) && !seen.has(it.k) && seen.add(it.k)).map((it) => {
+          if (it.k === "PLAN") return { ...usual(it.k), on: !it.v || Boolean(it.on) };
           const def = INDS[it.k], p = Array.isArray(it.p) ? it.p : [], c = Array.isArray(it.c) ? it.c : [];
           if (!def.many) return { k: it.k, p: (def.p || []).map(([, v, low, high], i) => (isFit(p[i], low, high) ? p[i] : v)), on: Boolean(it.on) };
           const kept = p.some((n) => isFit(n, 1, 400)) ? p.filter((n) => isFit(n, 1, 400)) : usual(it.k).p;
@@ -9891,7 +10039,12 @@
       const changed = () => { show(); kbPrefs.changed("inds"); };
       kbPrefs.add("inds", {
         usual: start(), get: () => mine,
-        put(v) { if (Array.isArray(v)) { mine = valid(v); show(); if (panel.open) drawPanel(); } },
+        put(v) {
+          if (!Array.isArray(v)) return;
+          mine = valid(v); show();
+          if (panel.open) drawPanel();
+          if (isOld(v)) kbPrefs.changed("inds");
+        },
       });
       function toggle(k, on) {   // false: there are enough panes already
         const it = find(k);
@@ -10214,11 +10367,10 @@
         el.title = [list ? `On the ${list.label} list of the market scan` : "", ...found.map(([label, note]) => `${label}: ${note}`)].filter(Boolean).join("\n");
       }
 
-      // Entry, stop, +3R, +5R, then size and management.
+      // Buy price, stop, +3R, +5R, then size and management.
       function banner(pb, r, failed) {
-        // Rows cached before the v2 plan have no entry: they used today's price.
-        const m = r && r.entry == null && r.stop != null ? { ...r, entry: r.price, plan_kind: r.plan_kind || "generic" } : r || {};
-        if (m.entry == null || m.stop == null || m.tp1 == null) {
+        const m = r || {};
+        if (m.entry == null || m.stop == null) {
           pb.innerHTML = `<div class="pb-none">${r || failed ? "No price data, so no plan." : "Loading…"}</div>`;
           return;
         }
@@ -10231,7 +10383,7 @@
         ].filter(Boolean).map((x) => `<span class="pf">${x}</span>`).join('<span class="pf-sep"> · </span>');
         const cell = (k, label, value, sub, tip = "") => `<div class="pb-cell ${k}"><div class="pb-label">${label}</div><div class="pb-value">${_wlFmt(value)}</div><div class="kv-sub"${tip}>${sub}</div></div>`;
         pb.innerHTML =
-          cell("entry", m.plan_kind === "generic" ? "Price" : atClose ? "Buy at close" : "Buy above", m.entry, _escHtml(_msSetup({ label: m.plan_label })), ` title="${_escHtml(m.plan_label || "")}"`) +
+          cell("entry", atClose ? "Buy at close" : "Buy above", m.entry, _escHtml(_msSetup({ label: m.plan_label })), ` title="${_escHtml(m.plan_label || "")}"`) +
           cell("stop", "Stop", m.stop, `-${_wlFmt(m.stop_pct, 2)}%<span class="pb-more pb-risk"> · risk ${_wlFmt(m.risk)}</span>`) +
           cell("tp1", 'TP1<span class="pb-more"> · +3R</span>', m.tp1, '<span class="pb-less">+3R</span><span class="pb-more">Trim 1/4 – 1/3</span>') +
           cell("tp2", "TP2 · +5R", m.tp2, "Trail by EMA 21") + `<div class="pb-foot">${foot}</div>`;

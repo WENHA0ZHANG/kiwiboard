@@ -334,10 +334,11 @@ export async function addWatchlistSymbol(
   note: string | null,
 ): Promise<void> {
   const now = new Date().toISOString();
+  // A new one goes to the top of the list.
   await db
     .prepare(
-      `INSERT INTO watchlist (symbol, name, note, added_at)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO watchlist (symbol, name, note, added_at, sort_order)
+       VALUES (?, ?, ?, ?, (SELECT COALESCE(MIN(sort_order), 1) - 1 FROM watchlist))
        ON CONFLICT(symbol) DO UPDATE SET
          name = COALESCE(excluded.name, watchlist.name),
          note = COALESCE(excluded.note, watchlist.note)`,
