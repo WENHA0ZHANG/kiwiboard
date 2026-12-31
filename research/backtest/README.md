@@ -113,6 +113,19 @@ python3 research/backtest/bt_focus_v3.py research/backtest/work/bt/young
 
 这次 FRED 下载不到（HTTP 403），没有压力历史，回放时 `KB_STRESS` 不设，压力为空。
 
+## 5. 没有买点时的参考价位
+
+计划文档 3.6 节的数字。`walk_plan.cjs` 用线上代码逐日回放，记下每只股票每天的计划来自买点、底部形态，还是两样都没有；`bt_levels.py` 只取两样都没有的日子，比较几种买入价：
+
+```bash
+cloudflare/worker/node_modules/.bin/esbuild cloudflare/worker/src/lib/analysis.ts --bundle --platform=node --format=cjs --outfile=research/backtest/work/analysis.cjs
+mkdir -p research/backtest/work/bt
+for k in 0 1 2 3 4 5 6 7; do node research/backtest/walk_plan.cjs research/backtest/work/data/stocks research/backtest/work/bt/plan_$k.json $k 8 & done; wait
+python3 research/backtest/bt_levels.py
+```
+
+股票池是 S&P 500 加 Nasdaq 100 和默认观察列表，共 525 只，其中 518 只有足够的历史。
+
 ## 注意
 
 - 股票池是现在的成分股，有幸存者偏差，所以绝对胜率偏高，只能用来比较不同规则。

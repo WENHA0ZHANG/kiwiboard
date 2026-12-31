@@ -100,8 +100,9 @@ export interface WatchMetrics {
   pattern_matches: PatternResult[];
   pivot: number | null;
   // Trade plan. `entry` is the setup trigger, the base's pivot, or (with
-  // neither) today's price; the stop is structural (signal-day low, or the
-  // pivot less one ATR), at most 7–8% under the entry.
+  // neither: "generic") the high of the last 20 sessions; the stop is
+  // structural (signal-day low, or the entry less one ATR), at most 7–8%
+  // under the entry.
   plan_kind: "setup" | "breakout" | "generic" | null;
   plan_label: string | null;
   entry: number | null;
@@ -157,6 +158,7 @@ const BASE_POINTS: Record<string, number> = {
   HTF: 4, CUP: 3, CUP_HANDLE: 3, BULL_FLAG: 1, BULL_FLAG_W: 2, PENNANT_W: 2,
 };
 export const FOCUS_MIN = 4;
+const PLAN_SESSIONS = 20;   // without a setup or base, the buy point is their high
 
 /**
  * The version of the setups, the score and the scan's lists (screens.ts). Users'
@@ -254,6 +256,9 @@ export function computeMetrics(symbol: string, bars: YahooBar[], ctx: MetricsCon
   const bases = matches.filter(inReach).sort((x, y) => (BASE_POINTS[baseCode(y)] ?? 0) - (BASE_POINTS[baseCode(x)] ?? 0));
   const leadBase = bases[0] ?? null;
 
+  // One ATR under the buy point, at most 7%.
+  const underPivot = (pivot: number) => Math.max(pivot - (a ?? pivot * 0.07), pivot * 0.93);
+
   let entry: number | null = null;
   let stop: number | null = null;
   if (lead) {
@@ -265,16 +270,16 @@ export function computeMetrics(symbol: string, bars: YahooBar[], ctx: MetricsCon
     base.plan_kind = "breakout";
     base.plan_label = `${leadBase.label} breakout`;
     entry = leadBase.pivot;
-    stop = Math.max(entry - (a ?? entry * 0.07), entry * 0.93);
+    stop = underPivot(entry);
   } else if (price > 0) {
-    // No setup or base: generic levels from today's price, as before.
-    const candidates = [7];
-    if (base.adr_pct != null && base.adr_pct > 0) candidates.push(base.adr_pct);
-    if (base.atr_pct != null && base.atr_pct > 0) candidates.push(base.atr_pct);
+    // No setup or base: a level to plan with, the high of the last 20 finished
+    // sessions with a base's stop. It scores nothing and raises no alert:
+    // buying there did no better than on any other day (algorithm-v2-plan.md,
+    // section 3.6).
+    entry = Math.max(...bars.slice(0, lastBarComplete ? n : n - 1).slice(-PLAN_SESSIONS).map((b) => b.high));
+    stop = underPivot(entry);
     base.plan_kind = "generic";
-    base.plan_label = "No setup";
-    entry = price;
-    stop = price * (1 - Math.min(...candidates) / 100);
+    base.plan_label = `${PLAN_SESSIONS}-day high`;
   }
   if (entry != null && stop != null && stop < entry) {
     const riskAmt = entry - stop;
