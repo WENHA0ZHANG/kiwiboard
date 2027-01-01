@@ -392,7 +392,8 @@ const PERSONAL_STALE_SECONDS = 30 * 60;
 // so only a few symbols are (re)scored per request; anything still waiting is
 // returned in `pending` and the page asks again. Personal symbols also aren't
 // refreshed by the cron, so cached numbers older than 30 min are re-scored
-// (while still being shown in the meantime).
+// (while still being shown in the meantime). A stock Yahoo refuses keeps the
+// ones it has.
 async function scoreWatchlist(
   env: Env,
   ctx: ExecutionContext,
@@ -401,12 +402,10 @@ async function scoreWatchlist(
   personal: boolean,
 ) {
   const symbols = entries.map((e) => e.symbol);
-  const { map, ageSec, freshest: cachedFreshest } = await getWatchlistMetricsFor(
-    env.DB, symbols, !personal && force ? 0 : 24 * 3600,
-  );
+  const { map, ageSec, freshest: cachedFreshest } = await getWatchlistMetricsFor(env.DB, symbols, 24 * 3600);
   let freshest = cachedFreshest;
   const needs = entries.filter((e) =>
-    !map[e.symbol] || (personal && (force || ageSec[e.symbol] > PERSONAL_STALE_SECONDS)),
+    !map[e.symbol] || force || (personal && ageSec[e.symbol] > PERSONAL_STALE_SECONDS),
   );
   const targets = personal ? needs.slice(0, MAX_SCORED_PER_REQUEST) : needs;
   if (targets.length) {
@@ -697,7 +696,7 @@ async function runAfterCloseJobs(env: Env): Promise<void> {
 }
 
 // ── Main fetch handler ────────────────────────────────────────────────────────
-export default {
+const handlers = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
@@ -1397,20 +1396,25 @@ export default {
       // Timeframe presets keep the front-end honest about Yahoo's range/
       // interval pairings (intraday windows are short).
       const tf = url.searchParams.get("tf") || "d1y";
-      const TF: Record<string, { range: string; interval: string }> = {
+      const TF: Record<string, { range: string; interval: string; months?: number }> = {
         m30: { range: "1mo", interval: "30m" },
         h1:  { range: "3mo", interval: "60m" },
-        d6m: { range: "6mo", interval: "1d" },
-        d1y: { range: "1y",  interval: "1d" },
-        d2y: { range: "2y",  interval: "1d" },
+        d6m: { range: "6mo", interval: "1d", months: 6 },
+        d1y: { range: "1y",  interval: "1d", months: 12 },
+        d2y: { range: "2y",  interval: "1d", months: 24 },
         w1:  { range: "5y",  interval: "1wk" },
       };
       const preset = TF[tf] || TF.d1y;
 
-      // A chart a day short is still better than none.
-      const daily = async (range: string) =>
-        (await fetchDailyBars([symbol], range)).get(symbol) ?? fetchYahooOHLCV(symbol, range, "1d");
-      const bars = preset.interval === "1d" ? await daily(preset.range) : await fetchYahooOHLCV(symbol, preset.range, preset.interval);
+      // A daily chart is the end of the two years below. When Yahoo doesn't
+      // send those whole, a chart a day short is still better than none.
+      const [whole, wctx] = await Promise.all([fetchDailyBars([symbol], "2y"), loadWatchContext(env)]);
+      const daily = whole.get(symbol);
+      const from = new Date();
+      from.setUTCMonth(from.getUTCMonth() - (preset.months ?? 0));
+      const bars = daily && preset.months
+        ? daily.filter((b) => b.date >= from.toISOString().slice(0, 10))
+        : await fetchYahooOHLCV(symbol, preset.range, preset.interval);
       if (!bars.length) return json({ symbol, tf, interval: preset.interval, bars: [], metrics: null });
 
       const closes = bars.map((b) => b.close);
@@ -1420,10 +1424,9 @@ export default {
 
       // Metrics (ADR/ATR/RSI/patterns/stops) are ALWAYS computed on daily bars
       // over a 2y window, regardless of the chart timeframe, so the swing plan
-      // stays consistent when the user flips to weekly / intraday views.
-      const [dailyBars, wctx] = await Promise.all([daily("2y"), loadWatchContext(env)]);
-      const scored = dailyBars.length ? dailyBars : bars;
-      const metrics = computeMetrics(symbol, scored, metricsContext(wctx, symbol, lastBarComplete(scored)));
+      // stays consistent when the user flips to weekly / intraday views. And
+      // never on fewer: six months gave META another setup with other prices.
+      const metrics = daily ? computeMetrics(symbol, daily, metricsContext(wctx, symbol, lastBarComplete(daily))) : null;
 
       return json({
         symbol, tf, interval: preset.interval,
@@ -1663,4 +1666,10 @@ export default {
       }).then(logRequests("scheduled")),
     );
   },
+} satisfies ExportedHandler<Env>;
+
+export default {
+  ...handlers,
+  // Counted as the cron runs are: what Yahoo refuses is asked again only within the 50 requests.
+  fetch: async (request, env, ctx) => (await countSubrequests(() => handlers.fetch(request, env, ctx))).result,
 } satisfies ExportedHandler<Env>;

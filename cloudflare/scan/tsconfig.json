@@ -5,5 +5,5 @@
     "typeRoots": ["../worker/node_modules"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["*.ts"]
+  "include": ["*.ts", "../worker/src/*.d.ts"]
 }

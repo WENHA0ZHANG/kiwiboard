@@ -1,10 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-// Counts the outbound fetch() calls made inside countSubrequests(), so each
-// cron run can log how much of the free plan's 50-per-invocation budget it
-// used. Only calls made from that run's async context are counted, not those
-// of requests served at the same time. D1 calls don't go through fetch and
-// have their own, much higher limit.
+// Counts the outbound fetch() calls made inside countSubrequests(), for the
+// free plan's 50 per invocation: each cron run logs how many it used, and what
+// Yahoo refused is asked again only while there are enough left. Only calls
+// made from that run's async context are counted, not those of requests served
+// at the same time. D1 calls don't go through fetch and have their own, much
+// higher limit.
 const store = new AsyncLocalStorage<{ n: number }>();
 let installed: boolean | null = null;
 
@@ -35,3 +36,10 @@ export async function countSubrequests<T>(fn: () => Promise<T>): Promise<{ resul
 
 /** The fetch() calls of the current countSubrequests() run up to now (0 outside one). */
 export const requestsSoFar = () => store.getStore()?.n ?? 0;
+
+/**
+ * Whether the current run can ask something a second time: 15 of its 50
+ * requests stay free for what it has yet to ask for the first time. Not
+ * outside a run, where nobody counts.
+ */
+export const roomForSecondTry = () => Boolean(installed) && (store.getStore()?.n ?? 50) < 35;

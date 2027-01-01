@@ -1,3 +1,49 @@
+import { roomForSecondTry } from "./subrequests";
+
+// ── Asking Yahoo ─────────────────────────────────────────────────────────────
+// Now and then Yahoo turns the Worker away, or sends an answer with nothing in
+// it. Good answers are shared through the edge cache for some minutes; refusals
+// aren't, or a chart would stay empty for as long. What was refused is asked
+// once more on Yahoo's other host, if the call has requests to spare. (The
+// market scan asks without a second try: it has its own.)
+const HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"];
+
+/**
+ * Yahoo's answer as JSON, or null when it gave none. `full` tells whether
+ * there is something in it; a 404 (no such symbol) is an answer as it is.
+ * It is kept for `keep` seconds; `timeout` is in milliseconds.
+ */
+async function askYahoo<T>(
+  path: string,
+  params: Record<string, string>,
+  full: (data: T) => unknown,
+  { keep = 300, timeout }: { keep?: number; timeout?: number } = {},
+): Promise<T | null> {
+  for (const host of HOSTS) {
+    let why: string;
+    try {
+      const resp = await fetch(`https://${host}${path}?${new URLSearchParams(params)}`, {
+        headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
+        cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": keep, "300-599": -1 } },
+        ...(timeout ? { signal: AbortSignal.timeout(timeout) } : {}),
+      });
+      if (resp.ok || resp.status === 404) {
+        const data = await resp.json() as T;
+        if (!resp.ok || full(data)) return data;
+        why = "nothing in it";
+      } else {
+        why = `HTTP ${resp.status}`;
+        await resp.body?.cancel();   // frees the connection
+      }
+    } catch (e) {
+      why = String(e);
+    }
+    console.error(`Yahoo: ${why} from ${host}${path}`);
+    if (why.startsWith("TimeoutError") || !roomForSecondTry()) break;
+  }
+  return null;
+}
+
 export interface YahooChartPoint {
   date: string;
   close: number;
@@ -100,18 +146,14 @@ interface YahooSearchStory {
 }
 
 async function searchYahooNews(query: string, count: number): Promise<YahooSearchStory[]> {
-  const url = new URL("https://query1.finance.yahoo.com/v1/finance/search");
-  url.searchParams.set("q", query);
-  url.searchParams.set("newsCount", String(count));
-  url.searchParams.set("quotesCount", "0");
-  url.searchParams.set("enableFuzzyQuery", "false");
-  const resp = await fetch(url.toString(), {
-    headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
-    cf: { cacheTtl: 600, cacheEverything: false },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!resp.ok) throw new Error(`Yahoo search HTTP ${resp.status}`);
-  return (await resp.json() as { news?: YahooSearchStory[] })?.news ?? [];
+  const data = await askYahoo<{ news?: YahooSearchStory[] }>(
+    "/v1/finance/search",
+    { q: query, newsCount: String(count), quotesCount: "0", enableFuzzyQuery: "false" },
+    (d) => d?.news,
+    { keep: 600, timeout: 8000 },
+  );
+  if (!data) throw new Error("Yahoo didn't answer");
+  return data.news ?? [];
 }
 
 export interface StockStory { title: string; url: string; source: string; ts: number }
@@ -174,25 +216,10 @@ export async function fetchYahooChart(
   interval = "1d",
   localDates = false,
 ): Promise<YahooChartPoint[]> {
-  const url = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`);
-  url.searchParams.set("range", range);
-  url.searchParams.set("interval", interval);
-  url.searchParams.set("includePrePost", "false");
-
-  const resp = await fetch(url.toString(), {
-    headers: {
-      "User-Agent": "Mozilla/5.0",
-      Accept: "application/json",
-    },
-    cf: { cacheTtl: 300, cacheEverything: false },
-  });
-
-  if (!resp.ok) return [];
+  const result = (await askChart(symbol, { range, interval }))?.result;
+  if (!result) return [];
 
   try {
-    const data = await resp.json() as { chart?: { result?: YahooChartResult[] } };
-    const result = data?.chart?.result?.[0];
-    if (!result) return [];
     patchLastBarFromMeta(result, interval);
     const timestamps = result.timestamp ?? [];
     const closes = result.indicators?.quote?.[0]?.close ?? [];
@@ -224,25 +251,13 @@ async function sparkResults(
 ): Promise<Map<string, YahooChartResult>> {
   const batches: string[][] = [];
   for (let i = 0; i < symbols.length; i += SPARK_BATCH) batches.push(symbols.slice(i, i + SPARK_BATCH));
-  const settled = await Promise.allSettled(batches.map(async (batch) => {
-    const url = new URL("https://query1.finance.yahoo.com/v7/finance/spark");
-    url.searchParams.set("symbols", batch.join(","));
-    url.searchParams.set("range", range);
-    url.searchParams.set("interval", interval);
-    const resp = await fetch(url.toString(), {
-      headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
-      cf: { cacheTtl: 300, cacheEverything: false },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!resp.ok) throw new Error(`spark HTTP ${resp.status}`);
-    return await resp.json() as {
-      spark?: { result?: Array<{ symbol?: string; response?: YahooChartResult[] }> };
-    };
-  }));
+  const answers = await Promise.all(batches.map((batch) =>
+    askYahoo<{ spark?: { result?: Array<{ symbol?: string; response?: YahooChartResult[] }> } }>(
+      "/v7/finance/spark", { symbols: batch.join(","), range, interval }, (d) => d?.spark?.result?.length, { timeout: 15000 },
+    )));
   const out = new Map<string, YahooChartResult>();
-  for (const r of settled) {
-    if (r.status !== "fulfilled") { console.error("Yahoo spark:", r.reason); continue; }
-    for (const item of r.value?.spark?.result ?? []) {
+  for (const answer of answers) {
+    for (const item of answer?.spark?.result ?? []) {
       const result = item.response?.[0];
       if (item.symbol && result) out.set(item.symbol, result);
     }
@@ -411,7 +426,7 @@ export function withRecentSessions(
   daily: YahooChartPoint[],
   recent: YahooChartPoint[] = [],
 ): YahooChartPoint[] {
-  if (!daily.length || !recent.length) return daily.length ? daily : recent;
+  if (!daily.length || !recent.length) return daily;   // five days are no year
   // Only the newest few days can be missing: keep the long part as it is.
   daily = daily.slice();
   const tail = daily.splice(-10);
@@ -467,19 +482,12 @@ export interface YahooBar {
 /** A price bar with the time it starts (epoch seconds). */
 type TimedBar = Omit<YahooBar, "date"> & { t: number };
 
-function chartRequest(symbol: string, params: Record<string, string>): Promise<Response> {
-  const url = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}`);
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  url.searchParams.set("includePrePost", "false");
-  return fetch(url.toString(), {
-    headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
-    cf: { cacheTtl: 300, cacheEverything: false },
-  });
-}
-
-async function chartResult(resp: Response): Promise<YahooChartResult | undefined> {
-  const data = await resp.json() as { chart?: { result?: YahooChartResult[] } };
-  return data?.chart?.result?.[0];
+/** Null when Yahoo didn't answer; without a `result` when it doesn't know the symbol. */
+async function askChart(symbol: string, params: Record<string, string>): Promise<{ result?: YahooChartResult } | null> {
+  const data = await askYahoo<{ chart?: { result?: YahooChartResult[] } }>(
+    `/v8/finance/chart/${encodeURIComponent(symbol)}`, { ...params, includePrePost: "false" }, (d) => d?.chart?.result?.[0],
+  );
+  return data && { result: data.chart?.result?.[0] };
 }
 
 const isIntraday = (interval: string) => /\d+\s*m$|h$/i.test(interval);   // 30m, 60m, 1h; not 1mo
@@ -534,11 +542,9 @@ export async function fetchYahooOHLCV(
   range = "1y",
   interval = "1d",
 ): Promise<YahooBar[]> {
-  const resp = await chartRequest(symbol, { range, interval });
-  if (!resp.ok) return [];
+  const result = (await askChart(symbol, { range, interval }))?.result;
+  if (!result) return [];
   try {
-    const result = await chartResult(resp);
-    if (!result) return [];
     // Intraday bars need the time of day on the label; daily / weekly /
     // monthly ones only the calendar date.
     const intraday = isIntraday(interval);
@@ -595,10 +601,9 @@ function dailySeries(symbol: string, result: YahooChartResult): { bars: TimedBar
 /** The last five sessions, by day, of up to six symbols that trade at the same hours. Only the first one's have a volume. */
 async function fetchSessions(symbols: readonly string[]): Promise<Map<string, Map<number, TimedBar>>> {
   const [first, ...others] = symbols;
-  const resp = await chartRequest(first, {
+  const result = (await askChart(first, {
     range: "5d", interval: "30m", ...(others.length ? { comparisons: others.join(",") } : {}),
-  });
-  const result = resp.ok ? await chartResult(resp) : undefined;
+  }))?.result;
   const out = new Map<string, Map<number, TimedBar>>();
   if (!result) return out;
   const byDay = (r: YahooChartResult) => combine(timedBars(r, "30m"), (t) => dayAt(t, result.meta));
@@ -654,8 +659,7 @@ function withSessions(
 export async function fetchDailyBars(symbols: readonly string[], range = "1y"): Promise<Map<string, YahooBar[]>> {
   const series = new Map<string, { bars: TimedBar[]; missing: number[]; meta?: YahooChartMeta }>();
   await Promise.allSettled(symbols.map(async (symbol) => {
-    const resp = await chartRequest(symbol, { range, interval: "1d" });
-    const result = resp.ok ? await chartResult(resp) : undefined;
+    const result = (await askChart(symbol, { range, interval: "1d" }))?.result;
     const daily = result && dailySeries(symbol, result);
     if (daily?.bars.length) series.set(symbol, { ...daily, meta: result?.meta });
   }));
@@ -729,17 +733,17 @@ export async function fetchChartSeries(symbol: string, tf: string): Promise<Char
     ? { period1: String(Math.max(0, Math.floor(now / 3600) * 3600 - years * 31_557_600)), period2: String(Math.ceil(now / 3600) * 3600) }
     : { range: (allDay && ALL_DAY_RE.test(symbol) ? allDay : range) as string };
   // Weeks and months lack the sessions that the daily series lacks.
-  const [resp, recent] = await Promise.all([
-    chartRequest(symbol, { ...span, interval }),
-    years && !ALL_DAY_RE.test(symbol) ? chartRequest(symbol, { range: "3mo", interval: "1d" }) : null,
+  const [answer, recent] = await Promise.all([
+    askChart(symbol, { ...span, interval }),
+    years && !ALL_DAY_RE.test(symbol) ? askChart(symbol, { range: "3mo", interval: "1d" }) : null,
   ]);
-  const result = resp.ok ? await chartResult(resp) : undefined;
-  if (!result && resp.status !== 404) return null;
+  if (!answer) return null;
 
+  const { result } = answer;
   const meta = result?.meta ?? {};
   let bars: TimedBar[] = [];
   if (result) bars = interval === "1d" ? (await wholeDaily(symbol, result)).bars : timedBars(result, interval);
-  if (recent?.ok) await fillPeriods(symbol, bars, await chartResult(recent), interval);
+  if (recent) await fillPeriods(symbol, bars, recent.result, interval);
   // Weeks and months are stamped with midnight at the exchange, days with the
   // open. Use the open for all, so a line keeps its bars across timeframes.
   if (years) {

@@ -437,6 +437,10 @@ replaying this model on the stored readings
   previous session, which turns a 1-day change into a 2-day one. The Worker
   notices the gap and rebuilds that session from 30-minute bars and the
   official daily change (its volume is an estimate until Yahoo has it).
+- **No plan from half an answer.** Yahoo sometimes turns a request away. The
+  refusal isn't kept: the Worker asks once more on Yahoo's other host, and a
+  stock whose two years of daily prices don't come back whole gets no buy
+  price, instead of one worked out from fewer.
 - **Open JSON API.** The public screens are backed by no-auth endpoints, so
   you can build your own bots, alerts or dashboards on top (see API).
 - **Free tiers.** Cloudflare Workers, Pages and D1, plus Supabase.
