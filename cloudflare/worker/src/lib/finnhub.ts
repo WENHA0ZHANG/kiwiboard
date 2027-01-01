@@ -99,10 +99,12 @@ export function marketStories(all: NormArticle[], limit: number): NormArticle[] 
   return newest([...about, ...others].slice(0, limit));
 }
 
+/** Empty when Finnhub doesn't answer within `timeout` milliseconds. */
 export async function fetchGeneralNews(
   category: string,
   finnhubKey: string,
   limit: number,
+  timeout: number,
 ): Promise<NormArticle[]> {
   const url = new URL("https://finnhub.io/api/v1/news");
   url.searchParams.set("category", category);
@@ -111,7 +113,7 @@ export async function fetchGeneralNews(
   try {
     const resp = await fetch(url.toString(), {
       headers: { "User-Agent": "Mozilla/5.0" },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!resp.ok) return [];
     const data = await resp.json() as FinnhubRawArticle[];

@@ -165,7 +165,7 @@ const PLAN_SESSIONS = 20;   // without a setup or base, the buy point is their h
  * thumbs up and down keep it (stock_ratings in Supabase), so raise it whenever
  * one of their rules changes.
  */
-export const RULES = 3;
+export const RULES = 4;
 
 export function computeMetrics(symbol: string, bars: YahooBar[], ctx: MetricsContext = {}): WatchMetrics {
   const base: WatchMetrics = {

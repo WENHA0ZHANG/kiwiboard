@@ -472,6 +472,7 @@
     "Open": "Abiertas",
     "Waiting": "En espera",
     "{result} open": "{result} abierta",
+    "Last {n} of {total} below": "Abajo, las últimas {n} de {total}",
     "Holding": "En cartera",
     "Bought": "Entrada",
     "Sold": "Salida",

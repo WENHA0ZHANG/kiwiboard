@@ -57,11 +57,11 @@
         // v: raise it when the file changes, browsers may keep it for hours.
         const all = {
           en: { name: "English", locale: "en-US" },
-          zh: { name: "简体中文", locale: "zh-CN", v: 1 },
-          "zh-Hant": { name: "繁體中文", locale: "zh-Hant-TW", v: 1 },
-          ko: { name: "한국어", locale: "ko-KR", v: 1 },
-          ja: { name: "日本語", locale: "ja-JP", v: 1 },
-          es: { name: "Español", locale: "es", v: 1 },
+          zh: { name: "简体中文", locale: "zh-CN", v: 2 },
+          "zh-Hant": { name: "繁體中文", locale: "zh-Hant-TW", v: 2 },
+          ko: { name: "한국어", locale: "ko-KR", v: 2 },
+          ja: { name: "日本語", locale: "ja-JP", v: 2 },
+          es: { name: "Español", locale: "es", v: 2 },
         };
         const words = Object.create(null), rules = [];
         const has = (code) => Object.keys(all).includes(code);
@@ -1408,6 +1408,7 @@
       #tp-body > .tp-note { padding-top: 12px; padding-bottom: 0; }
       .sr-summary { display: flex; gap: 18px; padding: 0 26px 14px; font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; }
       .sr-summary b { color: var(--text-strong); font-weight: 650; }
+      .sr-summary .sr-last { margin-left: auto; }
       .sr-table :is(th, td) { white-space: nowrap; }
       .sr-table td { font-variant-numeric: tabular-nums; }
       .sr-table td.sr-sym { font-weight: 700; color: var(--text-strong); }
@@ -1420,7 +1421,7 @@
         .sr-table :is(th, td):not(:first-child) { padding-left: 9px; }
         .sr-table :is(th, td):not(:last-child) { padding-right: 9px; }
       }
-      @media (max-width: 1024px) { .sr-table .sr-wide { display: none; } }
+      @media (max-width: 1024px) { :is(.sr-table, .sr-summary) .sr-wide { display: none; } }
       .sr-table tr[data-sym] { cursor: pointer; }
       .sr-table .sr-r.up { color: var(--up); font-weight: 600; }
       .sr-table .sr-r.down { color: var(--down); font-weight: 600; }
@@ -2499,8 +2500,8 @@
         .sr-table :is(th, td):first-child { padding-left: 16px; }
         .sr-table :is(th, td):last-child { padding-right: 16px; }
         :is(.sr-table, .sr-summary) .sr-more { display: none; }
-        :lang(es) .sr-summary { gap: 2px 8px; font-size: 13px; }
-        @media (max-width: 374px) { :lang(es) .sr-summary { gap: 2px 6px; font-size: 12.5px; } }
+        :is(:lang(ja), :lang(es)) .sr-summary { gap: 2px 8px; font-size: 13px; }
+        @media (max-width: 374px) { :lang(es) .sr-summary { gap: 2px 5px; padding-right: 4px; font-size: 11.5px; } }
         @media (max-width: 380px) {
           :is(:lang(ko), :lang(ja), :lang(es)) .sr-table :is(th, td) { font-size: 13px; }
           :root:not(:lang(en)) .sr-table :is(th, td):not(:first-child) { padding-left: 4px; }
@@ -4437,6 +4438,10 @@
           return data;
         }
 
+        // A key that belongs to an input method: Enter there takes the characters
+        // it offers (Safari reports it as key 229 only).
+        function _composing(ev) { return ev.isComposing || ev.keyCode === 229; }
+
         // opts.onPick({symbol, name, exchange}) adds the pick; opts.kind
         // "assets" searches crypto and futures instead of stocks.
         function attachSymbolSearch(input, opts) {
@@ -4528,6 +4533,7 @@
           };
           input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(suggest, 220); });
           input.addEventListener("keydown", (ev) => {
+            if (_composing(ev)) return;
             if (ev.key === "ArrowDown" && items.length) { ev.preventDefault(); highlight(Math.min(items.length - 1, active + 1)); }
             else if (ev.key === "ArrowUp" && items.length) { ev.preventDefault(); highlight(Math.max(0, active - 1)); }
             else if (ev.key === "Escape") { if (!list.hidden) { ev.preventDefault(); close(); } }
@@ -4678,26 +4684,32 @@
           });
         }
 
-        // Which dates go under a chart: as many as fit, counted back from the
-        // last one that the canvas doesn't cut. ECharts' own choice ignores
-        // the edge. `text(i)` is what bar i would say. (The canvas that measures
-        // sits in the page, or its digits come out narrower than a chart's.)
+        // The dates under a chart, up to 12 as they fit: days counted back from
+        // the last one that the canvas doesn't cut, or the first bar of every
+        // month, two months, quarter, half, year …, so that none comes twice.
+        // (The canvas that measures sits in the page, or its digits come out
+        // narrower than a chart's.)
         const _meter = document.body.appendChild(Object.assign(document.createElement("canvas"), { hidden: true })).getContext("2d");
-        function _dateEvery(chart, axis, left, right, font, text) {
-          let prev = Infinity, last = 0, step = 1;
-          return (i) => {
-            if (i <= prev) {   // the first bar of a new drawing: measure again
-              const w = chart.getWidth() - left - right;
-              const bar = (x) => chart.convertFromPixel({ xAxisIndex: axis }, x);
-              const from = bar(left + 1), to = bar(left + w - 1);
-              const each = w / Math.max(1, to - from + 1);
-              _meter.font = font;
-              const wide = _meter.measureText(text(to)).width;
-              step = Math.max(1, Math.ceil(wide * 1.35 / each));
-              last = to - Math.ceil(Math.max(0, wide / 2 - right) / each);
-            }
-            prev = i;
-            return i <= last && (last - i) % step === 0;
+        function _dateAxis(chart, dates, left, right, byDay) {
+          const part = (i, months) => Math.floor((dates[i].slice(0, 4) * 12 + +dates[i].slice(5, 7) - 1) / months);
+          const starts = (i, months) => i > 0 && part(i, months) !== part(i - 1, months);
+          let width = 0, last = 0, every = 1;
+          const measure = () => {
+            width = chart.getWidth() - left - right;
+            _meter.font = `12px ${_tc().font}`;
+            const wide = (text) => _meter.measureText(text).width;
+            const most = (text) => Math.min(12, width / (wide(text) * 1.35));
+            last = dates.length - 1 - Math.ceil(Math.max(0, wide(byDay ? "12-30" : "2026-12") / 2 - right) * dates.length / width);
+            every = byDay ? Math.ceil(dates.length / most("12-30"))
+              : [1, 2, 3, 6, 12, 24, 60, 120].find((n) => dates.filter((_, i) => starts(i, n)).length <= most(n < 12 ? "2026-12" : "2026")) || 240;
+          };
+          return {
+            color: _tc().muted, fontSize: 12,
+            formatter: (date) => (byDay ? date.slice(5) : date.slice(0, every < 12 ? 7 : 4)),
+            interval: (i) => {
+              if (chart.getWidth() - left - right !== width) measure();
+              return i <= last && (byDay ? (last - i) % every === 0 : starts(i, every));
+            },
           };
         }
 
@@ -4729,8 +4741,7 @@
           const isUp = closes[closes.length - 1] >= closes[0];
           const lineColor = isUp ? T.up : T.down;
           const left = Math.max(...closes) > 9e4 ? 62 : 54, right = 16;
-          const byDay = currentStockRange === "1mo" || currentStockRange === "3mo";
-          const dateLabel = (v) => !v ? "" : byDay ? v.slice(5) : v.slice(0, 7);
+          const byDay = ["1mo", "3mo"].includes(currentStockRange);
 
           const sig = _stockSignificantMoves(series);
           const markPointData = sig.map(s => ({
@@ -4764,10 +4775,7 @@
             xAxis: {
               type: "category", data: dates,
               axisLine: { lineStyle: { color: T.axis } },
-              axisLabel: {
-                color: T.muted, fontSize: 12, formatter: dateLabel,
-                interval: _dateEvery(stockDetailChart, 0, left, right, `12px ${T.font}`, (i) => dateLabel(dates[i])),
-              },
+              axisLabel: _dateAxis(stockDetailChart, dates, left, right, byDay),
               splitLine: { show: false },
               axisTick: { show: false },
             },
@@ -5619,24 +5627,8 @@
           const dates = series.map(p => p.date);
           const closes = series.map(p => p.close);
 
-          // X-axis: format depends on range, max 8 visible ticks.
-          //   • short (≤ 6mo): MM-DD
-          //   • medium (1y, 2y): YYYY-MM
-          //   • long (5y, all):  YYYY
-          const range = (data.range || currentDetailRange || "1y").toLowerCase();
-          const xFormatter = (value) => {
-            if (!value) return "";
-            const s = String(value);
-            if (range === "1m" || range === "3m" || range === "6m") {
-              return s.length >= 10 ? s.slice(5) : s;
-            }
-            if (range === "5y" || range === "all") {
-              return s.length >= 4 ? s.slice(0, 4) : s;
-            }
-            return s.length >= 7 ? s.slice(0, 7) : s;
-          };
-          const xStep = Math.max(1, Math.ceil(dates.length / 8));
-          const xInterval = (idx) => (idx % xStep === 0) || (idx === dates.length - 1);
+          const byDay = ["1m", "3m", "6m"].includes(data.range);
+          const left = 64, right = 28;
 
           // Significant moves are solid red/green dots on the line itself. No
           // inline label: the percent shows in the tooltip on hover, and a
@@ -5679,21 +5671,14 @@
                 return `<div style="font-weight:700; color:var(--text-strong);">${_escHtml(date)}</div><div>${_t("close {price}", { price: Number(close).toFixed(2) })}${chgText}</div>`;
               },
             }),
-            grid: { left: 64, right: 28, top: 28, bottom: 38 },
+            grid: { left, right, top: 28, bottom: 38 },
             xAxis: {
               type: "category",
               data: dates,
               boundaryGap: false,
               axisLine: { lineStyle: { color: T.axis } },
               axisTick: { lineStyle: { color: T.axis } },
-              axisLabel: {
-                color: T.muted,
-                fontSize: 12,
-                margin: 10,
-                formatter: xFormatter,
-                interval: (idx) => xInterval(idx),
-                hideOverlap: true,
-              },
+              axisLabel: { margin: 10, ..._dateAxis(indexDetailChart, dates, left, right, byDay) },
               splitLine: { show: false },
             },
             yAxis: {
@@ -6396,20 +6381,26 @@
               body.innerHTML = `<div class="tp-empty">${_t("Buy points land here after each close.")}</div>`;
               return;
             }
-            const fmtR = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + "R";
+            const r1 = (v) => Math.round(v * 10) / 10;
+            const fmtR = (v) => (r1(v) > 0 ? "+" : r1(v) < 0 ? "−" : "") + Math.abs(r1(v)).toFixed(1) + "R";
+            const tone = (v) => (r1(v) > 0 ? " up" : r1(v) < 0 ? " down" : "");
+            const stillOpen = (v) => _t("{result} open", { result: fmtR(v) });
             const orDash = (v) => (v == null ? "—" : fmtR(v));
             const day = (d) => (d ? _msDay(d) : "—");
             const summary = `<div class="sr-summary"><span>${_t("Closed")} <b>${rec.closed || 0}</b></span><span>${_t("Wins")} <b>${rec.wins_plan || 0}</b></span><span>${_t("Avg")} <b>${orDash(rec.avg_r_plan)}</b></span>` +
-              `<span class="sr-more">${_t("Avg on the 21 EMA trail")} <b>${orDash(rec.avg_r_trend)}</b></span><span>${_t("Open")} <b>${(rec.open || 0) + (rec.pending || 0)}</b></span></div>`;
+              `<span class="sr-more sr-wide">${_t("Avg on the 21 EMA trail")} <b>${orDash(rec.avg_r_trend)}</b></span><span>${_t("Open")} <b>${rec.open || 0}</b></span><span class="sr-more">${_t("Waiting")} <b>${rec.pending || 0}</b></span>` +
+              (rec.signals > rows.length ? `<span class="sr-more sr-wide sr-last">${_t("Last {n} of {total} below", { n: rows.length, total: rec.signals })}</span>` : "") + `</div>`;
             const tr = rows.map(r => {
-              let res = `<span class="sr-r wait">${_t("Waiting")}</span>`;
-              if (r.status === "open" && r.r_now != null) res = `<span class="sr-r ${r.r_now >= 0 ? "up" : "down"}">${_t("{result} open", { result: fmtR(r.r_now) })}</span>`;
-              if (r.status === "closed" && r.r_plan != null) res = `<span class="sr-r ${r.r_plan > 0 ? "up" : "down"}">${fmtR(r.r_plan)}</span>`;
+              // Sold by the plan is the result, even while the 21 EMA trail still runs.
+              const running = r.status === "open" && r.r_now != null, done = r.r_plan != null;
+              const res = done ? `<span class="sr-r${tone(r.r_plan)}">${fmtR(r.r_plan)}</span>`
+                : running ? `<span class="sr-r${tone(r.r_now)}">${stillOpen(r.r_now)}</span>` : `<span class="sr-r wait">${_t("Waiting")}</span>`;
+              const trail = r.r_trend == null && done && running ? stillOpen(r.r_now) : orDash(r.r_trend);
               const src = r.source === "scan" ? `<span class="sr-dot" title="${_t("From the market scan")}"></span>` : "";
-              const sold = r.status === "closed" ? day(r.exit_date) : r.status === "open" ? _t("Holding") : "—";
+              const sold = r.status === "open" && !done ? _t("Holding") : day(r.exit_date);
               return `<tr data-sym="${_escHtml(r.symbol)}" tabindex="0"><td>${day(r.signal_date)}</td><td class="sr-sym">${_escHtml(r.symbol)}${src}</td><td>${_escHtml(_tx(SR_SETUP[r.setup] || r.setup))}</td>` +
                 `<td class="sr-more">${_wlFmt(r.trigger)}</td><td class="sr-more">${_wlFmt(r.stop)}</td><td class="sr-more sr-wide">${day(r.entry_date)}</td><td class="sr-more sr-wide">${sold}</td>` +
-                `<td class="sr-more sr-wide">${orDash(r.max_r)}</td><td class="sr-more sr-wide">${orDash(r.r_trend)}</td><td class="sr-num">${res}</td></tr>`;
+                `<td class="sr-more sr-wide">${orDash(r.max_r)}</td><td class="sr-more sr-wide">${trail}</td><td class="sr-num">${res}</td></tr>`;
             }).join("");
             body.innerHTML = summary + `<div class="table-scroll"><table class="sr-table"><thead><tr><th>${_t("Date")}</th><th>${_t("Symbol")}</th><th>${_t("Setup")}</th>` +
               `<th class="sr-more">${_t("Buy")}</th><th class="sr-more">${_t("Stop")}</th><th class="sr-more sr-wide">${_t("Bought")}</th><th class="sr-more sr-wide">${_t("Sold")}</th>` +
@@ -6426,7 +6417,8 @@
         // ── Market Scan (S&P 500 + Nasdaq 100, and liquid US stocks) ───────
         // A GitHub Actions job runs the Worker's rules after each US close on
         // every S&P 500 and Nasdaq 100 stock plus every US stock with a $500M
-        // market cap trading $20M a day (~2,000). What it finds:
+        // market cap trading $20M a day (~2,000), less those that move under 1%
+        // a day, mostly stocks being bought. What it finds:
         //   Setups    go to the Trade Plan (a setup, or a Special Focus base
         //             near its pivot; outside the two indexes only IPO bases,
         //             the one setup with an edge there)
@@ -7604,7 +7596,7 @@
           · <a href="https://wenha0zhang.github.io/" target="_blank" rel="noopener">Personal Site</a>
         </div>
         <div class="footer-note">For information only, not investment advice.</div>
-        <div class="footer-copy">&copy; 2026 Wenhao Zhang · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <button type="button" data-open-settings>Settings</button></div>
+        <div class="footer-copy">&copy; Wenhao Zhang · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <button type="button" data-open-settings>Settings</button></div>
       </footer>
     </div>
 
@@ -8764,7 +8756,7 @@
           draw(); saveAlerts();
         }
       });
-      dlg.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.type === "text" && !ev.isComposing) { ev.preventDefault(); if (ev.target.id === "st-del") DOES["delete-go"](); else ev.target.blur(); } });
+      dlg.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.type === "text" && !_composing(ev)) { ev.preventDefault(); if (ev.target.id === "st-del") DOES["delete-go"](); else ev.target.blur(); } });
       $("st-x").addEventListener("click", () => dlg.close());
       $("st-back").addEventListener("click", () => { go(""); $("st-title").focus(); });
       // Android's Back: from a page to the list first.
@@ -10481,7 +10473,7 @@
         changed();
       });
       list.addEventListener("focusin", (ev) => { if (ev.target.type === "text") ev.target.select(); });
-      list.addEventListener("keydown", (ev) => { if (ev.target.type === "text" && ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); ev.target.blur(); } });
+      list.addEventListener("keydown", (ev) => { if (ev.target.type === "text" && ev.key === "Enter" && !_composing(ev)) { ev.preventDefault(); ev.target.blur(); } });
       document.getElementById("ind-x").addEventListener("click", () => panel.close());
       document.getElementById("ind-reset").addEventListener("click", () => {
         const before = mine;
@@ -10794,10 +10786,6 @@
       const user = () => (window.ptAuth && window.ptAuth.user) || null;
       const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
       const writeJson = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } };
-
-      // A key that belongs to an input method: Enter there takes the characters
-      // it offers (Safari reports it as key 229 only).
-      const composing = (ev) => ev.isComposing || ev.keyCode === 229;
 
       const ico = (paths) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
       const button = (attrs, name, paths) => `<button type="button" class="ch-btn" ${attrs} aria-label="${name}" title="${name}">${ico(paths)}</button>`;
@@ -11540,7 +11528,7 @@
       styleBar.addEventListener("input", (ev) => { const d = byId(picked); if (d) { d.x = ev.target.value; draw(); } });
       styleBar.addEventListener("change", commit);
       styleBar.addEventListener("keydown", (ev) => {
-        if (ev.target.tagName === "INPUT" && !composing(ev) && (ev.key === "Enter" || ev.key === "Escape")) { ev.preventDefault(); pick(""); }
+        if (ev.target.tagName === "INPUT" && !_composing(ev) && (ev.key === "Enter" || ev.key === "Escape")) { ev.preventDefault(); pick(""); }
       });
       function remove() {
         if (!picked) return;
@@ -11698,7 +11686,7 @@
       }
       field.addEventListener("input", suggest);
       field.addEventListener("keydown", (ev) => {
-        if (composing(ev)) return;
+        if (_composing(ev)) return;
         const step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
         if (step && hits.length) { ev.preventDefault(); mark((at + step + hits.length) % hits.length); }
         else if (ev.key === "Enter") { ev.preventDefault(); choose(at); }
@@ -11709,7 +11697,7 @@
       $("hdr-search").addEventListener("click", openFind);
 
       document.addEventListener("keydown", (ev) => {
-        if (!ev.key || composing(ev) || document.querySelector("dialog[open]")) return;
+        if (!ev.key || _composing(ev) || document.querySelector("dialog[open]")) return;
         const typing = ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]");
         const cmd = ev.metaKey || ev.ctrlKey, key = ev.key.toLowerCase();
         if ((key === "/" && !typing && !cmd && !ev.altKey) || (key === "k" && cmd && !ev.shiftKey && !ev.altKey)) {

@@ -1,3 +1,4 @@
+import { findNamed, notLatin } from "./local-names";
 import { WORLD_INDICES } from "./world";
 import { fetchDayQuotes, fetchYahooQuote } from "./yahoo";
 
@@ -8,6 +9,8 @@ import { fetchDayQuotes, fetchYahooQuote } from "./yahoo";
 //   assets — crypto priced in US dollars (ETH-USD) and futures (GC=F), for
 //            the Futures & Crypto table;
 //   all    — both, and indexes (^GSPC), for the search box in the header.
+// It doesn't know names in Chinese, Korean or Japanese, nor codes like
+// "SPX500": those are looked up in our own table (local-names.ts).
 // Results are kept in memory per isolate: the Cache API is a no-op on
 // workers.dev.
 
@@ -56,22 +59,31 @@ const MISS_TTL_MS = 60 * 1000;       // Yahoo sometimes answers a burst with not
 const MAX_ENTRIES = 500;
 const memo = new Map<string, { at: number; ttl: number; value: SymbolMatch[] }>();
 
+// The text as Yahoo knows it: "ＮＶＤＡ" from a Japanese or Chinese keyboard is
+// NVDA, "Telefónica" has no accent there, and the share class "BRK.B" is BRK-B.
+const asYahoo = (text: string) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim()
+  .replace(/^([A-Za-z]{1,5})[./]([ABCabc])$/, "$1-$2");
+
 interface YahooSearchQuote {
   symbol?: string; shortname?: string; longname?: string;
   exchange?: string; exchDisp?: string; quoteType?: string;
 }
 
 /**
- * Search Yahoo for stocks/ETFs matching a ticker or company name.
+ * What a ticker, a company name or a code can mean, the likeliest first.
  * Returns null only when Yahoo could not be reached at all.
  */
 export async function searchSymbols(
-  query: string,
+  typed: string,
   limit = 8,
   kind: SymbolKind = "stocks",
 ): Promise<SymbolMatch[] | null> {
-  if (!query.trim()) return [];
-  const key = `${kind}:${query.trim().toLowerCase()}`;
+  if (!typed.trim()) return [];
+  const allowed = KIND_TYPES[kind];
+  const ours = findNamed(typed).map((x) => x.match).filter((m) => allowed.has(m.type));
+  if (notLatin(typed)) return ours.slice(0, limit);
+  const query = asYahoo(typed);
+  const key = `${kind}:${query.toLowerCase()}`;
   const cached = memo.get(key);
   if (cached && Date.now() - cached.at < cached.ttl) return cached.value;
 
@@ -90,6 +102,7 @@ export async function searchSymbols(
         headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
         signal: AbortSignal.timeout(6000),
       });
+      if (resp.status === 400) answered = true;   // a text it can't search
       if (!resp.ok) continue;
       const data = await resp.json() as { quotes?: YahooSearchQuote[] };
       answered = true;
@@ -97,9 +110,8 @@ export async function searchSymbols(
       if (quotes.length) break;
     } catch { /* try the next host */ }
   }
-  if (!answered) return null;
+  if (!answered) return ours.length ? ours : null;
 
-  const allowed = KIND_TYPES[kind];
   const out: SymbolMatch[] = [];
   const seen = new Set<string>();
   for (const q of quotes) {
@@ -124,13 +136,13 @@ export async function searchSymbols(
   // GC=F, "micro" isn't Micro Gold), then listings abroad; otherwise keep
   // Yahoo's relevance order (the sort is stable).
   if (kind !== "assets") {
-    const text = query.trim().toLowerCase();
+    const text = query.toLowerCase();
     const named = (m: SymbolMatch) => [m.name, assetLabel(m.symbol)].some((v) => v.toLowerCase() === text);
     const place = (m: SymbolMatch) =>
       m.type === "INDEX" ? 0 : m.symbol.includes(".") ? 2 : m.type === "FUTURE" && !named(m) ? 1 : 0;
     out.sort((a, b) => place(a) - place(b));
   }
-  const value = out.slice(0, limit);
+  const value = [...ours, ...out.filter((m) => !ours.some((o) => o.symbol === m.symbol))].slice(0, limit);
 
   if (memo.size >= MAX_ENTRIES) memo.delete(memo.keys().next().value as string);
   memo.set(key, { at: Date.now(), ttl: value.length ? HIT_TTL_MS : MISS_TTL_MS, value });
@@ -189,19 +201,21 @@ export async function checkSymbols(symbols: string[]): Promise<Array<{ asked: st
  * pick from the list instead.
  */
 export async function resolveSymbol(
-  query: string,
+  typed: string,
   results: SymbolMatch[] | null,
   kind: SymbolKind = "stocks",
 ): Promise<{ match: SymbolMatch; how: "symbol" | "name" } | null> {
+  const ours = findNamed(typed).filter((x) => x.exact && KIND_TYPES[kind].has(x.match.type));
+  if (ours.length === 1) return { match: ours[0].match, how: "name" };
+  if (ours.length || notLatin(typed)) return null;
+  const query = asYahoo(typed);
   if (kind === "assets") return resolveAsset(query, results);
-  const upper = query.trim().toUpperCase();
+  const upper = query.toUpperCase();
   const list = results ?? [];
   let bySymbol: SymbolMatch | null = list.find((r) => r.symbol === upper) ?? null;
   if (!bySymbol && TICKER_RE.test(upper) && (await hasPrices(upper))) {
     bySymbol = { symbol: upper, name: upper, exchange: "", type: "EQUITY" };
   }
-  // Share classes are usually written "BRK.B"; Yahoo's symbol is "BRK-B".
-  if (!bySymbol && /^[A-Z]{1,6}\.[A-Z]$/.test(upper)) bySymbol = await verifySymbol(upper.replace(".", "-"));
   const top = list.find((r) => !r.symbol.includes("."));
   const byName = top && nameStartsWith(top.name, query) ? top : null;
   if (bySymbol && byName && bySymbol.symbol !== byName.symbol) return null;

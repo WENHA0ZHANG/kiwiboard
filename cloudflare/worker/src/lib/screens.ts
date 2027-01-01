@@ -28,11 +28,20 @@ export interface ScreenResult {
   vol20: number | null;         // 20-session average, shares
   turnover_pct: number | null;  // vol20 / shares outstanding
   market_cap: number | null;
+  range_pct: number | null;     // average daily range of the last RANGE_DAYS sessions
   trend: boolean;               // the momentum screen's price part: RSI12 ≥ 60, close above the 50-day SMA and 21 EMA
 }
 
 export const LEADER_RULES = { cap: 10e9, dollarVol: 500e6, vol: 3e6, chg3m: 20, rsi: 55 } as const;
 export const MOMENTUM_RULES = { cap: 500e6, price: 2, dollarVol: 50e6, vol: 1e6, turnover: 0.5, rsi: 60 } as const;
+/**
+ * The scan leaves out stocks that move less than this a day, in %. One that is
+ * being bought jumps to the offer and sits there with a strong RSI and a big
+ * 3-month change. Ten sessions show it sooner than the usual ADR of 20, which
+ * still has the jump in it.
+ */
+export const MIN_RANGE = 1;
+const RANGE_DAYS = 10;
 
 /** Wilder's RSI on closes[0..t] (same smoothing as analysis.ts `rsi`). */
 function rsiAt(closes: number[], t: number, period: number): number | null {
@@ -61,7 +70,7 @@ function rsiAt(closes: number[], t: number, period: number): number | null {
 export function screenAt(bars: YahooBar[], t: number, meta?: ScreenMeta | null): ScreenResult {
   const out: ScreenResult = {
     leader: false, momentum: false, rsi12: null, chg_3m_pct: null, dollar_vol20: null, vol20: null,
-    turnover_pct: null, market_cap: null, trend: false,
+    turnover_pct: null, market_cap: null, range_pct: null, trend: false,
   };
   if (t < 1 || t >= bars.length) return out;
   const closes = bars.slice(0, t + 1).map((b) => b.close);
@@ -70,6 +79,8 @@ export function screenAt(bars: YahooBar[], t: number, meta?: ScreenMeta | null):
   let vol = 0;
   let dv = 0;
   for (let i = from; i <= t; i++) { vol += bars[i].volume || 0; dv += (bars[i].volume || 0) * bars[i].close; }
+  const ranges = bars.slice(Math.max(0, t - RANGE_DAYS + 1), t + 1).filter((b) => b.low > 0).map((b) => b.high / b.low - 1);
+  const range = ranges.length ? (ranges.reduce((s, v) => s + v, 0) / ranges.length) * 100 : null;
   const k = t - from + 1;
   const vol20 = vol / k;
   const dollarVol20 = dv / k;
@@ -88,13 +99,15 @@ export function screenAt(bars: YahooBar[], t: number, meta?: ScreenMeta | null):
   out.vol20 = full ? Math.round(vol20) : null;
   out.turnover_pct = turnover == null ? null : r2(turnover);
   out.market_cap = cap;
+  out.range_pct = range == null ? null : r2(range);
   out.trend = rsi12 != null && rsi12 >= MOMENTUM_RULES.rsi && sma50 != null && c > sma50 && c > e21;
 
+  const moves = range != null && range >= MIN_RANGE;
   const L = LEADER_RULES;
-  out.leader = full && cap != null && cap >= L.cap && dollarVol20 >= L.dollarVol && vol20 >= L.vol &&
+  out.leader = full && moves && cap != null && cap >= L.cap && dollarVol20 >= L.dollarVol && vol20 >= L.vol &&
     chg3m != null && chg3m >= L.chg3m && rsi12 != null && rsi12 >= L.rsi && c > e21;
   const M = MOMENTUM_RULES;
-  out.momentum = full && cap != null && cap >= M.cap && c >= M.price && dollarVol20 >= M.dollarVol &&
+  out.momentum = full && moves && cap != null && cap >= M.cap && c >= M.price && dollarVol20 >= M.dollarVol &&
     vol20 >= M.vol && turnover != null && turnover >= M.turnover && out.trend;
   return out;
 }

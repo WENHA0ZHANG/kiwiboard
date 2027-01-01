@@ -469,6 +469,7 @@
     "Open": "未決済",
     "Waiting": "待機中",
     "{result} open": "{result} 保有",
+    "Last {n} of {total} below": "下は{total}件中の直近{n}件",
     "Holding": "保有中",
     "Bought": "買付日",
     "Sold": "売却日",

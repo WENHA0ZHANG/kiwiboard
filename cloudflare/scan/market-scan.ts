@@ -37,10 +37,10 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { computeMetrics, FOCUS_MIN, RULES } from "../worker/src/lib/analysis";
 import type { WatchMetrics } from "../worker/src/lib/analysis";
-import { lastBarComplete, nyClock } from "../worker/src/lib/market-clock";
+import { lastBarComplete, lastFinishedSession, nyClock } from "../worker/src/lib/market-clock";
 import {
   SCAN_INDUSTRY_KEY, SCAN_KEEP_DAYS, SCAN_META_KEY, SCAN_STATUS_KEY, SCAN_THEMES_KEY, SCAN_UNIVERSE, THEME_LOOKBACK,
-  buildThemes, scanCandidate, screenRow, sortCandidates, sortScreens,
+  buildThemes, moves, scanCandidate, screenRow, sortCandidates, sortScreens,
 } from "../worker/src/lib/market-scan";
 import type {
   ScanCandidate, ScanMetaRow, ScanStatus, ScanThemes, ScreenRow, StoredScanRow, ThemeInput,
@@ -329,16 +329,6 @@ function addDays(date: string, k: number): string {
   return new Date(Date.parse(date + "T00:00:00Z") + k * 864e5).toISOString().slice(0, 10);
 }
 
-/** The session whose close the scan expects: today after 16:15 New York, else the weekday before. */
-function expectedSession(now: Date): string {
-  const ny = nyClock(now);
-  let d = ny.date;
-  const weekday = (x: string) => { const g = new Date(x + "T12:00:00Z").getUTCDay(); return g >= 1 && g <= 5; };
-  if (weekday(d) && ny.minutes >= 16 * 60 + 15) return d;
-  do { d = addDays(d, -1); } while (!weekday(d));
-  return d;
-}
-
 /** Most common last-bar date: the session the data reaches. */
 function sessionOf(bars: Map<string, YahooBar[]>): string | null {
   const count = new Map<string, number>();
@@ -401,7 +391,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const expected = expectedSession(now);
+  const expected = lastFinishedSession(now);
   if (!FORCE && !ONLY && previous?.scan_date === expected) {
     console.log(`Scan for ${expected} already stored at ${previous.finished_at}; nothing to do (use --force to rerun).`);
     return;
@@ -498,7 +488,7 @@ async function main(): Promise<void> {
   }).map((a) => a.symbol));
   const fresh: SignalRow[] = [];
   for (const { m, b, complete, core: isCore } of scored) {
-    if (m.focus_score < FOCUS_MIN || watchlist.has(m.symbol) || stillActive.has(m.symbol)) continue;
+    if (m.focus_score < FOCUS_MIN || !moves(m) || watchlist.has(m.symbol) || stillActive.has(m.symbol)) continue;
     // Outside the S&P 500 / Nasdaq 100 only IPO bases are logged, as they are listed.
     const sigs = signalsFromMetrics(m, b, complete, "scan").filter((x) => isCore || x.setup === "IPO");
     for (const sig of sigs.slice(0, 1)) fresh.push(gradeSignal(sig, b, complete));

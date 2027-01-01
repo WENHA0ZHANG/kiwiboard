@@ -11,14 +11,16 @@ const HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"];
 /**
  * Yahoo's answer as JSON, or null when it gave none. `full` tells whether
  * there is something in it; a 404 (no such symbol) is an answer as it is.
- * It is kept for `keep` seconds; `timeout` is in milliseconds.
+ * It is kept for `keep` seconds; `timeout` is in milliseconds. An answer that
+ * is only `enough` counts when neither host has a full one.
  */
 async function askYahoo<T>(
   path: string,
   params: Record<string, string>,
   full: (data: T) => unknown,
-  { keep = 300, timeout }: { keep?: number; timeout?: number } = {},
+  { keep = 300, timeout, enough }: { keep?: number; timeout?: number; enough?: (data: T) => unknown } = {},
 ): Promise<T | null> {
+  let spare: T | null = null;
   for (const host of HOSTS) {
     let why: string;
     try {
@@ -30,6 +32,7 @@ async function askYahoo<T>(
       if (resp.ok || resp.status === 404) {
         const data = await resp.json() as T;
         if (!resp.ok || full(data)) return data;
+        if (enough?.(data)) spare = data;
         why = "nothing in it";
       } else {
         why = `HTTP ${resp.status}`;
@@ -41,7 +44,7 @@ async function askYahoo<T>(
     console.error(`Yahoo: ${why} from ${host}${path}`);
     if (why.startsWith("TimeoutError") || !roomForSecondTry()) break;
   }
-  return null;
+  return spare;
 }
 
 export interface YahooChartPoint {
@@ -149,8 +152,8 @@ async function searchYahooNews(query: string, count: number): Promise<YahooSearc
   const data = await askYahoo<{ news?: YahooSearchStory[] }>(
     "/v1/finance/search",
     { q: query, newsCount: String(count), quotesCount: "0", enableFuzzyQuery: "false" },
-    (d) => d?.news,
-    { keep: 600, timeout: 8000 },
+    (d) => d?.news?.length,
+    { keep: 600, timeout: 8000, enough: (d) => d?.news },   // for some stocks it never has any
   );
   if (!data) throw new Error("Yahoo didn't answer");
   return data.news ?? [];
@@ -485,7 +488,9 @@ type TimedBar = Omit<YahooBar, "date"> & { t: number };
 /** Null when Yahoo didn't answer; without a `result` when it doesn't know the symbol. */
 async function askChart(symbol: string, params: Record<string, string>): Promise<{ result?: YahooChartResult } | null> {
   const data = await askYahoo<{ chart?: { result?: YahooChartResult[] } }>(
-    `/v8/finance/chart/${encodeURIComponent(symbol)}`, { ...params, includePrePost: "false" }, (d) => d?.chart?.result?.[0],
+    `/v8/finance/chart/${encodeURIComponent(symbol)}`, { ...params, includePrePost: "false" },
+    // Now and then an answer comes without prices, and stays for its 5 minutes.
+    (d) => d?.chart?.result?.[0]?.timestamp?.length, { enough: (d) => d?.chart?.result?.[0] },
   );
   return data && { result: data.chart?.result?.[0] };
 }

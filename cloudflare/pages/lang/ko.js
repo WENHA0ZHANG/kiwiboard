@@ -470,6 +470,7 @@
     "Open": "미청산",
     "Waiting": "대기 중",
     "{result} open": "{result} 보유",
+    "Last {n} of {total} below": "아래는 {total}건 중 최근 {n}건",
     "Holding": "보유 중",
     "Bought": "매수일",
     "Sold": "매도일",

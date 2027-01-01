@@ -469,6 +469,7 @@
     "Open": "未平仓",
     "Waiting": "等待触发",
     "{result} open": "{result} 持有",
+    "Last {n} of {total} below": "下表是 {total} 条中最近的 {n} 条",
     "Holding": "持有中",
     "Bought": "买入日",
     "Sold": "卖出日",

@@ -59,7 +59,9 @@ other app.
 - **Your own watchlist.** Signed out, the Watchlist tab shows the default
   watchlist (the site owner's list). Sign in with Google to keep your own list
   that follows you between phone and desktop. Add stocks by ticker or by company
-  name ("apple" finds AAPL), or import a list from TradingView or a CSV file.
+  name ("apple" finds AAPL; the best-known ones also by their Chinese, Korean or
+  Japanese name: 苹果, 애플, アップル), or import a list from TradingView or a CSV
+  file.
 - **Your settings.** Light or dark, green or red for rising prices, your own
   time or New York's, the page the site opens on, and the account size and
   risk for the Trade Plan. Signed in, they are the same on every device.
@@ -229,8 +231,10 @@ on the page to chart it.
   but add no points (they only helped in hindsight).
 - **Market Scan** runs the same rules after each US close on every S&P 500
   and Nasdaq 100 stock plus every US stock with a $500M market cap trading
-  $20M a day (about 2,100 names); it is the same for everyone. The setups it
-  finds go to the Trade Plan, and it has three lists of its own:
+  $20M a day (about 2,100 names); it is the same for everyone. A stock whose
+  daily range averaged less than 1% over the last 10 sessions is left out:
+  most of those are being bought and only wait at the offer price. The setups
+  it finds go to the Trade Plan, and it has three lists of its own:
   - *Leaders*: $10B+ stocks trading $500M and 3M shares a day, up 20%+ in
     three months, RSI(12) above 55 and above the 21-day EMA.
   - *Momentum*: $500M+ stocks at $2+ trading $50M and 1M shares a day
@@ -248,7 +252,10 @@ on the page to chart it.
 - **Signal Record** logs every setup on the default watchlist and every
   Special Focus name from the Market Scan (marked with a green dot). Each is
   graded after the close with the backtest's two exits (+3R target, or a
-  21 EMA trail), so it is a live record with no survivorship bias.
+  21 EMA trail), so it is a live record with no survivorship bias. An EP gap
+  from the scan counts as bought only when a later session breaks the gap
+  day's high, since the scan runs after the close. The table shows the last
+  20 signals; the numbers above it cover them all.
 - At the bottom: a glossary, how the regime score is built, and the readings
   at every major US equity top and bottom since 2000.
 

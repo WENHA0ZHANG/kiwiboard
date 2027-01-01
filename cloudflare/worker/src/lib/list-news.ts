@@ -6,14 +6,15 @@ import type { StockStory } from "./yahoo";
 // One small Yahoo search per stock, shared by every list the stock is on.
 
 const FRESH_MS = 60 * 60_000;
+const NONE_MS = 10 * 60_000;   // "no story" can be a slip of Yahoo's: asked again sooner
 const FETCHES = 25;   // per call: it may make 50 requests, six at a time
 
 export type ListStory = { symbol: string } & Partial<StockStory>;
 
 /**
  * A row per symbol, in the order asked; one without a story has only its
- * symbol. Stories over an hour old are sent as they are and fetched again
- * meanwhile. `pending` counts what a second call would bring.
+ * symbol. Stories fetched over an hour ago are sent as they are and fetched
+ * again meanwhile. `pending` counts what a second call would bring.
  */
 export async function newestStories(
   db: D1Database,
@@ -29,15 +30,19 @@ export async function newestStories(
     const fresh: Array<[string, [StockStory] | []]> = [];
     got.forEach((r, i) => {
       if (r.status !== "fulfilled") return;   // asked again next time
-      const payload: [StockStory] | [] = r.value ? [r.value] : [];
-      stored.set(keyOf(list[i]), { at: now, payload });
-      fresh.push([keyOf(list[i]), payload]);
+      const key = keyOf(list[i]);
+      const payload: [StockStory] | [] = r.value ? [r.value] : stored.get(key)?.payload ?? [];   // the last story stays
+      stored.set(key, { at: now, payload });
+      fresh.push([key, payload]);
     });
     if (fresh.length < list.length) console.error(`list-news: ${list.length - fresh.length} of ${list.length} stocks failed`);
     await saveNewsCache(db, fresh).catch((e) => console.error("list-news: D1 write failed", e));
   };
   const missing = symbols.filter((s) => !stored.has(keyOf(s)));
-  const old = symbols.filter((s) => now - (stored.get(keyOf(s))?.at ?? now) > FRESH_MS);
+  const old = symbols.filter((s) => {
+    const x = stored.get(keyOf(s));
+    return x && now - x.at > (x.payload.length ? FRESH_MS : NONE_MS);
+  });
   if (missing.length) await refresh(missing.slice(0, FETCHES));
   else if (old.length) later(refresh(old.slice(0, FETCHES)));
   return {

@@ -22,7 +22,7 @@ import {
 import type { WatchlistRow } from "./lib/db";
 import { getSupabaseUser, isAdmin } from "./lib/auth";
 import { checkRegimeAlert, currentRegime, regimeMessage } from "./lib/alerts";
-import { readJsonKv, writeJsonKv } from "./lib/kv";
+import { dropOldRateLimits, readJsonKv, writeJsonKv } from "./lib/kv";
 import { runUserAlerts } from "./lib/own-lists";
 import { deliver, pushConfigured } from "./lib/push";
 import type { AlertTarget } from "./lib/push";
@@ -39,7 +39,7 @@ import type { SymbolKind, SymbolMatch } from "./lib/symbols";
 import { computeMetrics, ema } from "./lib/analysis";
 import type { WatchMetrics } from "./lib/analysis";
 import {
-  getActiveSignals, gradeSignal, insertSignals, recentSignals, signalChanged, signalsFromMetrics, updateSignals,
+  getActiveSignals, gradeSignal, insertSignals, recentSignals, signalChanged, signalRecord, signalsFromMetrics, updateSignals,
 } from "./lib/signal-log";
 import type { SignalRow } from "./lib/signal-log";
 import { findBuyPoints, pushBuyPoints } from "./lib/setup-alerts";
@@ -48,7 +48,7 @@ import { lastBarComplete, nyClock } from "./lib/market-clock";
 import { getMarketScan, readScanStatus } from "./lib/market-scan";
 import { startScanIfBehind } from "./lib/scan-dispatch";
 import { fetchStooqDailyCloses, fetchStooqQuote } from "./lib/stooq";
-import { fetchCompanyNews, fetchGeneralNews, newsTickerForYahooSymbol } from "./lib/finnhub";
+import { fetchCompanyNews, newsTickerForYahooSymbol } from "./lib/finnhub";
 import { DAILY_SOURCES, fetchAllProviders } from "./lib/fetchers";
 import { countSubrequests, requestsSoFar } from "./lib/subrequests";
 import { fetchNdxBreadth, fetchSp500Breadth } from "./lib/breadth";
@@ -56,6 +56,7 @@ import { WORLD_INDICES, getIndexMeta, mergeWorldQuotes } from "./lib/world";
 import type { WorldIndex, WorldQuote } from "./lib/world";
 import { upcomingEarnings } from "./lib/earnings";
 import { newestStories } from "./lib/list-news";
+import { marketHeadlines } from "./lib/market-news";
 import { periodChanges } from "./lib/periods";
 
 // ── CORS helpers ─────────────────────────────────────────────────────────────
@@ -205,6 +206,9 @@ function toYahooSymbol(raw: string): string | null {
 // ── Market overview: fetch from Yahoo ────────────────────────────────────────
 type MarketItem = { symbol: string; yahoo: string; name: string };
 const MARKET_ROW_FALLBACKS = 3;  // per-symbol chart calls allowed when spark skips a symbol
+// For the change over a year. Asked for "1y", Yahoo starts after the close
+// that is needed when the day a year ago was on a weekend or a holiday.
+const YEAR_AND_MORE = "370d";
 
 /**
  * Rows for many symbols with one spark request per 20 symbols (the three
@@ -214,7 +218,7 @@ const MARKET_ROW_FALLBACKS = 3;  // per-symbol chart calls allowed when spark sk
 async function buildMarketRows(items: MarketItem[]): Promise<Record<string, unknown>[]> {
   let series = new Map<string, YahooChartPoint[]>();
   try {
-    series = await fetchYahooSpark(items.map((i) => i.yahoo), "1y", "1d", true);
+    series = await fetchYahooSpark(items.map((i) => i.yahoo), YEAR_AND_MORE, "1d", true);
   } catch (e) {
     console.error("buildMarketRows: spark failed", e);
   }
@@ -238,7 +242,7 @@ async function buildMarketRow(
   displayName: string,
 ): Promise<Record<string, unknown> | null> {
   try {
-    const points = await fetchYahooChart(yahooSym, "1y", "1d");
+    const points = await fetchYahooChart(yahooSym, YEAR_AND_MORE, "1d");
     return marketRowFromPoints({ symbol, yahoo: yahooSym, name: displayName }, points);
   } catch {
     return null;
@@ -376,7 +380,6 @@ function allowSymbolSearch(request: Request): boolean {
   return e.n <= 60;
 }
 const MAX_PERSONAL_SYMBOLS = 100;   // matches the per-list cap in Supabase
-const MARKET_NEWS_COUNT = 8;        // Market Headlines on the News page
 
 /** The tickers of a watchlist passed as ?symbols=A,B,C. */
 function symbolList(url: URL): string[] {
@@ -590,13 +593,13 @@ async function loadWorldCloses(env: Env, ctx: ExecutionContext): Promise<WorldCl
   const kv = await readJsonKv<WorldCloses>(env, WORLD_CLOSES_KEY).catch(() => ({} as Partial<WorldCloses>));
   if (kv.closes && Date.now() - (kv.fetched_at ?? 0) < WORLD_CLOSES_FRESH_MS) return kv.closes;
   const refresh = async () => {
-    const series = await fetchYahooSpark(WORLD_INDICES.map((m) => m.yahoo), "1y", "1d", true);
+    const series = await fetchYahooSpark(WORLD_INDICES.map((m) => m.yahoo), YEAR_AND_MORE, "1d", true);
     const closes = { ...kv.closes };
     const ago = (days: number) => new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
     for (const meta of WORLD_INDICES) {
       const points = series.get(meta.yahoo);
       // Only the days a week, a month and a year back are looked up in.
-      if (points) closes[meta.stooq] = points.filter((p) => p.date > ago(45) || p.date < ago(350));
+      if (points) closes[meta.stooq] = points.filter((p) => p.date > ago(45) || (p.date < ago(350) && p.date > ago(385)));
     }
     if (series.size) await writeJsonKv(env, WORLD_CLOSES_KEY, { fetched_at: Date.now(), closes });
     return closes;
@@ -784,25 +787,11 @@ const handlers = {
     }
 
     // ── /api/signal-log ──────────────────────────────────────────────────────
-    // The last 20 setups logged from the default watchlist and the market scan, with their record.
+    // The last 20 setups logged from the default watchlist and the market
+    // scan, and the record of all of them.
     if (pathname === "/api/signal-log" && request.method === "GET") {
-      const rows = await recentSignals(env.DB, 20).catch(() => [] as SignalRow[]);
-      const closed = rows.filter((r) => r.status === "closed");
-      const avg = (xs: Array<number | null>) => {
-        const v = xs.filter((x): x is number => typeof x === "number");
-        return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null;
-      };
-      return json({
-        rows,
-        record: {
-          closed: closed.length,
-          open: rows.filter((r) => r.status === "open").length,
-          pending: rows.filter((r) => r.status === "pending").length,
-          wins_plan: closed.filter((r) => (r.r_plan ?? 0) > 0).length,
-          avg_r_plan: avg(closed.map((r) => r.r_plan)),
-          avg_r_trend: avg(closed.map((r) => r.r_trend)),
-        },
-      });
+      const found = await Promise.all([recentSignals(env.DB, 20), signalRecord(env.DB)]).catch(() => null);
+      return found ? json({ rows: found[0], record: found[1] }) : err("The signal record is unavailable right now", 502);
     }
 
     // ── /api/market-scan ─────────────────────────────────────────────────────
@@ -1329,45 +1318,9 @@ const handlers = {
     }
 
     // ── /api/market-news ────────────────────────────────────────────────────
-    // General market headlines for the News page. Tries Finnhub first, then
-    // falls back to Yahoo Finance (no key needed). Cached 30 min in D1; if D1
-    // is unavailable the headlines are fetched live.
+    // General market headlines for the News page.
     if (pathname === "/api/market-news" && request.method === "GET") {
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const cached = await getNewsCacheEntry(env.DB, "market:general:v4", todayStr, 1800).catch(() => null);
-      if (cached && cached.length) return json({ articles: cached, news_enabled: true });
-
-      let articles: unknown[] = [];
-      if (env.FINNHUB_KEY) {
-        articles = await fetchGeneralNews("general", env.FINNHUB_KEY, MARKET_NEWS_COUNT);
-      }
-      if (!articles.length) {
-        // Aggregate broad-market headlines across a few index queries, then
-        // de-duplicate by title and order newest-first.
-        const settled = await Promise.allSettled([
-          fetchYahooNews("S&P 500", 8),
-          fetchYahooNews("Nasdaq", 8),
-          fetchYahooNews("Dow Jones", 6),
-          fetchYahooNews("Federal Reserve", 6),
-        ]);
-        const seen = new Set<string>();
-        const merged: Array<{ title: string; ts: number }> = [];
-        for (const r of settled) {
-          if (r.status !== "fulfilled") continue;
-          for (const a of r.value) {
-            const key = a.title.toLowerCase();
-            if (seen.has(key)) continue;
-            seen.add(key);
-            merged.push(a);
-          }
-        }
-        merged.sort((x, y) => (y.ts || 0) - (x.ts || 0));
-        articles = merged.slice(0, MARKET_NEWS_COUNT);
-      }
-      if (articles.length) {
-        ctx.waitUntil(upsertNewsCache(env.DB, "market:general:v4", todayStr, articles)
-          .catch((e) => console.error("market-news: cache write failed", e)));
-      }
+      const articles = await marketHeadlines(env.DB, env.FINNHUB_KEY, (work) => ctx.waitUntil(work));
       return json({ articles, news_enabled: true });
     }
 
@@ -1575,6 +1528,7 @@ const handlers = {
         } catch (e) {
           console.error("scheduled: setLastCronRun (early) failed", e);
         }
+        await dropOldRateLimits(env).catch((e) => console.error("scheduled: old rate limits stay", e));
 
         // 2) Pull every macro provider into D1 (best-effort). Daily sources
         //    are skipped until DAILY_SOURCE_HOURS after their last success.

@@ -39,7 +39,7 @@ export interface SignalRow {
   status: SignalStatus;
   entry_date: string | null;
   entry: number | null;
-  exit_date: string | null;
+  exit_date: string | null;    // the day of the plan exit
   r_plan: number | null;
   r_trend: number | null;
   r_now: number | null;        // latest close in R while open
@@ -63,8 +63,10 @@ export function signalsFromMetrics(
   for (const x of m.setups) {
     if (x.state === "forming") continue;              // logged once its bar has closed
     if (x.code === "PB21" && x.stress_warning) continue;
-    if (x.code === "EP") {
-      // Logged as the buy-at-close trade the page flagged while it formed.
+    if (x.code === "EP" && source === "list") {
+      // Logged as the buy-at-close trade the page flagged while it formed. The
+      // scan finds its gaps after that close: nobody could buy there, so they
+      // are logged as the Trade Plan has them, a break of the day's high.
       const bar = bars.find((b) => b.date === x.signal_date);
       if (!bar) continue;
       out.push(base({
@@ -72,7 +74,8 @@ export function signalsFromMetrics(
         trigger: r2(bar.close), stop: r2(Math.max(bar.low, bar.close * 0.92)), window: 0,
       }));
     } else {
-      // An IPO base is a buy-stop at the IPO high for five sessions, like a base.
+      // Valid for the next session; an IPO base is a buy-stop at the IPO high
+      // for five, like a base.
       out.push(base({
         setup: x.code, label: x.label, signal_date: x.signal_date, entry_type: "stop",
         trigger: x.trigger, stop: x.stop, window: x.code === "IPO" ? IPO_WINDOW : 1,
@@ -171,7 +174,7 @@ export function gradeSignal(sig: SignalRow, allBars: YahooBar[], lastBarComplete
     status: closed ? "closed" : "open",
     entry_date: bars[j].date,
     entry: r2(entry),
-    exit_date: closed ? bars[last].date : null,
+    exit_date: planExit >= 0 ? bars[planExit].date : null,
     r_plan: rPlan,
     r_trend: rTrend,
     r_now: closed ? null : R(c[n - 1]),
@@ -218,6 +221,27 @@ export async function recentSignals(db: D1Database, limit = 20): Promise<SignalR
     `SELECT * FROM signal_log WHERE status != 'missed' ORDER BY signal_date DESC, id DESC LIMIT ?`,
   ).bind(limit).all<SignalRow>();
   return rows.results;
+}
+
+export interface SignalRecord {
+  signals: number;             // all of them, but those that never traded at their buy price
+  closed: number;              // sold by the plan, whether the 21 EMA trail still runs or not
+  wins_plan: number;
+  avg_r_plan: number | null;
+  avg_r_trend: number | null;  // of the trails that have ended
+  open: number;
+  pending: number;
+}
+
+/** The whole record, not only the signals on the page. */
+export async function signalRecord(db: D1Database): Promise<SignalRecord | null> {
+  const row = await db.prepare(
+    `SELECT COUNT(*) AS signals, COUNT(r_plan) AS closed,
+       COALESCE(SUM(r_plan > 0), 0) AS wins_plan, ROUND(AVG(r_plan), 4) AS avg_r_plan, ROUND(AVG(r_trend), 4) AS avg_r_trend,
+       COALESCE(SUM(status = 'open' AND r_plan IS NULL), 0) AS open, COALESCE(SUM(status = 'pending'), 0) AS pending
+     FROM signal_log WHERE status != 'missed'`,
+  ).first<SignalRecord>();
+  return row ?? null;
 }
 
 /** Fields that change when a signal is re-graded. */

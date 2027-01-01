@@ -1,5 +1,5 @@
 import type { Env } from "./types";
-import { nyClock } from "./market-clock";
+import { lastFinishedSession } from "./market-clock";
 import type { ScanStatus } from "./market-scan";
 
 // ── Starting the market scan from the Worker ────────────────────────────────
@@ -19,32 +19,24 @@ const WORKFLOW = "market-scan.yml";
 const DISPATCH_KEY = "market_scan:dispatch";
 /** A scan takes about 2 minutes on GitHub (plus queueing); no second start inside this. */
 const RUNNING_MS = 15 * 60 * 1000;
-/** After a scan that still ended behind (a market holiday), wait this long before another. */
+/** After a scan that still ended behind (an unplanned closing), wait this long before another for the same session. */
 const RETRY_AFTER_MS = 6 * 3600 * 1000;
 
-const isWeekday = (date: string) => {
-  const g = new Date(date + "T12:00:00Z").getUTCDay();
-  return g >= 1 && g <= 5;
-};
-const prevDay = (date: string) => new Date(Date.parse(date + "T00:00:00Z") - 864e5).toISOString().slice(0, 10);
-
-/** The latest session a scan should cover: today from 16:20 in New York, else the weekday before. */
+/** The latest session a scan should cover: today's from 16:20 in New York, else the one before. */
 export function dueSession(now = new Date()): string {
-  const ny = nyClock(now);
-  if (isWeekday(ny.date) && ny.minutes >= 16 * 60 + 20) return ny.date;
-  let d = prevDay(ny.date);
-  while (!isWeekday(d)) d = prevDay(d);
-  return d;
+  return lastFinishedSession(new Date(now.getTime() - 5 * 60_000));
 }
 
 /** True when the stored scan misses the latest closed session (and no recent scan already tried). */
 export function scanBehind(status: ScanStatus | null, now = new Date()): boolean {
   if (!status) return true;
   if (status.scan_date >= dueSession(now)) return false;
-  // On a market holiday the scan stores the session before, so it stays
-  // "behind"; one try every few hours is enough then.
-  const finished = Date.parse(status.finished_at);
-  return !(now.getTime() - finished < RETRY_AFTER_MS);
+  // When Yahoo has no bars for that session the scan stores the one before and
+  // stays "behind": one try every few hours is enough then. A session that
+  // has ended since that try gets its own.
+  const finished = new Date(status.finished_at);
+  const tried = now.getTime() - finished.getTime() < RETRY_AFTER_MS && dueSession(finished) === dueSession(now);
+  return !tried;
 }
 
 export interface DispatchResult {

@@ -2,7 +2,8 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { ScreenMeta, ScreenResult, WatchMetrics } from "./analysis";
 import { FOCUS_MIN, leadSetup } from "./analysis";
 import { NDX_MEMBERS } from "./breadth";
-import { nyClock } from "./market-clock";
+import { isSession, nyClock } from "./market-clock";
+import { MIN_RANGE } from "./screens";
 import { SP500_MEMBERS } from "./sp500";
 
 // ── Daily market scan (Watchlist v2 Phase 4; v3 since 2026-12) ──────────────
@@ -160,16 +161,19 @@ export interface StoredScanRow {
   s: ScreenRow | null;
 }
 
+/** False for a stock that hardly moves, as one being taken over (MIN_RANGE in screens.ts). */
+export const moves = (m: WatchMetrics) => (m.screen?.range_pct ?? MIN_RANGE) >= MIN_RANGE;
+
 /**
  * The scan's entry for one stock, or null: the same choice as the Trade Plan
  * card makes for a watchlist name. Its lead setup (a pullback paused by
  * market stress only when it is the only one), else a Special Focus base
  * whose pivot is within reach. Outside the S&P 500 and Nasdaq 100 (`core`
  * false) only an IPO base counts: other setups there had no edge, screen or
- * not (scan v3 study, docs/algorithm-v2-plan.md).
+ * not (scan v3 study, docs/algorithm-v2-plan.md). None for a stock that hardly moves.
  */
 export function scanCandidate(m: WatchMetrics, core = true): ScanCandidate | null {
-  if (!m.ok || m.price == null) return null;
+  if (!m.ok || m.price == null || !moves(m)) return null;
   const common = {
     symbol: m.symbol, score: m.focus_score, price: m.price, chg_1d_pct: m.chg_1d_pct,
     adr_pct: m.adr_pct, tags: m.focus_reasons,
@@ -200,12 +204,9 @@ export function sortCandidates(rows: ScanCandidate[]): ScanCandidate[] {
     (b.adr_pct ?? 0) - (a.adr_pct ?? 0) || (a.symbol < b.symbol ? -1 : 1));
 }
 
-const isWeekday = (d: Date) => d.getUTCDay() >= 1 && d.getUTCDay() <= 5;
-
 /**
- * Weekday sessions closed since `scanDate`, up to `now` in New York. Today
- * counts from 20:00, which leaves the after-close job (and its retry) time to
- * run. Market holidays count as sessions; the stale threshold allows for it.
+ * Sessions closed since `scanDate`, up to `now` in New York. Today counts from
+ * 20:00, which leaves the after-close job (and its retry) time to run.
  */
 export function sessionsSince(scanDate: string, now = new Date()): number {
   const ny = nyClock(now);
@@ -214,7 +215,7 @@ export function sessionsSince(scanDate: string, now = new Date()): number {
   if (!Number.isFinite(start) || !Number.isFinite(today)) return 0;
   let n = 0;
   for (let t = start + 864e5; t <= today; t += 864e5) {
-    if (!isWeekday(new Date(t))) continue;
+    if (!isSession(new Date(t).toISOString().slice(0, 10))) continue;
     if (t === today && ny.minutes < 20 * 60) continue;
     n++;
   }
