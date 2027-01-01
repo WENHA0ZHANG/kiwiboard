@@ -55,15 +55,19 @@
     <script>
       const kbLang = (() => {
         // v: raise it when the file changes, browsers may keep it for hours.
-        const all = { en: { name: "English", locale: "en-US" }, zh: { name: "简体中文", locale: "zh-CN", v: 1 } };
+        const all = {
+          en: { name: "English", locale: "en-US" },
+          zh: { name: "简体中文", locale: "zh-CN", v: 1 },
+          "zh-Hant": { name: "繁體中文", locale: "zh-Hant-TW", v: 1 },
+        };
         const words = Object.create(null), rules = [];
         const has = (code) => Object.keys(all).includes(code);
         const file = (code) => `/lang/${code}.js?v=${all[code].v}`;
         function wanted() {
           try { const code = localStorage.getItem("kb.lang"); if (has(code)) return code; } catch (e) {}
           for (const tag of navigator.languages || []) {
-            if (/^zh(?!.*hans).*\b(hant|tw|hk|mo)\b/i.test(tag)) break;   // reads the traditional characters
-            if (has(tag.slice(0, 2).toLowerCase())) return tag.slice(0, 2).toLowerCase();
+            const code = /^zh(?!.*hans).*\b(hant|tw|hk|mo)\b/i.test(tag) ? "zh-Hant" : tag.slice(0, 2).toLowerCase();
+            if (has(code)) return code;
           }
           return "en";
         }
@@ -1769,8 +1773,10 @@
       /* Its characters are as wide as they are high: no tighter letters, and
          words of two or three characters stay whole in narrow places. */
       :root:lang(zh) { --font: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif; }
+      :root:lang(zh-Hant) { --font: "Inter", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", system-ui, sans-serif; }
       :lang(zh) :is(.page-title, .card > h2, .panel-title, .mt-word, .rg-title, .rg-label, .fold-head) { letter-spacing: 0; }
       :lang(zh) :is(th, button, label, h1, h2, h3, summary) { word-break: keep-all; }
+      :lang(zh) :is(.footer-sources, .footer-links) a { white-space: nowrap; }
       @media (min-width: 1100px) and (max-width: 1439px) { :lang(zh) .driver-row { grid-template-columns: 42px 102px minmax(0, 1fr); } }
       @media (min-width: 346px) and (max-width: 720px) { :lang(zh) .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { font-size: clamp(10.6px, 3.24vw, 12.7px); } }
       @media (max-width: 720px) { :lang(zh) .kc-ohlc { gap: 5px; word-spacing: -1.5px; } }
@@ -2320,6 +2326,7 @@
         .wl-table-card .is-plan .wl-gap { grid-area: gap; font-size: 13.5px; }
         .wl-table-card .is-plan td.wl-gap::before { content: "vs buy "; font-size: 12px; color: var(--muted); }
         :lang(zh) .wl-table-card .is-plan td.wl-gap::before { content: "距买点 "; }
+        :lang(zh-Hant) .wl-table-card .is-plan td.wl-gap::before { content: "距買點 "; }
         .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { display: flex; grid-area: lv; justify-content: space-between; gap: 4px; font-size: clamp(10.6px, 3.33vw, 13px); color: var(--muted); white-space: nowrap; overflow: hidden; }
         .wl-table-card .wl-lv b { color: var(--text-strong); font-weight: 600; }
         .wl-table-card .is-plan tr.wl-row:hover { background: var(--surface-hover); }
@@ -3668,7 +3675,7 @@
         const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m) => _t(m));
         // "Nov 26, 4:30 PM", or "4:30 PM ET" with an empty `day`.
         const _stamp = (ms, day = { month: "short", day: "numeric" }) =>
-          new Date(ms).toLocaleString(kbLang.locale, { ...day, hour: "numeric", minute: "2-digit", ..._zone() }).replace(/([^\d\s:])(?=\d+:)/, "$1 ") + (_inNy() ? " " + _t("ET") : "");
+          new Date(ms).toLocaleString(kbLang.locale, { ...day, hour: "numeric", minute: "2-digit", ...(kbLang.h12 ? {} : { hourCycle: "h23" }), ..._zone() }).replace(/([^\d\s:])(?=\d+:)/, "$1 ") + (_inNy() ? " " + _t("ET") : "");
 
         // "US closed for Christmas, opens Mon 10:30 PM"
         function usHoursText(us = usMarket(), now = Date.now()) {
@@ -8564,7 +8571,7 @@
       function readSymbols(text) {
         const rows = text.replace(/^\uFEFF/, "").split(/[\r\n]+/).filter((l) => l.trim()).map((l) =>
           [...l.matchAll(/(?:^|[,;\t])(?:"((?:[^"]|"")*)"|([^,;\t]*))/g)].map((m) => (m[1] === undefined ? m[2] : m[1]).trim()).filter((c) => !c.startsWith("###")));
-        const col = rows.length ? rows[0].findIndex((c) => /^(symbols?|tickers?|code|代码|股票代码|代碼)$/i.test(c)) : -1;
+        const col = rows.length ? rows[0].findIndex((c) => /^(symbols?|tickers?|code|(股票)?(代码|代碼|代號))$/i.test(c)) : -1;
         const all = rows.flat().filter(Boolean), good = all.filter((c) => readSymbol(c) && !/[a-z]/.test(c));
         const cells = col >= 0 ? rows.slice(1).map((r) => r[col] || "") : good.length >= all.length * 0.8 ? all : rows.map((r) => r[0] || "");
         return [...new Set(cells.map(readSymbol).filter((s) => s && s.length <= 10))].slice(0, 500);
