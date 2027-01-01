@@ -259,9 +259,9 @@ grant all on public.chart_drawings to service_role;
 -- Added 2026-12-25. The site and the Worker also run without this section:
 -- settings then stay on the device, and buy points come from the default list.
 
--- Theme, price colors, times, start page, account size and risk, chart
--- indicators, the Futures & Crypto list. Only the browser uses this, and it
--- checks what it reads.
+-- Language, theme, price colors, times, start page, account size and risk,
+-- chart indicators, the Futures & Crypto list. The browser checks what it
+-- reads. The Worker only reads the language, for the alerts.
 create table if not exists public.user_settings (
   user_id    uuid        primary key default auth.uid() references auth.users (id) on delete cascade,
   settings   jsonb       not null default '{}'::jsonb

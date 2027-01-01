@@ -388,6 +388,11 @@ replaying this model on the stored readings
   also lists the devices that get alerts, imports and exports the watchlist,
   and deletes the account. An iPhone icon that is added again counts as a new
   device; the old one is taken off the list after 14 days.
+- **Languages.** English and Simplified Chinese (简体中文), picked in the header,
+  signed in or not, or at the top of Settings. Signed in, the choice goes with
+  the account. A first visit follows the browser's language. Alerts arrive in
+  the same language. Company names, headlines, the privacy policy and the terms
+  stay in English.
 - **When the data service is down.** Each page keeps the last answers it got,
   so it shows the last data with its time, tries again by itself and has a
   *Try again* button.
@@ -461,7 +466,11 @@ replaying this model on the stored readings
   indicator history, ECharts for the map and stock / index charts,
   [KLineChart](https://github.com/klinecharts/KLineChart) for the candles),
   the privacy policy and terms, the service worker `sw.js`, web app manifests
-  and icons.
+  and icons. The page is written in English; `lang/` has a file for each other
+  language, with its words under the English ones. To add one, copy
+  `lang/zh.js`, give it a line in `kbLang` at the top of `index.html`, and for
+  alerts add it to `cloudflare/worker/src/lib/push-lang.ts`. What a file
+  doesn't have stays English.
 * **Backend:** `cloudflare/worker/` (Cloudflare Worker + D1). Schema:
   `cloudflare/schema.sql`.
 * **Accounts and alerts:** `supabase/schema.sql`.

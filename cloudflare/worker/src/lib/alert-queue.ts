@@ -1,5 +1,6 @@
 import { adminEmails } from "./auth";
 import { pushAll, pushConfigured, type PushMessage } from "./push";
+import { inLanguage, languagesOf } from "./push-lang";
 import { requestsSoFar } from "./subrequests";
 import { sbInsert, sbRpc } from "./supabase";
 import type { Env } from "./types";
@@ -85,7 +86,7 @@ export function toMessages(alerts: QueuedAlert[]): PushMessage[] {
 /** Sends what may go out now, to at most `most` devices. Returns a log line. */
 export async function sendQueued(env: Env, most = REQUESTS): Promise<string> {
   if (env.PUSH_ENABLED !== "true" || !pushConfigured(env)) return "alerts: push disabled";
-  const room = Math.min(most, REQUESTS - requestsSoFar() - 3);   // this call, a removal, one to spare
+  const room = Math.min(most, REQUESTS - requestsSoFar() - 4);   // this call, the languages, a removal, one to spare
   if (room < 1) return "alerts: no requests left";
   let users: Array<{ user_id: string; alerts: QueuedAlert[]; devices: PushTarget[] }>;
   try {
@@ -94,7 +95,9 @@ export async function sendQueued(env: Env, most = REQUESTS): Promise<string> {
     if (missing(e)) return NOT_SET_UP;
     throw e;
   }
-  const jobs = users.flatMap((u) => toMessages(u.alerts).flatMap((message) => u.devices.map((to) => ({ to, message }))))
+  const langs = await languagesOf(env, users.map((u) => u.user_id));
+  const jobs = users.flatMap((u) => toMessages(u.alerts).map((m) => inLanguage(m, langs.get(u.user_id)))
+    .flatMap((message) => u.devices.map((to) => ({ to, message }))))
     .slice(0, REQUESTS - requestsSoFar() - 2);   // only ever shorter for one user with many devices
   if (!jobs.length) return "alerts: none waiting";
   const r = await pushAll(env, jobs);

@@ -1,4 +1,5 @@
 import type { Env } from "./types";
+import { inLanguage, languagesOf } from "./push-lang";
 import { sbDeleteSubscriptions, sbInsert, supabaseAdminConfigured } from "./supabase";
 import { isKnownPushService, sendPush, type PushTarget, type VapidKeys } from "./webpush";
 
@@ -59,11 +60,12 @@ export async function pushAll<T extends PushTarget>(
   return { reached, failed, removed: gone.size };
 }
 
-/** Sends one message to many devices at once and writes it into their users' logs. */
+/** Sends one message to many devices at once, in their users' languages, and writes it into the logs in English. */
 export async function deliver(
   env: Env, targets: AlertTarget[], message: PushMessage, kind: string,
 ): Promise<{ delivered: number; failed: number; removed: number }> {
-  const { reached, failed, removed } = await pushAll(env, targets.map((to) => ({ to, message })));
+  const langs = await languagesOf(env, targets.map((t) => t.user_id));
+  const { reached, failed, removed } = await pushAll(env, targets.map((to) => ({ to, message: inLanguage(message, langs.get(to.user_id)) })));
   const users = [...new Set(reached.map((t) => t.user_id))];
   try {
     await sbInsert(env, "notification_log", users.map((user_id) => ({

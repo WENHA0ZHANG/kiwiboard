@@ -2,9 +2,10 @@
 // Jobs: (1) make the site installable as a PWA, (2) show the last-loaded page
 // when offline, (3) display Web Push notifications.
 //
-// Deliberately conservative so it can't serve a stale dashboard:
-// only same-origin page navigations are handled, network-first. API calls
-// (workers.dev), CDN scripts and images are never intercepted or cached.
+// Deliberately conservative so it can't serve a stale dashboard: only this
+// site's pages and the files of its languages (lang/) are handled,
+// network-first. API calls (workers.dev), CDN scripts and images are never
+// intercepted or cached.
 //
 // Kill switch: if this ever misbehaves, replace this file with one whose
 // activate handler calls `self.registration.unregister()` and redeploy.
@@ -28,20 +29,22 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.mode !== "navigate") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  const isPage = req.mode === "navigate";
+  if (!isPage && !url.pathname.startsWith("/lang/")) return;
+  const key = isPage ? "/" : url.pathname;   // a language without its ?v=
 
   event.respondWith((async () => {
     try {
       const fresh = await fetch(req);
-      if (fresh.ok && url.pathname === "/") {
+      if (fresh.ok && url.pathname === key) {
         const cache = await caches.open(SHELL_CACHE);
-        await cache.put("/", fresh.clone());
+        await cache.put(key, fresh.clone());
       }
       return fresh;
     } catch {
-      return (await caches.match("/")) || Response.error();
+      return (await caches.match(key)) || Response.error();
     }
   })());
 });
