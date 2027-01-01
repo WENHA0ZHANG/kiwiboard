@@ -388,12 +388,12 @@ replaying this model on the stored readings
   also lists the devices that get alerts, imports and exports the watchlist,
   and deletes the account. An iPhone icon that is added again counts as a new
   device; the old one is taken off the list after 14 days.
-- **Languages.** English, Simplified Chinese (简体中文) and Traditional Chinese
-  (繁體中文, in the words used in Taiwan), picked in the header, signed in or not,
-  or at the top of Settings. Signed in, the choice goes with the account. A
-  first visit follows the browser's language. Alerts arrive in the same
-  language. Company names, headlines, the privacy policy and the terms stay in
-  English.
+- **Languages.** English, Simplified Chinese (简体中文), Traditional Chinese
+  (繁體中文, in the words used in Taiwan), Korean (한국어), Japanese (日本語) and
+  Spanish (Español), picked in the header, signed in or not, or at the top of
+  Settings. Signed in, the choice goes with the account. A first visit follows
+  the browser's language. Alerts arrive in the same language. Company names,
+  headlines, the privacy policy and the terms stay in English.
 - **When the data service is down.** Each page keeps the last answers it got,
   so it shows the last data with its time, tries again by itself and has a
   *Try again* button.

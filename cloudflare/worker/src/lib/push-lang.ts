@@ -74,8 +74,65 @@ const ZH_HANT: Language & { words: Record<keyof typeof ZH.words, string> } = {
   weekly: "（週）", comma: "、", more: " 和另外$1個",
 };
 
+const KO: typeof ZH_HANT = {
+  words: {
+    "Strong Buy": "적극 매수", "Buy": "매수", "Cautious Buy": "신중 매수", "Neutral": "중립", "Caution": "주의", "Risk": "위험", "Strong Risk": "고위험",
+    "Tight pullback": "좁은 눌림목", "21 EMA pullback": "21 EMA 눌림목", "IPO base": "IPO 베이스", "Base": "베이스",
+    "High Tight Flag": "높고 좁은 깃발", "Bull Flag": "상승 깃발", "Pennant": "페넌트", "Cup & Handle": "컵앤핸들", "Cup (No Handle)": "컵 (손잡이 없음)",
+    "Ascending Triangle": "상승 삼각형", "Inverse H&S": "역헤드앤숄더",
+    "Buy near the close if it holds": "버티면 마감 직전에 매수", "US close": "미국장 마감", "No setups on your list": "내 목록에 셋업 없음",
+    "Test": "테스트", "Alerts work on this device.": "이 기기에서 알림을 받을 수 있습니다.",
+    "Mon": "월요일", "Tue": "화요일", "Wed": "수요일", "Thu": "목요일", "Fri": "금요일",
+  },
+  forms: {
+    regime: "시장 국면: $1 ($2)", regimeLine: "시장 국면 $1 ($2)", up: "$1에서 상향", down: "$1에서 하향", was: "이전: $1",
+    hit: "$1: 매수 시점 도달", hits: "매수 시점 도달 $1개", gap: "$1: EP 갭 +$2%",
+    setup: "$1: $2, $3 돌파", setupLine: "$1, $2 돌파", stop: "손절가 $1",
+    close: "미국장 마감: S&P 500 $1", setups: "셋업: $1", earnings: "$1 실적 발표: $2",
+  },
+  weekly: " (주봉)", comma: ", ", more: " 외 $1개",
+};
+
+const JA: typeof ZH_HANT = {
+  words: {
+    "Strong Buy": "強い買い", "Buy": "買い", "Cautious Buy": "慎重な買い", "Neutral": "中立", "Caution": "注意", "Risk": "リスク", "Strong Risk": "高リスク",
+    "Tight pullback": "小幅押し目", "21 EMA pullback": "21 EMA 押し目", "IPO base": "IPO ベース", "Base": "ベース",
+    "High Tight Flag": "ハイタイトフラッグ", "Bull Flag": "上昇フラッグ", "Pennant": "ペナント", "Cup & Handle": "カップ＆ハンドル", "Cup (No Handle)": "カップ（取っ手なし）",
+    "Ascending Triangle": "上昇三角形", "Inverse H&S": "逆三尊",
+    "Buy near the close if it holds": "上げを保てば引け間際に買い", "US close": "米国市場の引け", "No setups on your list": "マイリストにセットアップなし",
+    "Test": "テスト", "Alerts work on this device.": "このデバイスでアラートを受け取れます。",
+    "Mon": "月曜", "Tue": "火曜", "Wed": "水曜", "Thu": "木曜", "Fri": "金曜",
+  },
+  forms: {
+    regime: "相場局面：$1（$2）", regimeLine: "相場局面 $1（$2）", up: "「$1」から上昇", down: "「$1」から低下", was: "これまで：$1",
+    hit: "$1：買い場に到達", hits: "$1銘柄が買い場に到達", gap: "$1：EP ギャップ +$2%",
+    setup: "$1：$2、$3 を上抜け", setupLine: "$1、$2 を上抜け", stop: "損切り $1",
+    close: "米国引け：S&P 500 $1", setups: "セットアップ：$1", earnings: "$1の決算：$2",
+  },
+  weekly: "（週）", comma: "、", more: " ほか$1件",
+};
+
+const ES: typeof ZH_HANT = {
+  words: {
+    "Strong Buy": "Compra fuerte", "Buy": "Compra", "Cautious Buy": "Compra cauta", "Neutral": "Neutral", "Caution": "Cautela", "Risk": "Riesgo", "Strong Risk": "Riesgo alto",
+    "Tight pullback": "Retroceso estrecho", "21 EMA pullback": "Retroceso a EMA 21", "IPO base": "Base IPO", "Base": "Base",
+    "High Tight Flag": "Bandera alta y estrecha", "Bull Flag": "Bandera alcista", "Pennant": "Banderín", "Cup & Handle": "Taza con asa", "Cup (No Handle)": "Taza (sin asa)",
+    "Ascending Triangle": "Triángulo ascendente", "Inverse H&S": "HCH invertido",
+    "Buy near the close if it holds": "Si aguanta, compra cerca del cierre", "US close": "Cierre de EE. UU.", "No setups on your list": "Sin setups en tu lista",
+    "Test": "Prueba", "Alerts work on this device.": "Las alertas funcionan en este dispositivo.",
+    "Mon": "lunes", "Tue": "martes", "Wed": "miércoles", "Thu": "jueves", "Fri": "viernes",
+  },
+  forms: {
+    regime: "Régimen: $1 ($2)", regimeLine: "Régimen $1 ($2)", up: "Sube desde $1", down: "Baja desde $1", was: "Antes: $1",
+    hit: "$1: en punto de compra", hits: "$1 puntos de compra alcanzados", gap: "$1: gap EP +$2%",
+    setup: "$1: $2, sobre $3", setupLine: "$1, sobre $2", stop: "stop $1",
+    close: "Cierre EE. UU.: S&P 500 $1", setups: "Setups: $1", earnings: "Resultados del $1: $2",
+  },
+  weekly: " (S)", comma: ", ", more: " y $1 más",
+};
+
 // The codes are those of kbLang in cloudflare/pages/index.html.
-const LANGUAGES: Record<string, Language> = { zh: ZH, "zh-Hant": ZH_HANT };
+const LANGUAGES: Record<string, Language> = { zh: ZH, "zh-Hant": ZH_HANT, ko: KO, ja: JA, es: ES };
 
 function translate({ words, forms, weekly, comma, more }: Language, text: string): string {
   const word = (part: string) => (Object.hasOwn(words, part) ? words[part] : undefined);

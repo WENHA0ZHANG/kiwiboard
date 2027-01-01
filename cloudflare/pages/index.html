@@ -59,6 +59,9 @@
           en: { name: "English", locale: "en-US" },
           zh: { name: "简体中文", locale: "zh-CN", v: 1 },
           "zh-Hant": { name: "繁體中文", locale: "zh-Hant-TW", v: 1 },
+          ko: { name: "한국어", locale: "ko-KR", v: 1 },
+          ja: { name: "日本語", locale: "ja-JP", v: 1 },
+          es: { name: "Español", locale: "es", v: 1 },
         };
         const words = Object.create(null), rules = [];
         const has = (code) => Object.keys(all).includes(code);
@@ -66,7 +69,7 @@
         function wanted() {
           try { const code = localStorage.getItem("kb.lang"); if (has(code)) return code; } catch (e) {}
           for (const tag of navigator.languages || []) {
-            const code = /^zh(?!.*hans).*\b(hant|tw|hk|mo)\b/i.test(tag) ? "zh-Hant" : tag.slice(0, 2).toLowerCase();
+            const code = /^zh(?!.*hans).*\b(hant|tw|hk|mo)\b/i.test(tag) ? "zh-Hant" : tag.split("-")[0].toLowerCase();
             if (has(code)) return code;
           }
           return "en";
@@ -113,10 +116,10 @@
       const _fill = (text, values) => (values ? text.replace(/\{(\w+)\}/g, (all, name) => (name in values ? values[name] : all)) : text);
       // _t("Show {n} more", { n: 3 }): a text of the page. "Day|period" is
       // "Day" where the word means a chart's period, for languages that have
-      // another word for that.
+      // another word for that; the others say "Day" there as well.
       function _t(text, values) {
-        const to = kbLang.words[text];
-        return _fill(to === undefined ? text.replace(/\|[a-z]+$/, "") : to, values);
+        const plain = text.replace(/\|[a-z]+$/, "");
+        return _fill(kbLang.words[text] ?? kbLang.words[plain] ?? plain, values);
       }
       // A text that comes with the data, such as the name of a setup.
       function _tx(text) {
@@ -493,6 +496,7 @@
       }
       .page-sub { margin: 10px 0 0; font-size: 19px; line-height: 1.4; color: var(--muted); }
       .page-meta { padding-bottom: 5px; font-size: 15px; line-height: 1.55; color: var(--muted); text-align: right; white-space: nowrap; }
+      @media (min-width: 721px) { .page-meta { margin-left: auto; } }
       .page-meta a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border-strong); }
       .page-meta a:hover { color: var(--text-strong); border-bottom-color: var(--text-strong); }
 
@@ -834,6 +838,7 @@
       .driver-row .reason { font-size: 14px; line-height: 1.45; color: var(--muted); }
       /* History (Signals): every cell on one line; narrow screens scroll. */
       .hist-table :is(th, td) { white-space: nowrap; }
+      @media (max-width: 1099px) { .table-scroll:has(> .hist-table) { overflow-x: auto; } }
       @media (min-width: 1100px) and (max-width: 1279px) {
         .hist-table :is(th, td) { padding-left: 9px; padding-right: 9px; font-size: 13px; }
       }
@@ -1368,6 +1373,7 @@
       .tp-row .tp-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .tp-row .tp-sym { font-size: 15px; font-weight: 700; color: var(--text-strong); }
       .tp-row .tp-setup { margin-left: 8px; font-size: 13px; color: var(--muted); }
+      :lang(es) .tp-row .tp-setup { margin-left: 6px; font-size: 12.25px; }
       .tp-row .tp-levels {
         grid-column: 1 / -1; display: flex; gap: 14px; font-size: 13px; color: var(--muted);
         white-space: nowrap; overflow: hidden;
@@ -1515,7 +1521,6 @@
       /* Regime algorithm: stress inputs under the two columns. */
       .regime-method .rm-span { grid-column: 1 / -1; }
       .regime-method .rm-note { margin: 14px 0 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
-      .regime-method .rm-stress-table td:nth-child(3) { white-space: nowrap; }
       .wl-pattern-pill {
         display: inline-block; padding: 3px 8px; border-radius: 4px;
         font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
@@ -1769,20 +1774,40 @@
          the page from shifting where scrollbars take up room. */
       html:has(dialog[open]) { overflow: hidden; overscroll-behavior: none; scrollbar-gutter: stable; }
 
-      /* ═══════════════════ Chinese ═══════════════════ */
-      /* Its characters are as wide as they are high: no tighter letters, and
-         words of two or three characters stay whole in narrow places. */
+      /* ═══════════════════ Other languages ═══════════════════ */
+      /* Chinese, Japanese and Korean characters are as wide as they are high:
+         no tighter letters, and words stay whole in narrow places. Korean has
+         spaces between its words, so it never breaks inside one. */
       :root:lang(zh) { --font: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif; }
       :root:lang(zh-Hant) { --font: "Inter", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", system-ui, sans-serif; }
-      :lang(zh) :is(.page-title, .card > h2, .panel-title, .mt-word, .rg-title, .rg-label, .fold-head) { letter-spacing: 0; }
-      :lang(zh) :is(th, button, label, h1, h2, h3, summary) { word-break: keep-all; }
-      :lang(zh) :is(.footer-sources, .footer-links) a { white-space: nowrap; }
+      :root:lang(ko) { --font: "Inter", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif; word-break: keep-all; }
+      :root:lang(ja) { --font: "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif; }
+      :is(:lang(zh), :lang(ja), :lang(ko)) :is(.page-title, .card > h2, .panel-title, .mt-word, .rg-title, .rg-label, .fold-head) { letter-spacing: 0; }
+      :is(:lang(zh), :lang(ja)) :is(th, button, label, h1, h2, h3, summary) { word-break: keep-all; }
+      :root:not(:lang(en)) :is(.footer-sources, .footer-links) a { white-space: nowrap; }
+      /* Longer tab names: closer together, so the date beside them keeps its room. */
+      @media (min-width: 1100px) { :is(:lang(ja), :lang(es)) .tabs { gap: 26px; } }
+      @media (min-width: 1100px) and (max-width: 1279px) { :is(:lang(ja), :lang(es)) .tabs { gap: 18px; } }
+      @media (min-width: 1025px) and (max-width: 1239px) { :lang(es) .wl-scan-card .ms-count, :is(:lang(ja), :lang(es)) .wl-plan-banner .pb-cell .pb-risk { display: none; } }
+      @media (max-width: 374px) { :lang(ja) .auth-signin { padding: 0 7px; font-size: 13px; } :lang(ja) :is(.indicator-chart-controls, .index-detail-controls) button { padding-inline: 4px; font-size: 14px; } :lang(ja) .index-detail-controls button { flex-basis: auto; padding-inline: 1px; font-size: 13.4px; } }
+      @media (max-width: 380px) { :is(:lang(ja), :lang(es)) .footer-copy { font-size: 12.3px; } }
+      @media (max-width: 430px) { :is(:lang(ja), :lang(es)) .st-foot { gap: 4px 14px; font-size: clamp(11.4px, 3.2vw, 12.6px); } }
+      @media (min-width: 1100px) and (max-width: 1279px) { :root:not(:lang(en)) .trend-card .panel-sub { font-size: 13px; } :root:not(:lang(en)) .trend-card .indicator-chart-controls button { padding-inline: 7px; } }
+      @media (min-width: 1280px) and (max-width: 1439px) { :is(:lang(ko), :lang(ja), :lang(es)) .hist-table :is(th, td) { padding-inline: 13px; } }
+      :is(:lang(ja), :lang(es)) .wl-glossary { columns: 400px; }
+      @media (min-width: 1280px) and (max-width: 1439px) { :lang(ja) .wl-table-card table:not(.is-readonly) :is(td, th):not(:first-child, :last-child, .wl-gap) { padding-inline: 5px; } }
+      @media (min-width: 1280px) and (max-width: 1439px) { :lang(ja) .assets-card :is(th, td):not(:first-child, :last-child) { padding-inline: 6px; } }
+      @media (min-width: 1440px) { :lang(es) .wl-table-card table.is-plan :is(td, th):not(:first-child, :last-child, .wl-from) { padding-inline: 4px; } }
       @media (min-width: 1100px) and (max-width: 1439px) { :lang(zh) .driver-row { grid-template-columns: 42px 102px minmax(0, 1fr); } }
-      @media (min-width: 346px) and (max-width: 720px) { :lang(zh) .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { font-size: clamp(10.6px, 3.24vw, 12.7px); } }
+      @media (min-width: 346px) and (max-width: 720px) {
+        :is(:lang(zh), :lang(ko)) .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { font-size: clamp(10.6px, 3.24vw, 12.7px); }
+        :is(:lang(ja), :lang(es)) .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { font-size: clamp(10.4px, 3.05vw, 12.7px); }
+      }
       @media (max-width: 720px) { :lang(zh) .kc-ohlc { gap: 5px; word-spacing: -1.5px; } }
       @media (max-width: 720px) {
-        :lang(zh) .regime-method .rm-weights-table :is(th, td):first-child { width: 46px; padding-inline: 4px; }
-        :lang(zh) .regime-method .rm-weights-table :is(th, td):nth-child(n+2) { padding-left: 14px; }
+        :is(:lang(zh), :lang(es)) .regime-method .rm-weights-table :is(th, td):first-child { width: 46px; padding-inline: 4px; }
+        :is(:lang(zh), :lang(es)) .regime-method .rm-weights-table :is(th, td):nth-child(n+2) { padding-left: 14px; }
+        :lang(es) .regime-method .rm-weights-table :is(th, td):last-child { padding-right: 4px; }
       }
 
       /* ═══════════════════ Settings ═══════════════════ */
@@ -2327,6 +2352,9 @@
         .wl-table-card .is-plan td.wl-gap::before { content: "vs buy "; font-size: 12px; color: var(--muted); }
         :lang(zh) .wl-table-card .is-plan td.wl-gap::before { content: "距买点 "; }
         :lang(zh-Hant) .wl-table-card .is-plan td.wl-gap::before { content: "距買點 "; }
+        :lang(ko) .wl-table-card .is-plan td.wl-gap::before { content: "매수가 대비 "; }
+        :lang(ja) .wl-table-card .is-plan td.wl-gap::before { content: "買値比 "; }
+        :lang(es) .wl-table-card .is-plan td.wl-gap::before { content: "vs. compra "; }
         .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { display: flex; grid-area: lv; justify-content: space-between; gap: 4px; font-size: clamp(10.6px, 3.33vw, 13px); color: var(--muted); white-space: nowrap; overflow: hidden; }
         .wl-table-card .wl-lv b { color: var(--text-strong); font-weight: 600; }
         .wl-table-card .is-plan tr.wl-row:hover { background: var(--surface-hover); }
@@ -2337,6 +2365,11 @@
           .wl-table-card .is-plan tr.wl-row { column-gap: 8px; }
           .wl-table-card .is-plan tr.wl-row :is(.wl-from, .wl-gap, .wl-price) { font-size: 12.5px; }
           .wl-table-card .is-plan td.wl-gap::before { font-size: 11px; }
+        }
+        @media (min-width: 375px) and (max-width: 402px) {
+          :is(:lang(ko), :lang(ja), :lang(es)) .wl-table-card .is-plan tr.wl-row { column-gap: 8px; }
+          :is(:lang(ko), :lang(ja), :lang(es)) .wl-table-card .is-plan tr.wl-row :is(.wl-from, .wl-gap, .wl-price) { font-size: 12.5px; }
+          :is(:lang(ko), :lang(ja), :lang(es)) .wl-table-card .is-plan td.wl-gap::before { font-size: 11px; }
         }
         @media (max-width: 345px) { .wl-table-card .is-plan tr.wl-row td.wl-lv:nth-child(n) { flex-wrap: wrap; justify-content: flex-start; gap: 1px 14px; font-size: 12px; } }
         /* Market Scan: a two-line row per stock (like Key Indicators), the
@@ -2461,11 +2494,23 @@
         .tp-acct { padding: 14px 16px 16px; }
         .tp-empty { padding: 2px 16px 14px; }
         /* Signal Record: date, symbol, setup and result. */
-        .sr-summary { padding: 0 16px 10px; gap: 10px; font-size: 13.5px; }
+        .sr-summary { flex-wrap: wrap; padding: 0 16px 10px; gap: 2px 10px; font-size: 13.5px; }
         .sr-table :is(th, td) { padding: 9px 6px; font-size: 13.5px; }
         .sr-table :is(th, td):first-child { padding-left: 16px; }
         .sr-table :is(th, td):last-child { padding-right: 16px; }
-        .sr-table .sr-more { display: none; }
+        :is(.sr-table, .sr-summary) .sr-more { display: none; }
+        :lang(es) .sr-summary { gap: 2px 8px; font-size: 13px; }
+        @media (max-width: 374px) { :lang(es) .sr-summary { gap: 2px 6px; font-size: 12.5px; } }
+        @media (max-width: 380px) {
+          :is(:lang(ko), :lang(ja), :lang(es)) .sr-table :is(th, td) { font-size: 13px; }
+          :root:not(:lang(en)) .sr-table :is(th, td):not(:first-child) { padding-left: 4px; }
+          :root:not(:lang(en)) .sr-table :is(th, td):not(:last-child) { padding-right: 4px; }
+        }
+        @media (max-width: 374px) {
+          .regime-method .rm-weights-table:not(.rm-stress-table) :is(th, td):first-child { width: 46px; padding-inline: 4px; }
+          .regime-method .rm-weights-table:not(.rm-stress-table) :is(th, td):nth-child(n+2) { padding-left: 14px; }
+          .regime-method .rm-weights-table:not(.rm-stress-table) :is(th, td):last-child { padding-right: 4px; }
+        }
         /* Regime algorithm stress inputs: weight + name; tap for the rule. */
         .regime-method .rm-stress-table thead { display: none; }
         .regime-method .rm-stress-table, .regime-method .rm-stress-table tbody { display: block; }
@@ -2478,7 +2523,7 @@
         .regime-method .rm-stress-table tr td { padding: 0; border: 0; }
         .regime-method .rm-stress-table td:first-child { grid-area: w; width: auto; }
         .regime-method .rm-stress-table td:nth-child(2) { grid-area: name; padding-left: 0; }
-        .regime-method .rm-stress-table td:nth-child(3) { grid-area: rule; padding-left: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+        .regime-method .rm-stress-table td:nth-child(3) { grid-area: rule; padding-left: 0; font-size: 13px; line-height: 1.5; }
         .regime-method .rm-stress-table tr:not(.open) td:nth-child(3) { display: none; }
         .regime-method .rm-stress-table tr.open .sg-chev { transform: rotate(180deg); }
         /* Periods on one row; two fingers do the zoom. */
@@ -2565,6 +2610,10 @@
         .inbox .st-head { padding-left: 18px; }
         .nc-kinds { padding: 12px 18px; }
         .nc-kinds button { height: 32px; }
+        :lang(es) .nc-kinds .st-seg button { padding: 0 6px; }
+        :lang(ja) .tab-btn { font-size: 10px; letter-spacing: 0; }
+        @media (max-width: 374px) { :lang(es) .rg-title { font-size: 17px; } :lang(es) .wl-scan-card > h2 { font-size: 16px; } :lang(es) .st-btn { padding: 0 8px; } }
+        @media (max-width: 374px) { :lang(es) #earn-body :is(th, td):not(:first-child) { padding-left: 4px; } :lang(es) #earn-body :is(th, td):not(:last-child) { padding-right: 4px; } }
         .nc-list h3 { padding: 14px 18px 3px; }
         .nc-row { padding: 11px 18px; }
         .nc-row.is-new::before { left: 6px; top: 19px; }
@@ -3679,7 +3728,10 @@
 
         // "US closed for Christmas, opens Mon 10:30 PM"
         function usHoursText(us = usMarket(), now = Date.now()) {
-          const at = (ms, weekday) => _stamp(ms, weekday ? { weekday: "short" } : {});
+          // "목요일 23:30": Korean and Japanese would put it in brackets, or last.
+          const at = (ms, weekday) => (weekday && !/^(en|zh)/.test(kbLang.now)
+            ? `${new Date(ms).toLocaleDateString(kbLang.locale, { weekday: "long", ..._zone() })} ${_stamp(ms, {})}`
+            : _stamp(ms, weekday ? { weekday: "short" } : {}));
           if (us.state === "open") return _t(us.early ? "US open, closes early at {time}" : "US open, closes {time}", { time: at(us.closes) });
           const when = { time: at(us.opens, _dayAt(us.opens) !== _dayAt(now)), holiday: _tx(us.holiday) };
           return us.state === "pre" ? _t("US pre-market, opens {time}", when) : us.state === "after" ? _t("US after hours, opens {time}", when)
@@ -6395,7 +6447,7 @@
           if (MS_SETUP[c.setup]) return _tx(MS_SETUP[c.setup]);
           let s = String(c.label || "Base").replace(/ breakout$/, "");
           for (const [k, v] of MS_BASE) s = s.replace(k, v);
-          return _tx(s);
+          return kbLang.words[s + "|short"] || _tx(s);
         }
         // Yahoo's industry names join a group and a kind with a dash
         // ("Software—Infrastructure"); show them as plain names ("Infrastructure
@@ -6673,7 +6725,7 @@
               <td class="wl-p wl-tp2">${_wlLevel(m.tp2)}</td>
               <td class="wl-p wl-gap${late ? " wl-late" : there ? " up" : ""}" title="${how}">${_wlFmtPct(gap)}</td>
               <td class="wl-p wl-from" title="${_escHtml(about)}">${_escHtml(_msSetup({ label: m.plan_label }))}</td>
-              <td class="wl-lv">${[[_t("Buy"), m.entry], [_t("Stop"), m.stop], [_t("TP1"), m.tp1], [_t("TP2"), m.tp2]].map(([name, v]) => `<span>${name} <b>${_wlLevel(v)}</b></span>`).join("")}</td>`;
+              <td class="wl-lv">${[[_t("Buy"), m.entry], [_t("Stop|short"), m.stop], [_t("TP1|short"), m.tp1], [_t("TP2|short"), m.tp2]].map(([name, v]) => `<span>${name} <b>${_wlLevel(v)}</b></span>`).join("")}</td>`;
         }
 
         function renderWatchlistTable() {
@@ -8571,7 +8623,7 @@
       function readSymbols(text) {
         const rows = text.replace(/^\uFEFF/, "").split(/[\r\n]+/).filter((l) => l.trim()).map((l) =>
           [...l.matchAll(/(?:^|[,;\t])(?:"((?:[^"]|"")*)"|([^,;\t]*))/g)].map((m) => (m[1] === undefined ? m[2] : m[1]).trim()).filter((c) => !c.startsWith("###")));
-        const col = rows.length ? rows[0].findIndex((c) => /^(symbols?|tickers?|code|(股票)?(代码|代碼|代號))$/i.test(c)) : -1;
+        const col = rows.length ? rows[0].findIndex((c) => /^(symbols?|tickers?|code|(股票)?(代码|代碼|代號)|종목 ?(코드|번호)|티커|심볼|(銘柄|証券)?コード|ティッカー|シンボル|s[íi]mbolos?|c[óo]digo)$/i.test(c)) : -1;
         const all = rows.flat().filter(Boolean), good = all.filter((c) => readSymbol(c) && !/[a-z]/.test(c));
         const cells = col >= 0 ? rows.slice(1).map((r) => r[col] || "") : good.length >= all.length * 0.8 ? all : rows.map((r) => r[0] || "");
         return [...new Set(cells.map(readSymbol).filter((s) => s && s.length <= 10))].slice(0, 500);
