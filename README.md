@@ -484,7 +484,12 @@ replaying this model on the stored readings
   language, with its words under the English ones. To add one, copy
   `lang/zh.js`, give it a line in `kbLang` at the top of `index.html`, and for
   alerts add it to `cloudflare/worker/src/lib/push-lang.ts`. What a file
-  doesn't have stays English.
+  doesn't have stays English. `lib/` has copies of the libraries, the font and
+  the countries of the map, so the page opens where other file servers can't be
+  reached. Browsers keep them for good: a newer version comes under a new name,
+  with its address and its fingerprint (`openssl dgst -sha384 -binary FILE |
+  openssl base64 -A`) changed in `index.html`, and the old file stays for a
+  while for pages that are still open.
 * **Backend:** `cloudflare/worker/` (Cloudflare Worker + D1). Schema:
   `cloudflare/schema.sql`.
 * **Accounts and alerts:** `supabase/schema.sql`.

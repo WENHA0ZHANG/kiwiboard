@@ -19,10 +19,13 @@
         document.getElementById("meta-theme-color").setAttribute("content", t === "dark" ? "#141414" : "#ffffff");
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" />
+    <link rel="preload" href="/lib/inter-latin-21.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      @font-face {
+        font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
+        src: url("/lib/inter-latin-21.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
       :root {
         color-scheme: light;
         --bg: #ffffff; --text-strong: #171717; --text: #262626; --muted: #737373; --border: #e5e5e5;
@@ -106,7 +109,7 @@
       <ul>
         <li><a href="https://supabase.com/privacy" target="_blank" rel="noopener">Supabase</a> keeps the accounts and what is saved with them.</li>
         <li><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare</a> delivers the site and its data. The symbols you look at or import are sent there to get their names, prices and scores.</li>
-        <li><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google</a> does the sign-in and delivers the font. jsDelivr delivers the chart software.</li>
+        <li><a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google</a> does the sign-in.</li>
         <li>Alerts travel through the push service of your browser, run by Apple, Google, Mozilla or Microsoft.</li>
       </ul>
       <p>Like any website, these services see your IP address when your browser asks them for something. When you search or refresh the data yourself, the site uses your IP address to limit how often that can be done. After a refresh it is stored for up to an hour, then deleted. Your data isn't shared with anyone else.</p>

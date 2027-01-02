@@ -113,7 +113,7 @@
             for (const { addedNodes } of records) for (const node of addedNodes) { if (last) write(last); last = node; }
           });
           seen.observe(document.documentElement, { childList: true, subtree: true });
-          document.addEventListener("DOMContentLoaded", () => {
+          document.addEventListener("kb:ready", () => {
             seen.disconnect();
             const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
             while (walk.nextNode()) write(walk.currentNode);
@@ -153,11 +153,16 @@
         return text;
       }
     </script>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" />
+    <!-- The font, the libraries and the map are on this site, in lib/. What the
+         page needs from another server must never hold it up: in some places
+         that server can't be reached. -->
+    <link rel="preload" href="/lib/inter-latin-21.woff2" as="font" type="font/woff2" crossorigin />
     <style>
+      @font-face {
+        font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
+        src: url("/lib/inter-latin-21.woff2") format("woff2");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
       /* ═══════════════════ kiwiboard design tokens ═══════════════════
          ~95% neutral black/white/gray, ~5% kiwi green. Light is the
          default; <html data-theme="dark"> (set by the script above)
@@ -3571,7 +3576,7 @@
               },
             });
           }
-          document.addEventListener("DOMContentLoaded", async () => {
+          document.addEventListener("kb:ready", async () => {
             if (!window.ptAuth) return;
             await window.ptAuth.ready;
             known = true;
@@ -3602,20 +3607,25 @@
 
         // ── Libraries ─────────────────────────────────────────────────────
         // Each comes when something needs it: a chart's with the first chart
-        // it draws, so that nothing read before that waits for it. After a
-        // failure the next one to ask tries again. The last entry is its name
-        // on the page: without that it isn't loaded, whatever the browser says.
-        const CHART_JS = ["https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js", "sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG", "Chart"];
-        const ECHARTS = ["https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js", "sha384-Mx5lkUEQPM1pOJCwFtUICyX45KNojXbkWdYhkKUKsbv391mavbfoAmONbzkgYPzR", "echarts"];
+        // it draws, so that nothing read before that waits for it. One that
+        // fails is asked for once more, past a wrong copy the browser may have
+        // kept; after that the next one to ask tries again. The last entry is
+        // its name on the page: without that it isn't loaded, whatever the
+        // browser says.
+        const CHART_JS = ["/lib/chart-4.4.1.js", "sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG", "Chart"];
+        const ECHARTS = ["/lib/echarts-5.5.1.js", "sha384-Mx5lkUEQPM1pOJCwFtUICyX45KNojXbkWdYhkKUKsbv391mavbfoAmONbzkgYPzR", "echarts"];
         const _libs = new Map();   // address → its promise
         function loadLib([src, integrity, name]) {
+          const add = () => new Promise((resolve, reject) => {
+            const s = Object.assign(document.createElement("script"), { src, integrity });
+            s.onerror = () => { s.remove(); reject(new Error("could not load " + src)); };
+            s.onload = () => (window[name] ? resolve() : s.onerror());
+            document.head.appendChild(s);
+          });
           if (!_libs.has(src)) {
-            _libs.set(src, new Promise((resolve, reject) => {
-              const s = Object.assign(document.createElement("script"), { src, integrity, crossOrigin: "anonymous" });
-              s.onerror = () => { _libs.delete(src); s.remove(); reject(new Error("could not load " + src)); };
-              s.onload = () => (window[name] ? resolve() : s.onerror());
-              document.head.appendChild(s);
-            }));
+            const lib = add().catch(() => fetch(src, { cache: "reload" }).then(add));
+            lib.catch(() => _libs.delete(src));
+            _libs.set(src, lib);
           }
           return _libs.get(src);
         }
@@ -4027,7 +4037,7 @@
         }
         if (_phoneMq.addEventListener) _phoneMq.addEventListener("change", _syncFoldHeads);
         else if (_phoneMq.addListener) _phoneMq.addListener(_syncFoldHeads);
-        document.addEventListener("DOMContentLoaded", _syncFoldHeads);
+        document.addEventListener("kb:ready", _syncFoldHeads);
 
         // A price and a day's change, two decimals.
         function _num2(v) {
@@ -5286,14 +5296,8 @@
         }
 
         // ===================== World map + Index detail =====================
-        // ECharts 5.x dropped bundled maps, so we pull the world geojson from
-        // ECharts 4.9.0 (still served by every major CDN). Multiple mirrors
-        // in case any one of them rate-limits or is blocked.
-        const WORLD_MAP_JSON_URLS = [
-          "https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/json/world.json",
-          "https://fastly.jsdelivr.net/npm/echarts@4.9.0/map/json/world.json",
-          "https://unpkg.com/echarts@4.9.0/map/json/world.json",
-        ];
+        // ECharts 5.x dropped its maps, so the countries are ECharts 4.9.0's.
+        const WORLD_MAP_JSON = "/lib/world-4.9.0.json";
         let worldMapChart = null;
         let stockDetailChart = null;
         let currentStockSymbol = null;
@@ -5428,13 +5432,13 @@
         }
 
         async function _loadCountries() {
-          for (const url of WORLD_MAP_JSON_URLS) {
+          for (const cache of ["default", "reload"]) {   // once more, as a library
             try {
-              const resp = await fetch(url);
+              const resp = await fetch(WORLD_MAP_JSON, { cache });
               const json = resp.ok ? await resp.json() : null;
               if (json && Array.isArray(json.features)) return json;
             } catch (e) {
-              // try next mirror
+              // once more, or none
             }
           }
           throw new Error("no world map");
@@ -7308,7 +7312,7 @@
           }
         });
 
-        window.addEventListener("DOMContentLoaded", () => {
+        window.addEventListener("kb:ready", () => {
           initAssetSearch();
           _initSortableHeaders();
           initIndicatorRanges();
@@ -7810,7 +7814,7 @@
       const SB_URL = String(window.SUPABASE_URL || "").trim();
       const SB_KEY = String(window.SUPABASE_ANON_KEY || "").trim();
       const enabled = Boolean(SB_URL && SB_KEY);
-      const SB_JS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js", "sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK", "supabase"];
+      const SB_JS = ["/lib/supabase-2.118.0.js", "sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK", "supabase"];
       const RETURN_TAB_KEY = "pt.returnTab";
       // Direct Google sign-in. The client ID is public (it appears in every
       // Google sign-in address); the client secret stays with Supabase.
@@ -8498,7 +8502,7 @@
       window.addEventListener("pointerdown", (e) => { if (!langPop.hidden && outside(e.target)) listLangs(false); }, { capture: true, passive: true });
       langPop.parentNode.addEventListener("focusout", (e) => { if (e.relatedTarget && outside(e.relatedTarget)) listLangs(false); });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !langPop.hidden) { listLangs(false); langBtn.focus(); } });
-      window.addEventListener("DOMContentLoaded", () => {
+      window.addEventListener("kb:ready", () => {
         let at = null;
         try { at = sessionStorage.getItem(REOPEN_KEY); sessionStorage.removeItem(REOPEN_KEY); } catch (e) {}
         if (at) open(at in PAGES ? at : "");
@@ -9122,7 +9126,7 @@
         if (all) open();
       }
       window.addEventListener("hashchange", fromAddress);
-      window.addEventListener("DOMContentLoaded", fromAddress);   // after the first page has opened
+      window.addEventListener("kb:ready", fromAddress);   // after the first page has opened
     })();
     </script>
 
@@ -9199,7 +9203,7 @@
          on Watchlist and Signals, and the chart page. -->
     <script>
     (() => {
-      const LIB = ["https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js", "sha384-xkC4/84Bj5cSxBeqZuaHxfU6OGkQpaAtTHc5gwE/kJd4vt7vRtFvslHtVTEq11Zl", "klinecharts"];
+      const LIB = ["/lib/klinecharts-10.1.1.js", "sha384-xkC4/84Bj5cSxBeqZuaHxfU6OGkQpaAtTHc5gwE/kJd4vt7vRtFvslHtVTEq11Zl", "klinecharts"];
       const SYMBOL = /^[A-Z0-9^][A-Z0-9.=^-]{0,14}$/;
       const CANDLES = "candle_pane";
       const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -11787,7 +11791,8 @@
     <!-- ── PWA service worker (installable app, offline shell, Web Push) ── -->
     <script>
       if ("serviceWorker" in navigator) {
-        window.addEventListener("load", () => {
+        // Out of the way of what loads first; but something may never come.
+        new Promise((go) => { window.addEventListener("load", go); setTimeout(go, 8000); }).then(() => {
           navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("SW registration failed:", e));
           // The language's file for the first time offline; the service worker renews it.
           if (kbLang.now !== "en" && window.caches) {
@@ -11797,6 +11802,12 @@
         });
       }
     </script>
+
+    <!-- The page is all here: what waited for it starts. Our own signal and not
+         the browser's (DOMContentLoaded), which also waits for the script that
+         Cloudflare adds to count the visits: where that one's server can't be
+         reached, nothing would start for a minute or more. Last in the page. -->
+    <script>document.dispatchEvent(new Event("kb:ready", { bubbles: true }));</script>
   </body>
 </html>
 

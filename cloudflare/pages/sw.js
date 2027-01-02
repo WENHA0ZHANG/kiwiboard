@@ -4,8 +4,8 @@
 //
 // Deliberately conservative so it can't serve a stale dashboard: only this
 // site's pages and the files of its languages (lang/) are handled,
-// network-first. API calls, CDN scripts and images are never intercepted or
-// cached.
+// network-first. API calls, the libraries (lib/) and images are never
+// intercepted or cached.
 //
 // Kill switch: if this ever misbehaves, replace this file with one whose
 // activate handler calls `self.registration.unregister()` and redeploy.
