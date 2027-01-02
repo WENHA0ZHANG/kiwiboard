@@ -48,6 +48,26 @@
         if (man) man.setAttribute("href", sysDark ? "/manifest-dark.webmanifest" : "/manifest.webmanifest");
       })();
     </script>
+    <!-- What the first page needs first, asked for while the rest of this file
+         is still on its way: askApi() takes these answers. -->
+    <script>
+      // The Worker's address. For your own:
+      //   window.API_BASE = "https://poor-trader-api.YOUR_ACCOUNT.workers.dev";
+      // Leave it empty when the Worker answers at this page's own address.
+      window.API_BASE = "https://poor-trader-api.13975887019.workers.dev";
+      const kbFirst = new Map();   // address → its answer
+      (() => {
+        const first = ["/api/latest", "/api/alerts", "/api/regime"];   // every page's header
+        let market = /^(#prediction)?$/.test(location.hash);
+        try { market = market && !localStorage.getItem("kb.open"); } catch (e) {}
+        if (market) first.push("/api/market-timing", "/api/indicator-history?indicator_id=market_regime&days=365");
+        for (const path of first) {
+          const answer = fetch(window.API_BASE + path, { signal: AbortSignal.timeout && AbortSignal.timeout(30000) });
+          answer.catch(() => {});   // askApi() sees to that
+          kbFirst.set(window.API_BASE + path, answer);
+        }
+      })();
+    </script>
     <!-- Language, before first paint as well: the one picked, else the
          browser's. The page is written in English; every other language is a
          file in lang/ that has its words under the English ones. What is
@@ -133,6 +153,7 @@
         return text;
       }
     </script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" />
@@ -2874,7 +2895,7 @@
       </div>
     </header>
     <!-- The page in the address shows from the first paint; the scripts that
-         switch pages only run once the libraries are here. -->
+         switch pages only run once the whole file is here. -->
     <script>
       (function () {
         var name = location.hash.slice(1).split("/")[0], root = document.documentElement;
@@ -3456,8 +3477,6 @@
 
       <div class="footer">
         <div id="fetch-status"></div>
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 
         <!-- ── What the user has set ─────────────────────────────────────────
              On this device and, when signed in, with the account (user_settings
@@ -3581,6 +3600,30 @@
         let currentIndicatorId = "market_regime";
         let currentIndicatorName = "Market Regime";
         let currentRangeDays = 365;
+
+        // ── Libraries ─────────────────────────────────────────────────────
+        // Each comes when something needs it: a chart's with the first chart
+        // it draws, so that nothing read before that waits for it. After a
+        // failure the next one to ask tries again. The last entry is its name
+        // on the page: without that it isn't loaded, whatever the browser says.
+        const CHART_JS = ["https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js", "sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG", "Chart"];
+        const ECHARTS = ["https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js", "sha384-Mx5lkUEQPM1pOJCwFtUICyX45KNojXbkWdYhkKUKsbv391mavbfoAmONbzkgYPzR", "echarts"];
+        const _libs = new Map();   // address → its promise
+        function loadLib([src, integrity, name]) {
+          if (!_libs.has(src)) {
+            _libs.set(src, new Promise((resolve, reject) => {
+              const s = Object.assign(document.createElement("script"), { src, integrity, crossOrigin: "anonymous" });
+              s.onerror = () => { _libs.delete(src); s.remove(); reject(new Error("could not load " + src)); };
+              s.onload = () => (window[name] ? resolve() : s.onerror());
+              document.head.appendChild(s);
+            }));
+          }
+          return _libs.get(src);
+        }
+        // A chart's texts stay in the font they were drawn with, so it waits
+        // for the page's own as well, three seconds at most.
+        const _font = Promise.race([document.fonts.load("12px Inter"), new Promise((done) => setTimeout(done, 3000))]).catch(() => {});
+        const chartLib = (lib) => Promise.all([loadLib(lib), _font]);
 
         // ── Theme palette for the charts ──────────────────────────────────
         // Canvas charts can't read CSS variables, so read the active theme's
@@ -3752,7 +3795,9 @@
           const name = _apiName(path);
           let resp = null, text = "";
           try {
-            resp = await fetch(`${window.API_BASE || ""}${path}`, { signal: AbortSignal.timeout && AbortSignal.timeout(30000), ...opts });
+            const first = kbFirst.get(name);
+            kbFirst.delete(name);
+            resp = await (first || fetch(`${window.API_BASE || ""}${path}`, { signal: AbortSignal.timeout && AbortSignal.timeout(30000), ...opts }));
             if (resp.ok) text = await resp.text();
           } catch (e) { resp = null; }
           let kept = null;
@@ -3984,7 +4029,6 @@
         if (_phoneMq.addEventListener) _phoneMq.addEventListener("change", _syncFoldHeads);
         else if (_phoneMq.addListener) _phoneMq.addListener(_syncFoldHeads);
         document.addEventListener("DOMContentLoaded", _syncFoldHeads);
-        if (typeof Chart !== "undefined") Chart.defaults.font.family = _tc().font;
 
         // A price and a day's change, two decimals.
         function _num2(v) {
@@ -4582,8 +4626,12 @@
         // ---- News: a stock's chart and stories ----
         let lastStockData = null;
 
-        // The stock last picked. loadListNews() picks the first one.
-        const loadStockPane = () => currentStockSymbol ? loadStockDetail(currentStockSymbol) : undefined;   // the first one: loadListNews()
+        // The stock last picked. loadListNews() picks the first one, and
+        // meanwhile its chart's library is on its way.
+        function loadStockPane() {
+          loadLib(ECHARTS).catch(() => {});
+          return currentStockSymbol ? loadStockDetail(currentStockSymbol) : undefined;
+        }
         function _markStockRow() {
           document.querySelectorAll('[data-page="market"] [data-sym]').forEach((row) =>
             row.classList.toggle("active", row.dataset.sym === currentStockSymbol));
@@ -4715,7 +4763,7 @@
 
         function renderStockChart(series, label) {
           const el = document.getElementById("stock-detail-chart");
-          if (!el || typeof echarts === "undefined" || _drawLater("stock")) return;
+          if (!el || _drawLater("stock") || _noLibYet("stock")) return;
           const T = _tc();
           if (!stockDetailChart) {
             stockDetailChart = echarts.init(el, null, { renderer: "canvas" });
@@ -4938,14 +4986,8 @@
             return false;
           };
 
-          if (typeof Chart === "undefined") {
-            metaEl.textContent = _t("Chart library unavailable.");
-            emptyEl.style.display = "block";
-            return;
-          }
-
           try {
-            const resp = await askApi(`/api/indicator-history?indicator_id=${encodeURIComponent(indicatorId)}&days=${days}`);
+            const [resp] = await Promise.all([askApi(`/api/indicator-history?indicator_id=${encodeURIComponent(indicatorId)}&days=${days}`), chartLib(CHART_JS)]);
             const data = resp.ok ? await resp.json() : null;
             if (indicatorId !== currentIndicatorId || days !== currentRangeDays) return;   // another pick meanwhile
             if (!data) return failed();
@@ -5098,6 +5140,7 @@
               indicatorChart.destroy();
             }
 
+            Chart.defaults.font.family = T.font;
             indicatorChart = new Chart(canvas, {
               type: "line",
               plugins: [thresholdLabelPlugin, verticalLinePlugin],
@@ -5257,7 +5300,7 @@
         let currentStockSymbol = null;
         let currentStockRange = "1y";
         let indexDetailChart = null;
-        let worldMapReady = false;
+        let _worldMap = null;
         let currentDetailSymbol = null;
         let currentDetailRange = "1y";
         let lastWorldRows = [];
@@ -5321,29 +5364,31 @@
           return items.join("");
         }
 
-        async function ensureWorldMapRegistered() {
-          if (worldMapReady) return true;
-          if (typeof echarts === "undefined") return false;
+        async function _loadCountries() {
           for (const url of WORLD_MAP_JSON_URLS) {
             try {
               const resp = await fetch(url);
-              if (!resp.ok) continue;
-              const json = await resp.json();
-              if (!json || !Array.isArray(json.features)) continue;
-              echarts.registerMap("world", json);
-              worldMapReady = true;
-              return true;
+              const json = resp.ok ? await resp.json() : null;
+              if (json && Array.isArray(json.features)) return json;
             } catch (e) {
               // try next mirror
             }
           }
-          return false;
+          throw new Error("no world map");
+        }
+        // ECharts first, the chart below the map draws with it too, then the
+        // countries. False: one didn't come, and the next to ask tries again.
+        function worldMapReady() {
+          return _worldMap || (_worldMap = chartLib(ECHARTS).then(_loadCountries)
+            .then((json) => { echarts.registerMap("world", json); return true; })
+            .catch(() => { _worldMap = null; return false; }));
         }
 
         async function loadWorldIndices(force) {
           const asofEl = document.getElementById("world-asof");
           const noteEl = document.getElementById("world-data-note");
           if (asofEl) asofEl.textContent = _t("Loading...");
+          worldMapReady();   // on its way while the prices come
           try {
             const resp = await askApi(`/api/world-indices${force ? "?refresh=1" : ""}`);
             if (!resp.ok) throw new Error(String(resp.status));
@@ -5384,13 +5429,10 @@
           const el = document.getElementById("world-map");
           if (!el || _drawLater("world")) return;
           _syncIndexDetail(rows);
-          if (typeof echarts === "undefined") {
-            el.innerHTML = `<div class="empty">${_t("ECharts library unavailable.")}</div>`;
-            return;
-          }
-          const ok = await ensureWorldMapRegistered();
+          const ok = await worldMapReady();
           if (_drawLater("world")) return;   // left the page meanwhile
           if (!ok) {
+            _staleCharts.add("world");   // tried again when the page opens the next time
             el.innerHTML = `<div class="empty">${_t("Failed to load world map data.")}</div>`;
             return;
           }
@@ -5597,11 +5639,7 @@
 
         function renderIndexChart(data) {
           const el = document.getElementById("index-detail-chart");
-          if (!el || _drawLater("index")) return;
-          if (typeof echarts === "undefined") {
-            el.innerHTML = `<div class="empty">${_t("ECharts library unavailable.")}</div>`;
-            return;
-          }
+          if (!el || _drawLater("index") || _noLibYet("index")) return;
           const T = _tc();
           if (!indexDetailChart) {
             indexDetailChart = echarts.init(el, null, { renderer: "canvas" });
@@ -7094,6 +7132,15 @@
             }[name] || []),
           ];
         }
+        // News and Global draw with ECharts. The browser fetches it for them
+        // when the first page is in and there is nothing else to do.
+        let _ahead = false;
+        function _fetchAhead() {
+          const net = navigator.connection || {};
+          if (_ahead || _libs.has(ECHARTS[0]) || net.saveData || /2g/.test(net.effectiveType)) return;
+          _ahead = true;
+          (window.requestIdleCallback || setTimeout)(() => fetch(ECHARTS[0]).then((r) => r.blob()).catch(() => {}));
+        }
         function refreshPage() {
           return Promise.allSettled(_pageLoaders(currentTab).map(async (load) => {
             if (Date.now() - (_loadedAt.get(load) || 0) < FRESH_MS) return;
@@ -7101,8 +7148,9 @@
             if (await load() === false) _loadedAt.delete(load);
             _letGo();
           })).then(() => {
+            kbFirst.clear();   // what the first page had no use for
             _sayNoAnswer();
-            if (_noAnswer.size) { _notLoaded(); _letGo(); }
+            if (_noAnswer.size) { _notLoaded(); _letGo(); } else _fetchAhead();
           });
         }
 
@@ -7179,6 +7227,16 @@
           _staleCharts.add(key);
           return true;
         }
+        // A chart waits among those as well until ECharts and the font are here.
+        let _canDraw = false;
+        function _noLibYet(key) {
+          if (_canDraw) return false;
+          _staleCharts.add(key);
+          chartLib(ECHARTS).then(() => { _canDraw = true; _redrawStaleCharts(); }, () => {
+            document.getElementById(_CHARTS[key]).innerHTML = `<div class="empty">${_t("Failed to load.")}</div>`;
+          });
+          return true;
+        }
         function _redrawChart(key) {
           if (key === "indicator" && indicatorChart) {
             loadIndicatorChart();
@@ -7201,13 +7259,12 @@
         // the new colors. HTML (tables, tooltips) follows CSS by itself.
         window.addEventListener("kb:theme", () => {
           _tcCache = null;
-          if (typeof Chart !== "undefined") Chart.defaults.font.family = _tc().font;
           for (const key of Object.keys(_CHARTS)) {
             if (!_drawLater(key)) { try { _redrawChart(key); } catch (e) {} }
           }
         });
 
-        window.addEventListener("load", () => {
+        window.addEventListener("DOMContentLoaded", () => {
           initAssetSearch();
           _initSortableHeaders();
           initIndicatorRanges();
@@ -7280,11 +7337,6 @@
 
         <!-- ── Cloudflare Worker API loader ────────────────────────────────── -->
         <script>
-        // Set this to your Worker URL once deployed, e.g.:
-        //   window.API_BASE = "https://poor-trader-api.YOUR_ACCOUNT.workers.dev";
-        // Leave empty string to use the same origin (Pages + Worker on same domain via routing).
-        window.API_BASE = "https://poor-trader-api.13975887019.workers.dev";
-
         // Optional Google sign-in via Supabase (personal watchlists). While
         // these are empty the site behaves exactly as before: no login UI and
         // nothing extra is loaded. Both values are public by design: Row Level
@@ -7714,8 +7766,7 @@
       const SB_URL = String(window.SUPABASE_URL || "").trim();
       const SB_KEY = String(window.SUPABASE_ANON_KEY || "").trim();
       const enabled = Boolean(SB_URL && SB_KEY);
-      const SB_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js";
-      const SB_SRI = "sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK";
+      const SB_JS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js", "sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK", "supabase"];
       const RETURN_TAB_KEY = "pt.returnTab";
       // Direct Google sign-in. The client ID is public (it appears in every
       // Google sign-in address); the client secret stays with Supabase.
@@ -7958,20 +8009,8 @@
         if (st.isReady && typeof loadWatchlist === "function") loadWatchlist(false);
       }
 
-      function loadScript(src, integrity) {
-        return new Promise((resolve, reject) => {
-          const s = document.createElement("script");
-          s.src = src;
-          s.integrity = integrity;
-          s.crossOrigin = "anonymous";
-          s.onload = resolve;
-          s.onerror = () => reject(new Error("could not load " + src));
-          document.head.appendChild(s);
-        });
-      }
-
       async function init() {
-        await loadScript(SB_JS, SB_SRI);
+        await loadLib(SB_JS);
         st.client = window.supabase.createClient(SB_URL, SB_KEY, {
           auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
         });
@@ -8415,7 +8454,7 @@
       window.addEventListener("pointerdown", (e) => { if (!langPop.hidden && outside(e.target)) listLangs(false); }, { capture: true, passive: true });
       langPop.parentNode.addEventListener("focusout", (e) => { if (e.relatedTarget && outside(e.relatedTarget)) listLangs(false); });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !langPop.hidden) { listLangs(false); langBtn.focus(); } });
-      window.addEventListener("load", () => {
+      window.addEventListener("DOMContentLoaded", () => {
         let at = null;
         try { at = sessionStorage.getItem(REOPEN_KEY); sessionStorage.removeItem(REOPEN_KEY); } catch (e) {}
         if (at) open(at in PAGES ? at : "");
@@ -9039,7 +9078,7 @@
         if (all) open();
       }
       window.addEventListener("hashchange", fromAddress);
-      window.addEventListener("load", fromAddress);   // after the first page has opened
+      window.addEventListener("DOMContentLoaded", fromAddress);   // after the first page has opened
     })();
     </script>
 
@@ -9116,8 +9155,7 @@
          on Watchlist and Signals, and the chart page. -->
     <script>
     (() => {
-      const LIB = "https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js";
-      const LIB_SRI = "sha384-xkC4/84Bj5cSxBeqZuaHxfU6OGkQpaAtTHc5gwE/kJd4vt7vRtFvslHtVTEq11Zl";
+      const LIB = ["https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js", "sha384-xkC4/84Bj5cSxBeqZuaHxfU6OGkQpaAtTHc5gwE/kJd4vt7vRtFvslHtVTEq11Zl", "klinecharts"];
       const SYMBOL = /^[A-Z0-9^][A-Z0-9.=^-]{0,14}$/;
       const CANDLES = "candle_pane";
       const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -9126,17 +9164,6 @@
       const readJson = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
       const writeJson = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; } };
       const ico = (paths) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
-
-      let lib = null;
-      function loadLib() {
-        return lib || (lib = new Promise((resolve, reject) => {
-          const s = document.createElement("script");
-          s.src = LIB; s.integrity = LIB_SRI; s.crossOrigin = "anonymous";
-          s.onload = resolve;
-          s.onerror = () => { lib = null; s.remove(); reject(new Error("could not load " + LIB)); };
-          document.head.appendChild(s);
-        }));
-      }
 
       // ═════ Periods ═════
       // The library's name for each, a candle's length in seconds, how many
@@ -9549,7 +9576,7 @@
           if (kept && window.klinecharts) { show(kept.data); if (fresh) return true; }
           else { opts.head({ symbol: sym }); C.say(C.chart ? "" : _t("Loading…")); view.classList.add("is-loading"); }
           let data = null;
-          try { [data] = await Promise.all([fresh ? kept.data : ask(sym, tf), loadLib()]); } catch (e) { /* offline: what's on screen stays */ }
+          try { [data] = await Promise.all([fresh ? kept.data : ask(sym, tf), chartLib(LIB)]); } catch (e) { /* offline: what's on screen stays */ }
           if (my !== asked) return true;   // another stock or period was picked meanwhile
           if (!data) {
             if (!kept) { C.clear(); C.say(_t("Couldn't load the prices."), true); }

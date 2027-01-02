@@ -518,7 +518,7 @@ npx wrangler deploy    # deploy
 
 ### Pages (frontend)
 
-Point `window.API_BASE` (near the end of `cloudflare/pages/index.html`) at your
+Point `window.API_BASE` (near the top of `cloudflare/pages/index.html`) at your
 Worker, then deploy from `cloudflare/worker`:
 
 ```bash

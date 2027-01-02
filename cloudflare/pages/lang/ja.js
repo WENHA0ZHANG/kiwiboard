@@ -211,7 +211,6 @@
     "Latest {value}": "最新 {value}",
     "{n} points": "{n}件",
     "Failed to load history.": "過去のデータを読み込めませんでした。",
-    "Chart library unavailable.": "チャート機能を読み込めません。",
     "No history available.": "過去のデータがありません。",
 
     // Short names of the indicators
@@ -287,7 +286,6 @@
     "Negative": "下落",
     "as of {time}": "{time} 時点",
     "{n} of {all} not loaded": "{all}件中{n}件が未読み込み",
-    "ECharts library unavailable.": "ECharts を読み込めません。",
     "Failed to load world map data.": "世界地図を読み込めませんでした。",
     "data unavailable": "データなし",
     "close {price}": "終値 {price}",

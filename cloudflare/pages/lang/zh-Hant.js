@@ -212,7 +212,6 @@
     "Latest {value}": "最新 {value}",
     "{n} points": "{n}個資料點",
     "Failed to load history.": "歷史資料載入失敗。",
-    "Chart library unavailable.": "圖表元件無法載入。",
     "No history available.": "沒有歷史資料。",
 
     // Short names of the indicators
@@ -288,7 +287,6 @@
     "Negative": "下跌",
     "as of {time}": "截至 {time}",
     "{n} of {all} not loaded": "{all}項中有{n}項未載入",
-    "ECharts library unavailable.": "ECharts 元件無法載入。",
     "Failed to load world map data.": "世界地圖載入失敗。",
     "data unavailable": "暫無資料",
     "close {price}": "收盤 {price}",

@@ -212,7 +212,6 @@
     "Latest {value}": "최신 {value}",
     "{n} points": "데이터 {n}개",
     "Failed to load history.": "과거 데이터를 불러오지 못했습니다.",
-    "Chart library unavailable.": "차트 기능을 불러올 수 없습니다.",
     "No history available.": "과거 데이터가 없습니다.",
 
     // Short names of the indicators
@@ -288,7 +287,6 @@
     "Negative": "하락",
     "as of {time}": "{time} 기준",
     "{n} of {all} not loaded": "{all}개 중 {n}개 불러오지 못함",
-    "ECharts library unavailable.": "ECharts를 불러올 수 없습니다.",
     "Failed to load world map data.": "세계 지도를 불러오지 못했습니다.",
     "data unavailable": "데이터 없음",
     "close {price}": "종가 {price}",

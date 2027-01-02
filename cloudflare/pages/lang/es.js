@@ -214,7 +214,6 @@
     "Latest {value}": "Último {value}",
     "{n} points": "{n} datos",
     "Failed to load history.": "No se pudo cargar el historial.",
-    "Chart library unavailable.": "Los gráficos no están disponibles.",
     "No history available.": "No hay historial.",
 
     // Short names of the indicators
@@ -290,7 +289,6 @@
     "Negative": "A la baja",
     "as of {time}": "a {time}",
     "{n} of {all} not loaded": "{n} de {all} sin cargar",
-    "ECharts library unavailable.": "ECharts no está disponible.",
     "Failed to load world map data.": "No se pudo cargar el mapa mundial.",
     "data unavailable": "sin datos",
     "close {price}": "cierre {price}",
