@@ -154,7 +154,9 @@ next in your own time zone, holidays and early closes included. It shows:
   the reason under it, from where the price stands against its 8/21/50-day
   EMAs;
 - the **Market Regime** card, with the live score, its band and the buy and
-  risk points;
+  risk points. It weighs sentiment and valuation, not the trend, so it can read
+  Cautious Buy while Market Timing reads Risk-Off; the card says so when the
+  two disagree;
 - the trend chart, which opens on the regime's daily history since May 2025;
 - **Key Indicators**, which lists the regime score first, then the ten scored
   indicators and the six stress series, each with its current status (hover
@@ -204,21 +206,25 @@ Your stocks and your own chart, nothing else.
 
 ### Signals
 What to trade next, and how the earlier calls turned out. Tap a name anywhere
-on the page to chart it.
+on the page to chart it; the arrows on the chart (or the up and down keys) then
+go on through the list you tapped it in, and on a phone a link on the chart
+takes you back to your place in that list. Global and News work the same way.
 - **The chart** here is the same set of technicals for every stock: its trade
   plan with the buy price, a structural stop (the signal day's low, or the buy
   price less one ATR, at most 7–8% away) and the +2R / +3R / +5R levels, the
-  bases the scan found, EMA 8/21/50, MA 200, volume, relative strength against
-  the S&P 500, MACD and RSI. The buy price is a setup's or a base's; a stock
-  with neither gets the high of the last 20 sessions, a level to plan with
-  that scores nothing and sends no alert.
+  bases the scan found, the next earnings date, EMA 8/21/50, MA 200, volume,
+  relative strength against the S&P 500, MACD and RSI. The buy price is a
+  setup's or a base's; a stock with neither gets the high of the last 20
+  sessions, a level to plan with that scores nothing and sends no alert.
 - **Technicals**, under the chart, reads 24 daily numbers in four groups
   (trend, momentum, strength against the S&P 500, range and volume) and counts
   how many point up and how many down.
 - **Trade Plan** lists the next session's setups with the buy price, the stop
   and a share count for the risk you set: the ones on your watchlist and the
-  ones the Market Scan found (marked with a green dot). Outside the S&P 500
-  and Nasdaq 100 only IPO bases count: other setups there had no edge in the
+  ones the Market Scan found (marked with a green dot). An "E" with a date
+  marks a stock that reports earnings within three weeks, in amber within one:
+  a report can open a stock far past its stop. Outside the S&P 500 and
+  Nasdaq 100 only IPO bases count: other setups there had no edge in the
   backtest. When two or more of the regime's stress inputs fire, pullback
   setups are paused (they lost money in stressed markets).
 - **Today's Special Focus** ranks the stocks with a daily setup or a base that
@@ -267,8 +273,8 @@ its own link, such as [poortrader.com/#chart/NVDA](https://poortrader.com/#chart
 Open one from the search box in the header (press `/`, then type a ticker or a
 name), or with *Full chart* on the Watchlist, Signals, Global and News charts.
 - Candles from 5 minutes to a year each, the indicators you set up on the
-  Watchlist chart, and a logarithmic scale. The arrows step through your
-  watchlist.
+  Watchlist chart, and a logarithmic scale. The arrows step through the list
+  you came from, or your watchlist.
 - Eight drawing tools: trend line, ray, horizontal line, channel, Fibonacci
   retracement, rectangle, price range and text. Points snap to a candle's
   open, high, low or close, and a drawing stays on its dates and prices when
