@@ -63,19 +63,21 @@ CREATE TABLE IF NOT EXISTS watchlist_metrics (
 );
 
 -- ── Signal log (Watchlist v2) ────────────────────────────────────────────────
--- One row per setup or Special Focus base flagged on the default watchlist,
--- graded by the cron from daily bars (worker/src/lib/signal-log.ts). R values
+-- One row per buy point of the Trade Plan, graded from daily bars after each
+-- close (worker/src/lib/signal-log.ts says which are left out). R values
 -- are multiples of the entry-to-stop risk: r_plan uses the +3R / −1R / 30-day
 -- exit, r_trend the breakeven-at-+2R / close-below-21-EMA exit.
 -- `source` is 'list' (the default watchlist, logged and graded by the Worker)
--- or 'scan' (Special Focus names from the daily market scan, which grades its
--- own rows). It was added on 2026-11-28; on a database created before that:
+-- or 'scan' (the daily market scan, which grades its own rows). It was added
+-- on 2026-11-28, and `score` on 2027-01-01, when the scan's entries below a
+-- Special Focus score joined the log; on a database created before that:
 --   ALTER TABLE signal_log ADD COLUMN source TEXT NOT NULL DEFAULT 'list';
+--   ALTER TABLE signal_log ADD COLUMN score INTEGER;
 CREATE TABLE IF NOT EXISTS signal_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   source TEXT NOT NULL DEFAULT 'list',   -- list | scan
   symbol TEXT NOT NULL,
-  setup TEXT NOT NULL,          -- EP | TIGHT_PB | PB21 | BASE
+  setup TEXT NOT NULL,          -- EP | TIGHT_PB | PB21 | IPO | BASE
   label TEXT NOT NULL,
   signal_date TEXT NOT NULL,    -- the finished bar the setup formed on
   entry_type TEXT NOT NULL,     -- close | stop
@@ -93,6 +95,7 @@ CREATE TABLE IF NOT EXISTS signal_log (
   stress INTEGER,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  score INTEGER,                -- Special Focus points on the signal date
   UNIQUE (symbol, setup, signal_date)
 );
 CREATE INDEX IF NOT EXISTS idx_signal_log_status ON signal_log(status, symbol);

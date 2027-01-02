@@ -289,8 +289,6 @@
     "Failed to load world map data.": "世界地图加载失败。",
     "data unavailable": "暂无数据",
     "close {price}": "收盘 {price}",
-    "Day's headlines": "当天新闻",
-    "No news for this day yet.": "这一天还没有新闻。",
     "Click to view trend &amp; news": "点击查看走势和新闻",
     "World Indexes": "全球股指",
     "Index": "指数",

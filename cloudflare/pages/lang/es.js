@@ -292,8 +292,6 @@
     "Failed to load world map data.": "No se pudo cargar el mapa mundial.",
     "data unavailable": "sin datos",
     "close {price}": "cierre {price}",
-    "Day's headlines": "Noticias del día",
-    "No news for this day yet.": "Aún no hay noticias de este día.",
     "Click to view trend &amp; news": "Haz clic para ver su evolución y sus noticias",
     "World Indexes": "Índices mundiales",
     "Index": "Índice",

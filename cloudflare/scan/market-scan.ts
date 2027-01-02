@@ -11,9 +11,9 @@
 //   2. stores the industry themes and momentum breadth, each stock's market
 //      cap and shares (the Worker's screens read them for watchlist names)
 //      and the industries it looked up, in kv_store;
-//   3. logs Special Focus names (score ≥ 4) among those entries to
-//      `signal_log` with source "scan": one open signal per symbol, names on
-//      the default watchlist left to the Worker's own log;
+//   3. logs those entries to `signal_log` with source "scan" (not the
+//      pullbacks paused by market stress; names on the default watchlist are
+//      left to the Worker's own log);
 //   4. re-grades the open "scan" signals with the backtest's exits.
 //
 // esbuild bundles it from the Worker's TypeScript, so the rules exist once:
@@ -35,7 +35,7 @@
 
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { computeMetrics, FOCUS_MIN, RULES } from "../worker/src/lib/analysis";
+import { computeMetrics, RULES } from "../worker/src/lib/analysis";
 import type { WatchMetrics } from "../worker/src/lib/analysis";
 import { lastBarComplete, lastFinishedSession, nyClock } from "../worker/src/lib/market-clock";
 import {
@@ -48,7 +48,7 @@ import type {
 import { screenAt } from "../worker/src/lib/screens";
 import type { ScreenMeta } from "../worker/src/lib/screens";
 import {
-  GRADE_COLS, INSERT_SIGNAL_SQL, SIGNAL_COLS, UPDATE_SIGNAL_SQL, gradeSignal, signalChanged, signalsFromMetrics,
+  GRADE_COLS, INSERT_SIGNAL_SQL, SIGNAL_COLS, UPDATE_SIGNAL_SQL, addSignals, gradeSignal, signalChanged, signalsFromMetrics,
 } from "../worker/src/lib/signal-log";
 import type { SignalRow } from "../worker/src/lib/signal-log";
 import { fetchDailyBars } from "../worker/src/lib/yahoo";
@@ -474,29 +474,27 @@ async function main(): Promise<void> {
   const scanDate = scored.length && !scored[0].complete ? scored[0].b[scored[0].b.length - 2].date : session;
   const themes: ScanThemes = buildThemes(scanDate, themeInputs);
 
-  // 4) Grade the open scan signals, then log new Special Focus names.
-  const changed: SignalRow[] = [];
+  // 4) Grade the open scan signals, then log the entries found now.
+  const graded: SignalRow[] = [];
   for (const sig of scanActive) {
     const b = bars.get(sig.symbol);
     if (!b) continue;
     const next = gradeSignal(sig, b, lastBarComplete(b, now));
-    if (signalChanged(sig, next)) changed.push(next);
+    if (signalChanged(sig, next)) graded.push(next);
   }
-  const stillActive = new Set(active.filter((a) => {
-    const c = changed.find((x) => x.id === a.id);
-    return !c || c.status === "pending" || c.status === "open";
-  }).map((a) => a.symbol));
-  const fresh: SignalRow[] = [];
+  const found: SignalRow[] = [];
   for (const { m, b, complete, core: isCore } of scored) {
-    if (m.focus_score < FOCUS_MIN || !moves(m) || watchlist.has(m.symbol) || stillActive.has(m.symbol)) continue;
+    if (!moves(m) || watchlist.has(m.symbol)) continue;
     // Outside the S&P 500 / Nasdaq 100 only IPO bases are logged, as they are listed.
     const sigs = signalsFromMetrics(m, b, complete, "scan").filter((x) => isCore || x.setup === "IPO");
-    for (const sig of sigs.slice(0, 1)) fresh.push(gradeSignal(sig, b, complete));
+    for (const sig of sigs.slice(0, 1)) found.push(gradeSignal(sig, b, complete));
   }
-
-  // 5) Statements. A scan with poor coverage stores only the grades.
-  const stamp = new Date().toISOString();
+  // A scan with poor coverage stores only the grades.
   const store = coverage >= MIN_COVERAGE;
+  const { changed, fresh } = store ? addSignals(active, graded, found) : { changed: graded, fresh: [] };
+
+  // 5) Statements.
+  const stamp = new Date().toISOString();
   const sql: string[] = [];
   // One kv row per statement; a row over D1's limit is left out (the last one stays).
   const kv = (key: string, value: unknown): string[] => {
@@ -525,13 +523,11 @@ async function main(): Promise<void> {
     }
   }
   for (const r of changed) sql.push(bindLiterals(UPDATE_SIGNAL_SQL, [...GRADE_COLS.map((k) => r[k]), stamp, r.id ?? -1]));
-  if (store) {
-    for (const r of fresh) sql.push(bindLiterals(INSERT_SIGNAL_SQL, [...SIGNAL_COLS.map((k) => r[k] ?? null), stamp, stamp]));
-  }
+  for (const r of fresh) sql.push(bindLiterals(INSERT_SIGNAL_SQL, [...SIGNAL_COLS.map((k) => r[k] ?? null), stamp, stamp]));
   const status: ScanStatus = {
     scan_date: scanDate, finished_at: stamp, universe: universe.length, scanned: scored.length,
     failed: failed.filter((s) => universe.includes(s)).length, candidates: sorted.length,
-    logged: store ? fresh.length : 0, graded: changed.length, stress,
+    logged: fresh.length, graded: changed.length, stress,
     seconds: Math.round((Date.now() - t0) / 1000),
     leaders: screenRows.filter((r) => r.leader).length, momentum: screenRows.filter((r) => r.momentum).length,
     themes: themes.themes.length, rules: RULES,

@@ -189,7 +189,8 @@ Your stocks and your own chart, nothing else.
   gold and silver; add any crypto or futures contract by name or symbol
   ("eth", "crude oil", "ES").
 - Tap any of them for its chart, from one month to all history, with the
-  biggest moves pinned to that day's news.
+  biggest moves marked. For the US indexes each comes with a headline that
+  says what moved the market that day; tap a day for more.
 
 ### News
 - **Market Headlines**, the general market news. Stories about markets come
@@ -199,7 +200,7 @@ Your stocks and your own chart, nothing else.
 - **Earnings** for the next six weeks: the stocks on your list, or the whole
   S&P 500 and Nasdaq 100, with the date, the time of day and the EPS and
   revenue estimates.
-- Tap a stock in either list for its chart and its recent news.
+- Tap a stock in either list for its chart and the recent news about it.
 
 ### Signals
 What to trade next, and how the earlier calls turned out. Tap a name anywhere
@@ -249,13 +250,14 @@ on the page to chart it.
   a setup. Leaders and Momentum list each stock's industry, 3-month change,
   RSI, ADR and dollar volume (a higher ADR moves faster, for better and
   worse). Tap a row to chart it. If a scan is missed, it shows "Scan stale".
-- **Signal Record** logs every setup on the default watchlist and every
-  Special Focus name from the Market Scan (marked with a green dot). Each is
-  graded after the close with the backtest's two exits (+3R target, or a
+- **Signal Record** logs every buy point of the Trade Plan, from the default
+  watchlist and from the Market Scan (marked with a green dot), but not the
+  pullbacks paused by market stress, nor a stock that is already held. Each
+  is graded after the close with the backtest's two exits (+3R target, or a
   21 EMA trail), so it is a live record with no survivorship bias. An EP gap
   from the scan counts as bought only when a later session breaks the gap
   day's high, since the scan runs after the close. The table shows the last
-  20 signals; the numbers above it cover them all.
+  20 that were bought; the numbers above it cover them all.
 - At the bottom: a glossary, how the regime score is built, and the readings
   at every major US equity top and bottom since 2000.
 
@@ -516,6 +518,10 @@ npx wrangler dev       # local API on http://localhost:8787
 npx wrangler deploy    # deploy
 ```
 
+`routes` in `wrangler.toml` gives the Worker its address, `api.poortrader.com`
+here. Put your own domain there, or delete the line to use the `workers.dev`
+address Cloudflare gives every Worker.
+
 ### Pages (frontend)
 
 Point `window.API_BASE` (near the top of `cloudflare/pages/index.html`) at your
@@ -581,22 +587,23 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
 
 ## API
 
+At `https://api.poortrader.com`.
+
 | Endpoint | Description |
 |---|---|
 | `GET /api/latest` | Latest value per indicator with top/bottom flags: the Market Regime row first, then the ten scored indicators and the six stress series. |
 | `GET /api/alerts` | Bull/bear rule result per indicator. |
 | `GET /api/regime` | Poor2Rich score, band, per-indicator contributions and the stress inputs. |
-| `GET /api/signal-log` | The last 20 signals (default watchlist and Market Scan), graded, with their record. |
+| `GET /api/signal-log` | The last 20 signals that were bought (default watchlist and Market Scan), graded, and the record of all. |
 | `GET /api/market-scan` | The latest Market Scan: `rows` (setups with buy, stop, risk and score), `screens` (Leaders and Momentum names with industry, 3-month change, RSI, ADR and dollar volume), `themes` (industries and the momentum breadth), and `stale` once two sessions pass without a scan. |
 | `GET /api/indicator-history?indicator_id=…&days=…` | History of one indicator, the stress series, or `market_regime` (the daily score, kept since 2025-05-01). |
 | `GET /api/market-overview?symbols=AAPL,MSFT&assets=ETH-USD,CL=F` | Latest close plus 1W/1M/3M/1Y for indices, futures, crypto and stocks. |
 | `GET /api/market-news` | General market headlines, stories about markets first (Finnhub, with Yahoo Finance as a fallback). |
-| `GET /api/stock-detail?symbol=…&range=1y` | Price history plus recent news (company news for stocks; Yahoo Finance news for crypto and futures). |
+| `GET /api/stock-detail?symbol=…&range=1y` | Price history plus recent news (for stocks, company news that names the stock; for crypto and futures, Yahoo Finance's). |
 | `GET /api/world-indices` | Major world indexes with their 1D / 1W / 1M / 1Y changes and headlines. |
 | `GET /api/list-news?symbols=NVDA,AAPL` | The latest story on each stock of a list; `pending` counts the ones still being fetched. |
 | `GET /api/earnings?symbols=NVDA,AAPL` | Earnings dates of the next weeks for those stocks and the S&P 500 and Nasdaq 100 members, with the EPS and revenue estimates. |
-| `GET /api/index-history?symbol=…&range=…` | Index history with significant moves. |
-| `GET /api/index-news?symbol=…&date=…` | News for an index on one day. |
+| `GET /api/index-history?symbol=…&range=…` | Index history with its significant moves; for the US indexes, up to three headlines on each of those days. |
 | `GET /api/market-timing` | SPY, QQQ and DIA against their 8/21/50-day EMAs. |
 | `GET /api/watchlist` | The default watchlist with scores; `?symbols=…` scores any list. |
 | `GET /api/stock-analysis?symbol=…&tf=d1y` | One stock's trade plan, metrics and detected bases, with its bars. |

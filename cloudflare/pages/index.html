@@ -54,7 +54,7 @@
       // The Worker's address. For your own:
       //   window.API_BASE = "https://poor-trader-api.YOUR_ACCOUNT.workers.dev";
       // Leave it empty when the Worker answers at this page's own address.
-      window.API_BASE = "https://poor-trader-api.13975887019.workers.dev";
+      window.API_BASE = "https://api.poortrader.com";
       const kbFirst = new Map();   // address → its answer
       (() => {
         const first = ["/api/latest", "/api/alerts", "/api/regime"];   // every page's header
@@ -1446,7 +1446,6 @@
       .sr-table tr[data-sym] { cursor: pointer; }
       .sr-table .sr-r.up { color: var(--up); font-weight: 600; }
       .sr-table .sr-r.down { color: var(--down); font-weight: 600; }
-      .sr-table .sr-r.wait { color: var(--muted); }
       /* Rows of the market scan, not of the list, in Trade Plan and Signal
          Record: a dot after the symbol, explained in the card's heading
          ("● scan"). */
@@ -5382,7 +5381,6 @@
             return { x, y, align: "left", verticalAlign: "middle" };
           };
         }
-        const indexNewsCache = new Map(); // key: `${symbol}|${date}` -> [articles]
 
         function _fmtSignedPct(v) {
           if (v === null || v === undefined) return "—";
@@ -5419,19 +5417,14 @@
             .replace(/"/g, "&quot;");
         }
 
-        function _renderHeadlinesHtml(headlines, opts = {}) {
-          if (!headlines || !headlines.length) {
-            if (opts.warnNoKey) {
-              return `<div style="margin-top:6px; color: var(--warning);">${_t("Set FINNHUB_KEY env var to enable news.")}</div>`;
-            }
-            return `<div style="margin-top:6px; color: var(--muted);">${_t("No news for this day yet.")}</div>`;
-          }
-          const items = headlines.slice(0, 3).map(a => {
+        // Up to three headlines under their label in a chart's tooltip; nothing without any.
+        function _renderHeadlinesHtml(headlines) {
+          const items = (headlines || []).slice(0, 3).map(a => {
             const title = _escHtml(_truncate(a.title || "", 110));
             const src = a.source ? ` &middot; ${_escHtml(a.source)}` : "";
             return `<div style="margin-top:6px; line-height: 1.45; word-break: break-word;">- ${title}<span style="color: var(--muted); font-size: 12px;">${src}</span></div>`;
           });
-          return items.join("");
+          return !items.length ? "" : `<div style="margin-top:8px; color:var(--muted); font-size:11px; text-transform: uppercase; letter-spacing: 0.05em;">${_t("Headlines")}</div>${items.join("")}`;
         }
 
         async function _loadCountries() {
@@ -5565,11 +5558,9 @@
                 const closeText = d.close !== null && d.close !== undefined
                   ? Number(d.close).toFixed(2) : "—";
                 const asOf = d.as_of || "";
-                const newsHtml = _renderHeadlinesHtml(d.headlines);
                 return `<div style="font-weight:700; font-size:14px; margin-bottom:2px; color:var(--text-strong);">${_escHtml(d.name)} <span style="font-weight:400; color:var(--muted);">${_escHtml(d.country || "")}</span></div>
                   <div>${chgText} &middot; ${_t("close {price}", { price: closeText })} &middot; <span style="color:var(--muted);">${_escHtml(asOf)}</span></div>
-                  <div style="margin-top:8px; color:var(--muted); font-size:11px; text-transform: uppercase; letter-spacing: 0.05em;">${_t("Day's headlines")}</div>
-                  ${newsHtml}
+                  ${_renderHeadlinesHtml(d.headlines)}
                   <div style="margin-top:8px; color:var(--brand-ink); font-size:12px;">${_t("Click to view trend &amp; news")}</div>`;
               },
             }),
@@ -5774,7 +5765,7 @@
                 const prev = idx > 0 ? closes[idx - 1] : null;
                 const chg = (prev && prev !== 0) ? ((close / prev - 1) * 100) : null;
                 const chgText = chg === null ? "" : ` <span style="color:${_chgVar(chg)}; font-weight:700;">${_fmtSignedPct(chg)}</span>`;
-                return `<div style="font-weight:700; color:var(--text-strong);">${_escHtml(date)}</div><div>${_t("close {price}", { price: Number(close).toFixed(2) })}${chgText}</div>`;
+                return `<div style="font-weight:700; color:var(--text-strong);">${_escHtml(_pointDate(dates, date))}</div><div>${_t("close {price}", { price: Number(close).toFixed(2) })}${chgText}</div>`;
               },
             }),
             grid: { left, right, top: 28, bottom: 38 },
@@ -5823,13 +5814,9 @@
                     extraCssText: `max-width: 360px; white-space: normal; word-break: break-word; box-shadow: ${T.shadow}; border-radius: 8px;`,
                     formatter: (params) => {
                       const d = params.data || {};
-                      const move = `<div style="font-weight:700; margin-bottom:2px; color:var(--text-strong);">${_escHtml(d.date)}</div>
+                      const move = `<div style="font-weight:700; margin-bottom:2px; color:var(--text-strong);">${_escHtml(_pointDate(dates, d.date))}</div>
                         <div style="color:${_chgVar(d.chg)}; font-weight:700;">${_fmtSignedPct(d.chg)}</div>`;
-                      if (!d.news) return move;
-                      const newsHtml = _renderHeadlinesHtml(d.news);
-                      return `${move}
-                        <div style="margin-top:8px; color:var(--muted); font-size:11px; text-transform: uppercase; letter-spacing: 0.05em;">${_t("Headlines")}</div>
-                        ${newsHtml}
+                      return !(d.news || []).length ? move : `${move}${_renderHeadlinesHtml(d.news)}
                         <div style="margin-top:6px; color:var(--brand-ink); font-size:12px;">${_t("Click for full list below")}</div>`;
                     },
                   }),
@@ -5842,6 +5829,16 @@
           _fadeIn(el);
         }
 
+        // A point's date. All of an index's history comes in months or quarters:
+        // then "1997-10" or "1987-09 – 1987-11", so nobody takes its change for
+        // one day's.
+        function _pointDate(dates, date) {
+          const next = dates[dates.indexOf(date) + 1];
+          if (!next || Date.parse(next) - Date.parse(date) < 20 * 864e5) return date;
+          const from = date.slice(0, 7), to = new Date(Date.parse(next) - 864e5).toISOString().slice(0, 7);
+          return from === to ? from : `${from} – ${to}`;
+        }
+
         function renderSignificantNewsList(data) {
           const el = document.getElementById("index-detail-news");
           if (!el) return;
@@ -5850,16 +5847,16 @@
             el.innerHTML = `<div class="empty">${_t("No outsized moves in the selected range.")}</div>`;
             return;
           }
-          // Newest move first.
+          // Newest move first, each with the headline that says most about it
+          // (the US indexes; the others have no news).
           const ordered = sig.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+          const dates = (data.series || []).map((p) => p.date);
           const items = ordered.map(s => {
-            const headlinesHtml = (s.news || []).slice(0, 3).map((a) => _moveStory(a)).join("");
-            const fallback = (!s.news || !s.news.length)
-              ? `<div class="news-meta">${_t("No matched headlines for this day.")}</div>`
-              : "";
+            const story = !s.news ? "" : s.news.length ? _moveStory(s.news[0])
+              : `<div class="news-meta">${_t("No matched headlines for this day.")}</div>`;
             return `<div class="news-item" data-date="${s.date}">
-              <div style="color:var(--text-strong);"><b>${_escHtml(s.date)}</b> &middot; <span style="color:${_chgVar(s.chg_pct)}; font-weight:700;">${_fmtSignedPct(s.chg_pct)}</span></div>
-              ${headlinesHtml}${fallback}
+              <div style="color:var(--text-strong);"><b>${_escHtml(_pointDate(dates, s.date))}</b> &middot; <span style="color:${_chgVar(s.chg_pct)}; font-weight:700;">${_fmtSignedPct(s.chg_pct)}</span></div>
+              ${story}
             </div>`;
           }).join("");
           el.innerHTML = `<h3>${_t("Biggest moves")}</h3>${items}`;
@@ -5871,38 +5868,17 @@
         const _moveStory = (a, cls = "") => `<div class="news-meta${cls}" title="${_escHtml(a.title)}">` +
           `<a href="${_escHtml(a.url || "#")}" target="_blank" rel="noopener">${_escHtml(a.title)}</a>${a.source ? ` <span class="nowrap">&middot; ${_escHtml(a.source)}</span>` : ""}</div>`;
 
-        async function showSignificantNews(dateStr) {
-          if (!currentDetailSymbol || !dateStr) return;
-          const cacheKey = `${currentDetailSymbol}|${dateStr}`;
-          let articles = indexNewsCache.get(cacheKey);
-          if (!articles) {
-            try {
-              const resp = await fetch(`${window.API_BASE||""}/api/index-news?symbol=${encodeURIComponent(currentDetailSymbol)}&date=${encodeURIComponent(dateStr)}&limit=8`);
-              if (resp.ok) {
-                const data = await resp.json();
-                articles = data.articles || [];
-                indexNewsCache.set(cacheKey, articles);
-              }
-            } catch (e) {
-              articles = [];
-            }
-          }
-          // Highlight the matching .news-item, expanding it with the full article list.
-          const items = document.querySelectorAll("#index-detail-news .news-item");
-          items.forEach(item => {
-            if (item.getAttribute("data-date") === dateStr) {
-              item.classList.add("is-selected");
-              if (item.classList.contains("m-extra")) _mUnfold(item.parentElement);
-              const extras = item.querySelectorAll(".news-extra");
-              extras.forEach(e => e.remove());
-              const list = (articles || []).slice(0, 8).map((a) => _moveStory(a, " news-extra")).join("");
-              if (list) {
-                item.insertAdjacentHTML("beforeend", list);
-              }
-              item.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            } else {
-              item.classList.remove("is-selected");
-            }
+        // A click on a dot of the chart marks that day in the list and adds its other headlines.
+        function showSignificantNews(date) {
+          const day = ((lastIndexHistory && lastIndexHistory.significant) || []).find((s) => s.date === date);
+          document.querySelectorAll("#index-detail-news .news-item").forEach((item) => {
+            const on = item.dataset.date === date;
+            item.classList.toggle("is-selected", on);
+            item.querySelectorAll(".news-extra").forEach((e) => e.remove());
+            if (!on) return;
+            if (item.classList.contains("m-extra")) _mUnfold(item.parentElement);
+            item.insertAdjacentHTML("beforeend", ((day && day.news) || []).slice(1).map((a) => _moveStory(a, " news-extra")).join(""));
+            item.scrollIntoView({ behavior: "smooth", block: "nearest" });
           });
         }
 
@@ -6500,7 +6476,7 @@
               // Sold by the plan is the result, even while the 21 EMA trail still runs.
               const running = r.status === "open" && r.r_now != null, done = r.r_plan != null;
               const res = done ? `<span class="sr-r${tone(r.r_plan)}">${fmtR(r.r_plan)}</span>`
-                : running ? `<span class="sr-r${tone(r.r_now)}">${stillOpen(r.r_now)}</span>` : `<span class="sr-r wait">${_t("Waiting")}</span>`;
+                : running ? `<span class="sr-r${tone(r.r_now)}">${stillOpen(r.r_now)}</span>` : "—";
               const trail = r.r_trend == null && done && running ? stillOpen(r.r_now) : orDash(r.r_trend);
               const src = r.source === "scan" ? `<span class="sr-dot" title="${_t("From the market scan")}"></span>` : "";
               const sold = r.status === "open" && !done ? _t("Holding") : day(r.exit_date);

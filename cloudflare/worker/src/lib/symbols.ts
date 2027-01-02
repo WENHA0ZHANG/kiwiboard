@@ -12,7 +12,7 @@ import { fetchDayQuotes, fetchYahooQuote } from "./yahoo";
 // It doesn't know names in Chinese, Korean or Japanese, nor codes like
 // "SPX500": those are looked up in our own table (local-names.ts).
 // Results are kept in memory per isolate: the Cache API is a no-op on
-// workers.dev.
+// workers.dev, where previews run.
 
 export type SymbolKind = "stocks" | "assets" | "all";
 

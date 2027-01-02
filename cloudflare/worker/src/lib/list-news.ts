@@ -22,7 +22,7 @@ export async function newestStories(
   later: (work: Promise<unknown>) => void,
 ): Promise<{ rows: ListStory[]; pending: number }> {
   const now = Date.now();
-  const keyOf = (symbol: string) => `story:${symbol}`;
+  const keyOf = (symbol: string) => `newest:${symbol}`;
   const stored = await readNewsCache<[StockStory] | []>(db, symbols.map(keyOf))
     .catch(() => new Map<string, { at: number; payload: [StockStory] | [] }>());
   const refresh = async (list: string[]) => {

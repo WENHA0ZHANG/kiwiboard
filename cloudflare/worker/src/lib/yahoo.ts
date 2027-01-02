@@ -1,3 +1,4 @@
+import { aboutStock } from "./stories";
 import { roomForSecondTry } from "./subrequests";
 
 // ── Asking Yahoo ─────────────────────────────────────────────────────────────
@@ -148,15 +149,17 @@ interface YahooSearchStory {
   relatedTickers?: string[];
 }
 
-async function searchYahooNews(query: string, count: number): Promise<YahooSearchStory[]> {
-  const data = await askYahoo<{ news?: YahooSearchStory[] }>(
+/** Stories for a search, and what Yahoo calls the stock searched for. */
+async function searchYahooNews(query: string, count: number): Promise<{ stories: YahooSearchStory[]; name: string }> {
+  const data = await askYahoo<{ news?: YahooSearchStory[]; quotes?: Array<{ symbol?: string; longname?: string; shortname?: string }> }>(
     "/v1/finance/search",
-    { q: query, newsCount: String(count), quotesCount: "0", enableFuzzyQuery: "false" },
+    { q: query, newsCount: String(count), quotesCount: "1", enableFuzzyQuery: "false" },
     (d) => d?.news?.length,
     { keep: 600, timeout: 8000, enough: (d) => d?.news },   // for some stocks it never has any
   );
   if (!data) throw new Error("Yahoo didn't answer");
-  return data.news ?? [];
+  const quote = data.quotes?.find((q) => q.symbol === query);
+  return { stories: data.news ?? [], name: quote?.longname || quote?.shortname || "" };
 }
 
 export interface StockStory { title: string; url: string; source: string; ts: number }
@@ -166,18 +169,18 @@ const ALPHABET = ["GOOG", "GOOGL", "GOOGN"];
 
 /**
  * The newest story about a stock, or null when Yahoo has none. Half of what a
- * ticker brings up only mentions it, so a story tagged with it first wins over
- * a newer one that lists it further down. Throws when Yahoo doesn't answer.
+ * ticker brings up only mentions it, so a story that names it in the title
+ * wins, then one tagged with it first. Throws when Yahoo doesn't answer.
  */
 export async function fetchStockStory(symbol: string): Promise<StockStory | null> {
   const tags = ALPHABET.includes(symbol) ? ALPHABET : [symbol];
-  const stories = (await searchYahooNews(symbol, 8))
+  const { stories, name } = await searchYahooNews(symbol, 8);
+  const about = aboutStock(symbol, name);
+  const [best] = stories
     .filter((n) => n.title && n.link && n.providerPublishTime && n.relatedTickers?.some((t) => tags.includes(t)))
-    .sort((a, b) => b.providerPublishTime! - a.providerPublishTime!);
-  const best = stories.find((n) => tags.includes(n.relatedTickers![0])) ?? stories[0];
-  return best
-    ? { title: best.title!.trim(), url: best.link!.trim(), source: (best.publisher ?? "").trim(), ts: best.providerPublishTime! }
-    : null;
+    .map((n) => ({ title: n.title!.trim(), url: n.link!.trim(), source: (n.publisher ?? "").trim(), ts: n.providerPublishTime!, tag: tags.includes(n.relatedTickers![0]) ? 1 : 0 }))
+    .sort((a, b) => about(b) - about(a) || b.tag - a.tag || b.ts - a.ts);
+  return best ? { title: best.title, url: best.url, source: best.source, ts: best.ts } : null;
 }
 
 /**
@@ -186,7 +189,7 @@ export async function fetchStockStory(symbol: string): Promise<StockStory | null
  */
 export async function fetchYahooNews(query: string, count = 12): Promise<YahooNewsArticle[]> {
   try {
-    const news = await searchYahooNews(query, count);
+    const { stories: news } = await searchYahooNews(query, count);
     const out: YahooNewsArticle[] = [];
     const seen = new Set<string>();
     for (const n of news) {
@@ -219,9 +222,17 @@ export async function fetchYahooChart(
   interval = "1d",
   localDates = false,
 ): Promise<YahooChartPoint[]> {
-  const result = (await askChart(symbol, { range, interval }))?.result;
-  if (!result) return [];
+  return chartPoints((await askChart(symbol, { range, interval }))?.result, interval, localDates);
+}
 
+/** A stock's daily closes, and its company's name. */
+export async function fetchNamedChart(symbol: string, range: string): Promise<{ name: string; points: YahooChartPoint[] }> {
+  const result = (await askChart(symbol, { range, interval: "1d" }))?.result;
+  return { name: result?.meta?.longName || result?.meta?.shortName || "", points: chartPoints(result, "1d", false) };
+}
+
+function chartPoints(result: YahooChartResult | undefined, interval: string, localDates: boolean): YahooChartPoint[] {
+  if (!result) return [];
   try {
     patchLastBarFromMeta(result, interval);
     const timestamps = result.timestamp ?? [];

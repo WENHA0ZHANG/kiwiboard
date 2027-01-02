@@ -3,6 +3,19 @@ main = "src/index.ts"
 compatibility_date = "2026-04-30"
 compatibility_flags = ["nodejs_compat"]
 
+# ── Address ────────────────────────────────────────────────────────────────────
+# The page asks api.poortrader.com; Cloudflare makes its DNS record and its
+# certificate. workers.dev is an address for trying things out, and blocked in
+# some countries and company networks. It stays on all the same (with routes it
+# would be switched off unless asked for): pages opened before the change use
+# it, and so do previews.
+# For your own copy put a domain of yours here, or delete `routes` and use the
+# workers.dev address. Like the crons below, a change needs
+# `wrangler triggers deploy`.
+workers_dev = true
+preview_urls = true
+routes = [{ pattern = "api.poortrader.com", custom_domain = true }]
+
 # ── D1 Database ────────────────────────────────────────────────────────────────
 # After running `wrangler d1 create poor-trader-db`, paste the returned
 # database_id here and replace the placeholder below.

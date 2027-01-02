@@ -289,8 +289,6 @@
     "Failed to load world map data.": "世界地図を読み込めませんでした。",
     "data unavailable": "データなし",
     "close {price}": "終値 {price}",
-    "Day's headlines": "当日のニュース",
-    "No news for this day yet.": "この日のニュースはまだありません。",
     "Click to view trend &amp; news": "クリックで推移とニュースを表示",
     "World Indexes": "世界の株価指数",
     "Index": "指数",

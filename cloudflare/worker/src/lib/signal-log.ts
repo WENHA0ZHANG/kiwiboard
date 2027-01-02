@@ -6,20 +6,19 @@ import { ema, r2 } from "./indicators";
 import { IPO_WINDOW } from "./setups";
 
 // ── Signal log (Watchlist v2, Phase 3) ──────────────────────────────────────
-// Every setup and Special Focus base on the default watchlist is written to
-// D1 once, then graded from the daily bars each time the cron refreshes the
-// symbol, with the same two exits as the backtest (research/backtest/
-// bt_common.py `simulate`):
+// Every entry of the Trade Plan is written to D1, then graded from the daily
+// bars with the same two exits as the backtest (research/backtest/bt_common.py
+// `simulate`):
 //   plan:  +3R target, −1R stop, out after 30 sessions
 //   trend: stop to breakeven after a close at +2R, out on a close below the
 //          21 EMA, at most 60 sessions
 // Unlike the backtest this has no survivorship bias: it is the live record.
 //
 // Two sources write here. "list": the default watchlist, logged and graded by
-// the Worker's */30 cron. "scan": Special Focus names (score ≥ 4) from the
-// daily market scan of ~520 stocks (cloudflare/scan), which logs and grades
-// its own rows after each close. A symbol has at most one pending or open
-// signal across both.
+// the Worker's */30 cron. "scan": the entries of the daily market scan
+// (cloudflare/scan), which logs and grades its own rows after each close.
+// Left out: 21 EMA pullbacks paused by market stress, which the plan shows in
+// grey, and a stock already bought that the plan hasn't sold yet.
 
 export type SignalSetup = "EP" | "TIGHT_PB" | "PB21" | "IPO" | "BASE";
 export type SignalStatus = "pending" | "missed" | "open" | "closed";
@@ -45,6 +44,7 @@ export interface SignalRow {
   r_now: number | null;        // latest close in R while open
   max_r: number | null;        // best close in R so far
   stress: number | null;
+  score: number | null;        // Special Focus points that day; null before 2027
   updated_at?: string;
 }
 
@@ -58,7 +58,7 @@ export function signalsFromMetrics(
   const out: SignalRow[] = [];
   const base = (fields: Partial<SignalRow> & Pick<SignalRow, "setup" | "label" | "signal_date" | "entry_type" | "trigger" | "stop" | "window">): SignalRow => ({
     source, symbol: m.symbol, status: "pending", entry_date: null, entry: null, exit_date: null,
-    r_plan: null, r_trend: null, r_now: null, max_r: null, stress: m.stress ?? null, ...fields,
+    r_plan: null, r_trend: null, r_now: null, max_r: null, stress: m.stress ?? null, score: m.focus_score ?? null, ...fields,
   });
   for (const x of m.setups) {
     if (x.state === "forming") continue;              // logged once its bar has closed
@@ -182,12 +182,36 @@ export function gradeSignal(sig: SignalRow, allBars: YahooBar[], lastBarComplete
   };
 }
 
+/**
+ * Adds the buy points just found, a symbol's one at most, to the signals still
+ * running (`changed`: those of them this run re-graded). A stock that is held
+ * isn't bought again before the plan has sold it. One still waiting for its
+ * price stays while the entry is the same; else it makes way for the newer
+ * one, whose price and stop the Trade Plan shows from then on. Returns the
+ * rows to update and the ones to insert.
+ */
+export function addSignals(
+  active: SignalRow[], changed: SignalRow[], found: SignalRow[],
+): { changed: SignalRow[]; fresh: SignalRow[] } {
+  const now = new Map(active.map((a) => [a.id, changed.find((c) => c.id === a.id) ?? a]));
+  const fresh: SignalRow[] = [];
+  for (const sig of found) {
+    const own = [...now.values()].filter((a) => a.symbol === sig.symbol && (a.status === "pending" || a.status === "open"));
+    const stands = (a: SignalRow) => a.signal_date >= sig.signal_date ||
+      (a.status === "open" ? a.r_plan == null : a.setup === sig.setup && a.trigger === sig.trigger && a.stop === sig.stop);
+    if (own.some(stands)) continue;
+    for (const a of own) if (a.status === "pending") now.set(a.id, { ...a, status: "missed" });
+    fresh.push(sig);
+  }
+  return { changed: active.map((a) => now.get(a.id)!).filter((a, i) => signalChanged(active[i], a)), fresh };
+}
+
 // ── D1 ───────────────────────────────────────────────────────────────────────
 
 // Shared with the market scan, which writes the same rows through D1's HTTP API.
 export const SIGNAL_COLS = [
   "source", "symbol", "setup", "label", "signal_date", "entry_type", "trigger", "stop", "window", "status",
-  "entry_date", "entry", "exit_date", "r_plan", "r_trend", "r_now", "max_r", "stress",
+  "entry_date", "entry", "exit_date", "r_plan", "r_trend", "r_now", "max_r", "stress", "score",
 ] as const;
 /** The fields a re-grade changes. */
 export const GRADE_COLS = ["status", "entry_date", "entry", "exit_date", "r_plan", "r_trend", "r_now", "max_r"] as const;
@@ -196,7 +220,7 @@ export const INSERT_SIGNAL_SQL =
 export const UPDATE_SIGNAL_SQL =
   `UPDATE signal_log SET ${GRADE_COLS.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`;
 
-/** Signals still waiting for a trigger or in a trade, from both sources (a few dozen rows). */
+/** Signals still waiting for a trigger or in a trade, from both sources (about a hundred rows). */
 export async function getActiveSignals(db: D1Database): Promise<SignalRow[]> {
   const rows = await db.prepare(
     `SELECT * FROM signal_log WHERE status IN ('pending','open')`,
@@ -216,15 +240,16 @@ export async function updateSignals(db: D1Database, rows: SignalRow[]): Promise<
   await db.batch(rows.map((r) => db.prepare(UPDATE_SIGNAL_SQL).bind(...GRADE_COLS.map((k) => r[k]), now, r.id ?? -1)));
 }
 
+/** The newest signals that were bought; those still waiting for their price are in the Trade Plan. */
 export async function recentSignals(db: D1Database, limit = 20): Promise<SignalRow[]> {
   const rows = await db.prepare(
-    `SELECT * FROM signal_log WHERE status != 'missed' ORDER BY signal_date DESC, id DESC LIMIT ?`,
+    `SELECT * FROM signal_log WHERE status IN ('open', 'closed') ORDER BY signal_date DESC, id DESC LIMIT ?`,
   ).bind(limit).all<SignalRow>();
   return rows.results;
 }
 
 export interface SignalRecord {
-  signals: number;             // all of them, but those that never traded at their buy price
+  signals: number;             // all that were bought
   closed: number;              // sold by the plan, whether the 21 EMA trail still runs or not
   wins_plan: number;
   avg_r_plan: number | null;
@@ -236,10 +261,10 @@ export interface SignalRecord {
 /** The whole record, not only the signals on the page. */
 export async function signalRecord(db: D1Database): Promise<SignalRecord | null> {
   const row = await db.prepare(
-    `SELECT COUNT(*) AS signals, COUNT(r_plan) AS closed,
+    `SELECT COALESCE(SUM(status IN ('open', 'closed')), 0) AS signals, COUNT(r_plan) AS closed,
        COALESCE(SUM(r_plan > 0), 0) AS wins_plan, ROUND(AVG(r_plan), 4) AS avg_r_plan, ROUND(AVG(r_trend), 4) AS avg_r_trend,
        COALESCE(SUM(status = 'open' AND r_plan IS NULL), 0) AS open, COALESCE(SUM(status = 'pending'), 0) AS pending
-     FROM signal_log WHERE status != 'missed'`,
+     FROM signal_log`,
   ).first<SignalRecord>();
   return row ?? null;
 }

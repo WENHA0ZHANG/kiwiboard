@@ -38,22 +38,16 @@ function normalizeArticle(raw: FinnhubRawArticle): NormArticle | null {
   };
 }
 
-function normalizeArticles(raw: FinnhubRawArticle[], limit = 8): NormArticle[] {
-  const out: NormArticle[] = [];
-  for (const r of raw) {
-    if (out.length >= limit) break;
-    const a = normalizeArticle(r);
-    if (a) out.push(a);
-  }
-  return out;
-}
+const normalizeArticles = (raw: FinnhubRawArticle[]): NormArticle[] =>
+  raw.map(normalizeArticle).filter((a): a is NormArticle => a !== null);
 
+/** A stock's stories between two days, newest first (Finnhub sends 250 at most); null when it doesn't answer. */
 export async function fetchCompanyNews(
   symbol: string,
   from: string,
   to: string,
   finnhubKey: string,
-): Promise<NormArticle[]> {
+): Promise<NormArticle[] | null> {
   const url = new URL("https://finnhub.io/api/v1/company-news");
   url.searchParams.set("symbol", symbol);
   url.searchParams.set("from", from);
@@ -65,11 +59,11 @@ export async function fetchCompanyNews(
       headers: { "User-Agent": "Mozilla/5.0" },
       signal: AbortSignal.timeout(8000),
     });
-    if (!resp.ok) return [];
+    if (!resp.ok) return null;
     const data = await resp.json() as FinnhubRawArticle[];
-    return Array.isArray(data) ? normalizeArticles(data) : [];
+    return Array.isArray(data) ? normalizeArticles(data) : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -117,7 +111,7 @@ export async function fetchGeneralNews(
     });
     if (!resp.ok) return [];
     const data = await resp.json() as FinnhubRawArticle[];
-    return Array.isArray(data) ? marketStories(normalizeArticles(data, data.length), limit) : [];
+    return Array.isArray(data) ? marketStories(normalizeArticles(data), limit) : [];
   } catch {
     return [];
   }

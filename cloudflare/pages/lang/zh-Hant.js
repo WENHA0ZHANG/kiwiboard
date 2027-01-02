@@ -290,8 +290,6 @@
     "Failed to load world map data.": "世界地圖載入失敗。",
     "data unavailable": "暫無資料",
     "close {price}": "收盤 {price}",
-    "Day's headlines": "當天新聞",
-    "No news for this day yet.": "這一天還沒有新聞。",
     "Click to view trend &amp; news": "點按查看走勢和新聞",
     "World Indexes": "全球指數",
     "Index": "指數",

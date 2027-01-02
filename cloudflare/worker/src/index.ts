@@ -10,6 +10,8 @@ import {
   replacesMarketRow,
   upsertMarketOverviewRows,
   getNewsCacheEntry,
+  readNewsCache,
+  saveNewsCache,
   upsertNewsCache,
   getWatchlist,
   addWatchlistSymbol,
@@ -31,7 +33,7 @@ import { sbDeleteUser, sbSelect, supabaseAdminConfigured } from "./lib/supabase"
 import { computeSignals } from "./lib/signals";
 import { REGIME_SERIES_ID, getRegime, readRegimeSnapshot, refreshRegimeSnapshot } from "./lib/regime-store";
 import {
-  fetchChartSeries, fetchDailyBars, fetchIndexDaily, fetchIndexSessions, fetchYahooChart, fetchYahooOHLCV, fetchYahooNews, fetchYahooSpark,
+  fetchChartSeries, fetchDailyBars, fetchIndexDaily, fetchIndexSessions, fetchNamedChart, fetchYahooChart, fetchYahooOHLCV, fetchYahooNews, fetchYahooSpark,
 } from "./lib/yahoo";
 import type { IndexSessions, YahooBar, YahooChartPoint } from "./lib/yahoo";
 import { ASSET_RE, assetLabel, checkSymbols, cleanAssetName, resolveSymbol, searchSymbols, verifySymbol } from "./lib/symbols";
@@ -39,16 +41,17 @@ import type { SymbolKind, SymbolMatch } from "./lib/symbols";
 import { computeMetrics, ema } from "./lib/analysis";
 import type { WatchMetrics } from "./lib/analysis";
 import {
-  getActiveSignals, gradeSignal, insertSignals, recentSignals, signalChanged, signalRecord, signalsFromMetrics, updateSignals,
+  addSignals, getActiveSignals, gradeSignal, insertSignals, recentSignals, signalChanged, signalRecord, signalsFromMetrics, updateSignals,
 } from "./lib/signal-log";
 import type { SignalRow } from "./lib/signal-log";
 import { findBuyPoints, pushBuyPoints } from "./lib/setup-alerts";
 import type { BuyPointAlert } from "./lib/setup-alerts";
-import { lastBarComplete, nyClock } from "./lib/market-clock";
+import { isSession, lastBarComplete, nyClock } from "./lib/market-clock";
 import { getMarketScan, readScanStatus } from "./lib/market-scan";
 import { startScanIfBehind } from "./lib/scan-dispatch";
 import { fetchStooqDailyCloses, fetchStooqQuote } from "./lib/stooq";
 import { fetchCompanyNews, newsTickerForYahooSymbol } from "./lib/finnhub";
+import type { NormArticle } from "./lib/finnhub";
 import { DAILY_SOURCES, fetchAllProviders } from "./lib/fetchers";
 import { countSubrequests, requestsSoFar } from "./lib/subrequests";
 import { fetchNdxBreadth, fetchSp500Breadth } from "./lib/breadth";
@@ -56,12 +59,13 @@ import { WORLD_INDICES, getIndexMeta, mergeWorldQuotes } from "./lib/world";
 import type { WorldIndex, WorldQuote } from "./lib/world";
 import { upcomingEarnings } from "./lib/earnings";
 import { newestStories } from "./lib/list-news";
+import { storiesAbout, storiesOfDay, storiesOnMarket } from "./lib/stories";
 import { marketHeadlines } from "./lib/market-news";
 import { periodChanges } from "./lib/periods";
 
 // ── CORS helpers ─────────────────────────────────────────────────────────────
-// The SPA is served from Pages while the API lives on workers.dev, so every
-// non-simple request is preflighted. DELETE must be advertised here or the
+// The page and the API have addresses of their own, so every non-simple
+// request is preflighted. DELETE must be advertised here or the
 // browser blocks the watchlist remove button before it ever reaches us.
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -462,16 +466,10 @@ const watchlistBudget = () =>
 const WATCHLIST_MIN_AGE_OPEN_SEC = 25 * 60;
 const WATCHLIST_MIN_AGE_CLOSED_SEC = 6 * 3600;
 
-/** Mon–Fri 09:00–17:00 New York time: the session plus the first run after the close. */
+/** A trading day from 09:00 to 17:00 New York time: the session plus the first run after the close. */
 function usMarketWindowOpen(now = new Date()): boolean {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(now).map((p) => [p.type, p.value]),
-  );
-  if (parts.weekday === "Sat" || parts.weekday === "Sun") return false;
-  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
-  return minutes >= 9 * 60 && minutes < 17 * 60;
+  const ny = nyClock(now);
+  return isSession(ny.date) && ny.minutes >= 9 * 60 && ny.minutes < 17 * 60;
 }
 
 async function refreshWatchlistMetrics(
@@ -509,8 +507,8 @@ async function refreshWatchlistMetrics(
 const ORPHAN_GRADES_PER_RUN = 3;
 // The cron's default-watchlist refresh already has each symbol's daily bars,
 // so it logs new setups and re-grades the open ones from the same data: no
-// extra outbound requests. A symbol with a pending or open signal logs
-// nothing new until that one is done (one trade at a time, as tested).
+// extra outbound requests. A stock that is held logs nothing new until the
+// plan has sold it (one trade at a time, as tested).
 // Rows from the daily market scan (source "scan") are graded by the scan
 // itself after each close; here they only block a second signal.
 async function logAndGradeSignals(
@@ -538,23 +536,19 @@ async function logAndGradeSignals(
     const next = gradeSignal(sig, x.bars, x.complete);
     if (signalChanged(sig, next)) changed.push(next);
   }
-  await updateSignals(env.DB, changed);
-  const stillActive = new Set(active.filter((a) => {
-    const c = changed.find((x) => x.id === a.id);
-    return !c || c.status === "pending" || c.status === "open";
-  }).map((a) => a.symbol));
-  const fresh: SignalRow[] = [];
+  const found: SignalRow[] = [];
   for (const x of scored) {
-    if (stillActive.has(x.metrics.symbol)) continue;
     // The run after a session's close logs its setups. One rebuilt since then
     // has an estimated volume: nothing new is logged from it.
     if (x.bars[x.bars.length - (x.complete ? 1 : 2)]?.volumeEstimated) continue;
     for (const sig of signalsFromMetrics(x.metrics, x.bars, x.complete).slice(0, 1)) {
-      fresh.push(gradeSignal(sig, x.bars, x.complete));
+      found.push(gradeSignal(sig, x.bars, x.complete));
     }
   }
-  await insertSignals(env.DB, fresh);
-  return { added: fresh.length, graded: changed.length, buyPoints };
+  const record = addSignals(active, changed, found);
+  await updateSignals(env.DB, record.changed);
+  await insertSignals(env.DB, record.fresh);
+  return { added: record.fresh.length, graded: record.changed.length, buyPoints };
 }
 
 // Daily sources (FRED, the two PE pages) are fetched by the */30 cron at most
@@ -610,19 +604,53 @@ async function loadWorldCloses(env: Env, ctx: ExecutionContext): Promise<WorldCl
   return kv.closes;
 }
 
-/** The day's headlines for a US index (cached an hour in D1), for the map's tooltip. */
-async function worldHeadlines(env: Env, ctx: ExecutionContext, meta: WorldIndex): Promise<unknown[]> {
-  if (!env.FINNHUB_KEY || !meta.finnhub) return [];
-  const today = new Date().toISOString().slice(0, 10);
-  const cacheKey = `world:${meta.stooq}`;
-  const cached = await getNewsCacheEntry(env.DB, cacheKey, today, 3600).catch(() => null);
-  if (cached) return cached;
-  const from = new Date(Date.now() - 3 * 86400 * 1000).toISOString().slice(0, 10);
-  const news = await fetchCompanyNews(meta.finnhub, from, today, env.FINNHUB_KEY);
-  ctx.waitUntil(upsertNewsCache(env.DB, cacheKey, today, news)
-    .catch((e) => console.error("world-indices: news cache write failed", e)));
-  return news;
+/** The US market's news comes with the ETFs of its three indexes; the other indexes have no source. */
+const US_NEWS = WORLD_INDICES.flatMap((m) => m.finnhub ?? []);
+
+/** The newest headlines on how the US market moved (cached an hour in D1), for the map's tooltips. */
+async function usHeadlines(env: Env, ctx: ExecutionContext): Promise<DayStory[]> {
+  const key = env.FINNHUB_KEY;
+  if (!key) return [];
+  const cached = await getNewsCacheEntry(env.DB, "map:us", "latest", 3600).catch(() => null);
+  if (cached) return cached as DayStory[];
+  const [from, today] = [3, 0].map((days) => new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10));
+  const news = await Promise.all(US_NEWS.map((s) => fetchCompanyNews(s, from, today, key)));
+  const top = storiesOnMarket(news.flatMap((x) => x ?? []), 3).map(dayStory);
+  if (news.every(Boolean)) {
+    ctx.waitUntil(upsertNewsCache(env.DB, "map:us", "latest", top)
+      .catch((e) => console.error("world-indices: news cache write failed", e)));
+  }
+  return top;
 }
+
+/**
+ * For each day, the headlines that say why the US indexes rose or fell on it:
+ * up to three, or none. A past day's are kept for good, today's for an hour;
+ * Finnhub's free plan goes back a year.
+ */
+async function dayStories(env: Env, ctx: ExecutionContext, days: Array<{ date: string; up: boolean }>): Promise<DayStory[][]> {
+  const key = env.FINNHUB_KEY;
+  if (!key) return days.map(() => []);
+  const keyOf = (d: { date: string; up: boolean }) => `day:${d.date}:${d.up ? "up" : "down"}`;
+  const stored = await readNewsCache<DayStory[]>(env.DB, days.map(keyOf))
+    .catch(() => new Map<string, { at: number; payload: DayStory[] }>());
+  const fresh: Array<[string, DayStory[]]> = [];
+  const out = await Promise.all(days.map(async (d) => {
+    const kept = stored.get(keyOf(d));
+    const over = Date.parse(d.date) + 2 * 86400_000;   // the day is over everywhere, its stories are in
+    if (kept && (kept.at > over || Date.now() - kept.at < 3600_000)) return kept.payload;
+    if (Date.now() - over > 366 * 86400_000) return [];
+    const news = await Promise.all(US_NEWS.map((s) => fetchCompanyNews(s, d.date, d.date, key)));
+    if (news.every((x) => !x)) return kept?.payload ?? [];
+    const top = storiesOfDay(news.flatMap((x) => x ?? []), d.date, d.up, 3).map(dayStory);
+    if (news.every(Boolean)) fresh.push([keyOf(d), top]);
+    return top;
+  }));
+  if (fresh.length) ctx.waitUntil(saveNewsCache(env.DB, fresh).catch((e) => console.error("index-history: news cache write failed", e)));
+  return out;
+}
+type DayStory = Pick<NormArticle, "title" | "url" | "source" | "ts">;
+const dayStory = ({ title, url, source, ts }: NormArticle): DayStory => ({ title, url, source, ts });
 
 // ── After-close jobs (second cron trigger) ───────────────────────────────────
 // Must match the second entry of `crons` in wrangler.toml. It fires at 21:10,
@@ -787,8 +815,8 @@ const handlers = {
     }
 
     // ── /api/signal-log ──────────────────────────────────────────────────────
-    // The last 20 setups logged from the default watchlist and the market
-    // scan, and the record of all of them.
+    // The last 20 buy points of the Trade Plan (default watchlist and market
+    // scan) that were bought, and the record of all of them.
     if (pathname === "/api/signal-log" && request.method === "GET") {
       const found = await Promise.all([recentSignals(env.DB, 20), signalRecord(env.DB)]).catch(() => null);
       return found ? json({ rows: found[0], record: found[1] }) : err("The signal record is unavailable right now", 502);
@@ -997,7 +1025,7 @@ const handlers = {
       const yahooSym = toYahooSymbol(symbol);
       if (!yahooSym) return err("Unknown symbol", 404);
 
-      const points = await fetchYahooChart(yahooSym, rng, "1d");
+      const { name, points } = await fetchNamedChart(yahooSym, rng);
       const series = points.map((p) => ({ date: p.date, close: p.close }));
       const latestClose = series.length ? series[series.length - 1].close : null;
       const firstClose = series.length > 1 ? series[0].close : null;
@@ -1011,41 +1039,38 @@ const handlers = {
       const newsEnabled = assetNews || Boolean(env.FINNHUB_KEY);
       // The news cache is a nice-to-have: if D1 is unavailable the chart
       // still loads and the news is fetched live.
-      const cachedNews = async (key: string, day: string) => {
-        try { return await getNewsCacheEntry(env.DB, key, day, 3600); } catch { return null; }
+      const cachedNews = async (key: string) => {
+        try { return await getNewsCacheEntry(env.DB, key, "latest", 3600); } catch { return null; }
       };
-      const saveNews = (key: string, day: string, list: unknown[]) => {
-        ctx.waitUntil(upsertNewsCache(env.DB, key, day, list as never)
+      const saveNews = (key: string, list: unknown[]) => {
+        ctx.waitUntil(upsertNewsCache(env.DB, key, "latest", list)
           .catch((e) => console.error("stock-detail: news cache write failed", e)));
       };
-      const todayStr = new Date().toISOString().slice(0, 10);
       if (assetNews) {
         const key = `asset:${yahooSym}`;
-        const cached = await cachedNews(key, todayStr);
+        const cached = await cachedNews(key);
         if (cached && cached.length) {
           articles = cached;
         } else {
           // Yahoo's news search finds nothing for "BTC-USD" but plenty for
           // "Bitcoin", so crypto is searched by name; futures symbols work.
-          let query = yahooSym;
-          if (yahooSym.endsWith("-USD")) {
-            const hit = (await searchSymbols(yahooSym, 8, "assets"))?.find((r) => r.symbol === yahooSym);
-            if (hit) query = hit.name;
-          }
-          articles = await fetchYahooNews(query, 8);
-          if (articles.length) saveNews(key, todayStr, articles);
+          const coin = yahooSym.endsWith("-USD");
+          const called = cleanAssetName(name, coin ? "CRYPTOCURRENCY" : "FUTURE");
+          articles = storiesAbout(await fetchYahooNews(coin && called ? called : yahooSym, 20), yahooSym, called, 8);
+          if (articles.length) saveNews(key, articles);
         }
       } else if (newsEnabled && newsTicker) {
-        const fromStr = new Date(Date.now() - 30 * 86400 * 1000).toISOString().slice(0, 10);
-        const cached = await cachedNews(`stock:${newsTicker}`, todayStr);
+        const key = `about:${newsTicker}`;
+        const cached = await cachedNews(key);
         if (cached && cached.length) {
           articles = cached;
         } else {
-          articles = await fetchCompanyNews(newsTicker, fromStr, todayStr, env.FINNHUB_KEY!);
-          if (!articles.length) {
-            articles = await fetchYahooNews(newsTicker, 8);
-          }
-          if (articles.length) saveNews(`stock:${newsTicker}`, todayStr, articles);
+          const [from, today] = [30, 0].map((days) => new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10));
+          const news = await fetchCompanyNews(newsTicker, from, today, env.FINNHUB_KEY!);
+          // An index is called what its ETF's news calls it.
+          const own = yahooSym.startsWith("^") ? newsTicker : yahooSym;
+          articles = storiesAbout(news?.length ? news : await fetchYahooNews(newsTicker, 8), own, name, 8);
+          if (articles.length && name) saveNews(key, articles);
         }
       }
 
@@ -1057,9 +1082,9 @@ const handlers = {
       const [{ fetched_at, quotes }, closes, headlines] = await Promise.all([
         loadWorldQuotes(env, ctx, url.searchParams.get("refresh") === "1"),
         loadWorldCloses(env, ctx),
-        Promise.all(WORLD_INDICES.map((meta) => worldHeadlines(env, ctx, meta).catch(() => [] as unknown[]))),
+        usHeadlines(env, ctx).catch(() => []),
       ]);
-      const rows = WORLD_INDICES.map((meta, i) => {
+      const rows = WORLD_INDICES.map((meta) => {
         const q = quotes[meta.stooq];
         return {
           stooq: meta.stooq, yahoo: meta.yahoo, name: meta.name,
@@ -1068,8 +1093,7 @@ const handlers = {
           ...(q ? periodChanges(closes[meta.stooq] ?? [], q.as_of, q.close) : {}),
           ok: Boolean(q), is_sample: !q,
           // The tooltip shows three titles with their source.
-          headlines: (headlines[i] as Array<{ title?: string; source?: string }>).slice(0, 3)
-            .map(({ title, source }) => ({ title, source })),
+          headlines: meta.finnhub ? headlines.map(({ title, source }) => ({ title, source })) : [],
         };
       });
       return json({
@@ -1109,7 +1133,7 @@ const handlers = {
       }
 
       // Compute significant moves (top 6 by |chg_pct|, gated by 1.5 * stdev)
-      const significant: Array<{ date: string; close: number; chg_pct: number; news: unknown[] }> = [];
+      let significant: Array<{ date: string; close: number; chg_pct: number; news?: DayStory[] }> = [];
       if (series.length >= 5) {
         const valid = series
           .map((p, i) => ({ i, abs: p.chg_pct != null ? Math.abs(p.chg_pct) : -1 }))
@@ -1133,28 +1157,12 @@ const handlers = {
         chosenIdx.sort((a, b) => a - b);
         chosenIdx = chosenIdx.slice(0, 8);
 
-        // Fetch news for significant dates if FINNHUB_KEY is set
-        const newsEnabled = Boolean(env.FINNHUB_KEY);
-        const todayStr = new Date().toISOString().slice(0, 10);
-        for (const i of chosenIdx) {
-          const p = series[i];
-          let dayNews: unknown[] = [];
-          if (newsEnabled && meta.finnhub) {
-            const dateStr = p.date;
-            const cacheKey = `idx-news:${meta.stooq}:${dateStr}`;
-            const cached = await getNewsCacheEntry(env.DB, cacheKey, dateStr, 86400);
-            if (cached) {
-              dayNews = cached;
-            } else {
-              const from = new Date(new Date(dateStr).getTime() - 1 * 86400 * 1000).toISOString().slice(0, 10);
-              const to = new Date(new Date(dateStr).getTime() + 1 * 86400 * 1000).toISOString().slice(0, 10);
-              dayNews = await fetchCompanyNews(meta.finnhub, from, to, env.FINNHUB_KEY!);
-              dayNews = (dayNews as unknown[]).slice(0, 3);
-              ctx.waitUntil(upsertNewsCache(env.DB, cacheKey, dateStr, dayNews));
-            }
-          }
-          significant.push({ date: p.date, close: p.close, chg_pct: p.chg_pct!, news: dayNews });
-        }
+        // What moved the US market those days. The other indexes have no news
+        // source, and all of an index's history comes in months or quarters.
+        const chosen = chosenIdx.map((i) => series[i]);
+        const daily = Date.parse(series[series.length - 1].date) - Date.parse(series[0].date) < series.length * 4 * 86400_000;
+        const news = meta.finnhub && daily ? await dayStories(env, ctx, chosen.map((p) => ({ date: p.date, up: p.chg_pct! > 0 }))) : null;
+        significant = chosen.map((p, i) => ({ date: p.date, close: p.close, chg_pct: p.chg_pct!, news: news?.[i] }));
       }
 
       return json({
@@ -1163,29 +1171,6 @@ const handlers = {
         is_sample: false,
         news_enabled: Boolean(env.FINNHUB_KEY),
       });
-    }
-
-    // ── /api/index-news ──────────────────────────────────────────────────────
-    if (pathname === "/api/index-news" && request.method === "GET") {
-      const symbol = url.searchParams.get("symbol") ?? "";
-      const dateStr = url.searchParams.get("date") ?? new Date().toISOString().slice(0, 10);
-      const limit = Math.max(1, Math.min(parseInt(url.searchParams.get("limit") ?? "5"), 20));
-      const meta = getIndexMeta(symbol);
-
-      if (!meta) return err(`Unknown symbol ${symbol}`, 404);
-      const newsEnabled = Boolean(env.FINNHUB_KEY);
-      if (!newsEnabled || !meta.finnhub) {
-        return json({ articles: [], symbol, date: dateStr, news_enabled: newsEnabled });
-      }
-
-      const cached = await getNewsCacheEntry(env.DB, `world:${meta.stooq}`, dateStr, 86400);
-      if (cached) return json({ articles: (cached as unknown[]).slice(0, limit), symbol, date: dateStr, news_enabled: true });
-
-      const from = new Date(new Date(dateStr).getTime() - 3 * 86400 * 1000).toISOString().slice(0, 10);
-      const articles = await fetchCompanyNews(meta.finnhub, from, dateStr, env.FINNHUB_KEY!);
-      ctx.waitUntil(upsertNewsCache(env.DB, `world:${meta.stooq}`, dateStr, articles));
-
-      return json({ articles: articles.slice(0, limit), symbol, date: dateStr, news_enabled: true });
     }
 
     // ── /api/watchlist (GET / POST / DELETE) ────────────────────────────────

@@ -290,8 +290,6 @@
     "Failed to load world map data.": "세계 지도를 불러오지 못했습니다.",
     "data unavailable": "데이터 없음",
     "close {price}": "종가 {price}",
-    "Day's headlines": "그날의 뉴스",
-    "No news for this day yet.": "이날의 뉴스가 아직 없습니다.",
     "Click to view trend &amp; news": "클릭하면 추이와 뉴스 보기",
     "World Indexes": "세계 지수",
     "Index": "지수",
