@@ -62,3 +62,8 @@ jobs:
           SCAN_FORCE: ${{ inputs.force }}
           SCAN_DRY_RUN: ${{ inputs.dry_run }}
         run: node cloudflare/scan/dist/market-scan.cjs
+      # Nothing to do with the scan: the Worker looks after this workflow, and
+      # this step looks after the Worker. GitHub sends an e-mail when it fails.
+      - name: Is the site up, and the Worker on time
+        if: ${{ !cancelled() }}
+        run: node cloudflare/scan/site-check.mjs

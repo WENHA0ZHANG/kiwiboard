@@ -1303,6 +1303,7 @@
     "Test": "Prueba",
     "No setups on your list": "Sin setups en tu lista",
     "Alerts work on this device.": "Las alertas funcionan en este dispositivo.",
+    "Site check: data not updated": "Sitio: datos sin actualizar",
     // Errors
     "Sign in required": "Hay que iniciar sesión",
     "not signed in": "sin iniciar sesión",

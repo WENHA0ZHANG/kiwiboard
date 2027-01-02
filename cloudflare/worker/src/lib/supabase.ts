@@ -46,6 +46,13 @@ export async function sbInsert(env: Env, table: string, rows: unknown[]): Promis
   await check(resp, `insert ${table}`);
 }
 
+/** The e-mail address of an account (Auth admin API); "" when it is gone. */
+export async function sbUserEmail(env: Env, userId: string): Promise<string> {
+  const resp = await fetch(`${base(env)}/auth/v1/admin/users/${encodeURIComponent(userId)}`, { headers: headers(env) });
+  if (resp.status === 404) { await resp.body?.cancel(); return ""; }
+  return ((await (await check(resp, "user")).json()) as { email?: string }).email?.toLowerCase() ?? "";
+}
+
 // Permanently delete a sign-in account (Auth admin API). Every user table
 // references auth.users with ON DELETE CASCADE, so the watchlist, alert
 // settings, devices and alert log go with it.

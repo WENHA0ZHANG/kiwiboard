@@ -56,6 +56,9 @@ export function buyStops(m: WatchMetrics): SetupFacts[] {
   return [];
 }
 
+/** The last session summed up, "" before the first. */
+export const lastSummary = async (env: Env): Promise<string> => (await readJsonKv<State>(env, STATE_KEY)).summary ?? "";
+
 /** One run of the alerts cron. Returns a log line. */
 export async function runUserAlerts(env: Env, now = new Date()): Promise<string> {
   if (env.PUSH_ENABLED !== "true" || !pushConfigured(env)) return "alerts: push disabled";

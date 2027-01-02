@@ -27,6 +27,7 @@ import { checkRegimeAlert, currentRegime, regimeMessage } from "./lib/alerts";
 import { dropOldRateLimits, readJsonKv, writeJsonKv } from "./lib/kv";
 import { runUserAlerts } from "./lib/own-lists";
 import { deliver, pushConfigured } from "./lib/push";
+import { lastSiteCheck, rememberAdmin, siteCheck } from "./lib/site-check";
 import type { AlertTarget } from "./lib/push";
 import { loadWatchContext, metricsContext, scoreSymbols } from "./lib/score";
 import { sbDeleteUser, sbSelect, supabaseAdminConfigured } from "./lib/supabase";
@@ -1277,7 +1278,9 @@ const handlers = {
     if (pathname === "/api/me" && request.method === "GET") {
       const user = await getSupabaseUser(request, env);
       if (!user) return err("Not signed in", 401);
-      return json({ email: user.email, admin: isAdmin(user, env) });
+      const admin = isAdmin(user, env);
+      if (admin) ctx.waitUntil(rememberAdmin(env, user.id).catch((e) => console.error("remember admin:", e)));
+      return json({ email: user.email, admin });
     }
 
     // ── /api/watchlist/reorder ──────────────────────────────────────────────
@@ -1473,6 +1476,7 @@ const handlers = {
       return json({
         ok: true,
         last_update: lastUpdate,
+        check: await lastSiteCheck(env),   // the daily one: what has had nothing new for too long
         news_enabled: Boolean(env.FINNHUB_KEY),
         fred_enabled: Boolean(env.FRED_API_KEY),
       });
@@ -1492,6 +1496,10 @@ const handlers = {
     }
     if (cronTime(controller.cron) === cronTime(ALERTS_CRON)) {
       ctx.waitUntil(countSubrequests(async () => {
+        // Before the alerts, which then send what it has to say.
+        try {
+          console.log(await siteCheck(env, { indicators: INDICATOR_NAMES, market: DEFAULT_ITEMS.map((i) => i.symbol) }));
+        } catch (e) { console.error("site check failed, again with the next run", e); }
         try { console.log(await runUserAlerts(env)); } catch (e) { console.error("alerts run failed", e); }
       }).then(logRequests("alerts")));
       return;

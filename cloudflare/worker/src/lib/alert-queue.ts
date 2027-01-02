@@ -18,7 +18,7 @@ import type { PushTarget } from "./webpush";
 
 const REQUESTS = 50;   // the free plan's limit for one run
 
-export type AlertKind = "regime" | "setup" | "summary";
+export type AlertKind = "regime" | "setup" | "summary" | "check";   // check: for the admin only (site-check.ts)
 export interface QueuedAlert {
   id?: number;                              // in the log, once it is there
   kind: AlertKind; title: string; body: string | null; url: string | null;
@@ -64,11 +64,11 @@ export async function queueAlerts(env: Env, rows: Array<QueuedAlert & { user_id:
 
 const symbolOf = (a: QueuedAlert) => /#chart\/(.+)$/.exec(a.url ?? "")?.[1] ?? "";
 
-/** What a device gets for a user's alerts: one message per kind, the newest of the regime and the summary. */
+/** What a device gets for a user's alerts: one message per kind, the newest of every kind but the buy points. */
 export function toMessages(alerts: QueuedAlert[]): PushMessage[] {
   const out: PushMessage[] = [];
   const single = (a: QueuedAlert, tag: string) => out.push({ title: a.title, body: a.body ?? "", url: a.url || "/", tag, id: a.id });
-  for (const kind of ["regime", "setup", "summary"] as const) {
+  for (const kind of ["regime", "setup", "summary", "check"] as const) {
     const mine = alerts.filter((a) => a.kind === kind);
     const last = mine[mine.length - 1];
     if (!last) continue;

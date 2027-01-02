@@ -1301,6 +1301,7 @@
     "Test": "測試",
     "No setups on your list": "你的自選沒有型態",
     "Alerts work on this device.": "這台裝置可以收到提醒。",
+    "Site check: data not updated": "網站檢查：有資料沒更新",
     // Errors
     "Sign in required": "請先登入",
     "not signed in": "未登入",

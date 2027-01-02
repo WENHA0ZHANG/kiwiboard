@@ -430,6 +430,13 @@ replaying this model on the stored readings
   turned buy points on and have the stock on their list.
 - **After-close summary.** At 18:45 in New York: the S&P 500's day, the
   regime, and the setups and next-session earnings on the user's list.
+- **Daily self-check.** When a source fails, the site goes on with the last
+  good data. So once a day, in the evening in New York, the Worker looks for
+  what has had nothing new for too long (the market scan, each indicator, the
+  regime, the watchlist, futures and crypto, news, the summary) and sends the
+  admin, nobody else, a notification. The workflow of the market scan looks at
+  the site from outside and fails when it or the Worker has stopped: GitHub
+  sends an e-mail then.
 - **Quiet hours.** Every alert is first written into the user's log and sent
   from there, so what falls into quiet hours waits until they end. The bell
   lists the same log. An alert read there first isn't pushed any more.
@@ -590,9 +597,12 @@ Cloudflare numbers weekdays from 1 = Sunday, so weekdays are written `MON-FRI`
 - **At 15 and 45 minutes past:** alerts on the stocks that are only on users'
   own lists (scored after the close, compared with their buy-stops while the
   market is open), the after-close summary, and what waited for quiet hours to
-  end. It is a cron of its own because each run may make 50 requests.
+  end. It is a cron of its own because each run may make 50 requests. The
+  first run after midnight UTC also does the daily self-check
+  (`lib/site-check.ts`).
 - **GitHub Actions (21:40 UTC on weekdays, retry at 23:50):** the market
-  scan. It can also be run by hand under Actions → Market scan. GitHub turns
+  scan, and a look at the site from outside (`cloudflare/scan/site-check.mjs`).
+  It can also be run by hand under Actions → Market scan. GitHub turns
   scheduled workflows off after 60 days without commits; the page then says
   "Scan stale".
 
@@ -621,7 +631,7 @@ At `https://api.poortrader.com`.
 | `GET /api/bars?symbol=…&tf=1d` | Candles for the charts: any Yahoo symbol, `tf` = `5m`, `15m`, `30m`, `1h`, `1d`, `1w` or `1m`. |
 | `GET /api/symbol-search?q=…` | Ticker and company-name lookup (US stocks and ETFs first); `&kind=assets` searches crypto and futures, `&kind=all` everything with a chart. |
 | `GET /api/symbol-check?symbols=NVDA,BRK.B` | Which of up to 100 symbols exist, with the spelling used here and the name (for the watchlist import). |
-| `GET /api/status` | Heartbeat and which data keys are configured. |
+| `GET /api/status` | Heartbeat, the last daily self-check (`check`: what was late, and whether an admin could be told) and which data keys are configured. |
 | `POST /api/refresh` | Out-of-cycle data refresh (rate-limited per IP). |
 
 Signed-in endpoints take the Supabase access token: `GET /api/me`,
@@ -640,7 +650,7 @@ Signed-in endpoints take the Supabase access token: `GET /api/me`,
 | `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` | vars | Web Push identity. |
 | `VAPID_PRIVATE_KEY` | secret | Signs push messages. |
 | `PUSH_ENABLED` | var | `"true"` sends the alerts; with anything else nothing is sent. |
-| `ADMIN_EMAILS` | secret | Accounts allowed to edit the default watchlist (the site owner's list that visitors see). |
+| `ADMIN_EMAILS` | secret | Accounts allowed to edit the default watchlist (the site owner's list that visitors see). The daily self-check tells them what isn't updated, once they have opened the site signed in. |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_TOKEN` | GitHub Actions secrets | The market scan's access to D1 (the token has only Account · D1 · Edit). |
 
 ## History

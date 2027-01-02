@@ -1301,6 +1301,7 @@
     "Test": "테스트",
     "No setups on your list": "내 목록에 셋업 없음",
     "Alerts work on this device.": "이 기기에서 알림을 받을 수 있습니다.",
+    "Site check: data not updated": "사이트 점검: 업데이트되지 않은 데이터",
     // Errors
     "Sign in required": "로그인이 필요합니다",
     "not signed in": "로그인하지 않았습니다",

@@ -153,7 +153,7 @@ grant execute on function public.save_push_subscription(text, text, text, text) 
 create table if not exists public.notification_log (
   id      bigint      generated always as identity primary key,
   user_id uuid        not null references auth.users (id) on delete cascade,
-  kind    text        not null,          -- 'regime', 'setup' (buy points), 'summary' or 'test'
+  kind    text        not null,          -- 'regime', 'setup' (buy points), 'summary', 'check' (the site's own daily check, for the admin) or 'test'
   title   text        not null,
   body    text,
   url     text,

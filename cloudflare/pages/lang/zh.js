@@ -1300,6 +1300,7 @@
     "Test": "测试",
     "No setups on your list": "你的自选没有形态",
     "Alerts work on this device.": "这台设备可以收到提醒。",
+    "Site check: data not updated": "网站检查：有数据没更新",
     // Errors
     "Sign in required": "请先登录",
     "not signed in": "未登录",

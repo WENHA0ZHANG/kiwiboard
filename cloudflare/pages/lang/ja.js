@@ -777,7 +777,7 @@
     "Regime changes and buy points show up here": "相場局面の変化と買い場がここに表示されます",
     "Delete all {what}": "{what}をすべて削除",
     "Delete all": "すべて削除",
-    "Push is off on this device": "このデバイスではプッシュ通知がオフです",
+    "Push is off on this device": "このデバイスはプッシュ通知オフ",
     "Not deleted. Check your connection.": "削除できませんでした。接続を確認してください。",
     "Delete all your {what}? This can't be undone.": "{what}をすべて削除しますか？元に戻せません。",
 
@@ -1300,6 +1300,7 @@
     "Test": "テスト",
     "No setups on your list": "マイリストにセットアップなし",
     "Alerts work on this device.": "このデバイスでアラートを受け取れます。",
+    "Site check: data not updated": "サイト点検：未更新データあり",
     // Errors
     "Sign in required": "ログインが必要です",
     "not signed in": "ログインしていません",
