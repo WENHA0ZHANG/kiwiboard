@@ -5306,12 +5306,82 @@
         let lastWorldRows = [];
         let lastIndexHistory = null;
         const _isIndex = (symbol) => String(symbol).startsWith("^");   // "^spx"; futures and crypto are "btc.v", "cl=f"
-        // The side of the dot an index's label is on (the others: right), and
+        // The usual side of the dot for an index's name (the others: right), and
         // how far down, so that neighbours don't cover each other.
         const MAP_LABELS = {
           "^spx": ["left"], "^ftm": ["left"], "^cac": ["bottom"], "^nkx": ["top"], "^kospi": ["left"],
           "^shc": ["left", 3], "^bsx": ["left", -3], "^nse": ["left", 9], "^hsi": ["bottom"], "^xjo": ["bottom"],
         };
+        // Where the names go as the map is now: each to its usual side of its
+        // dot, one without room there to the first other place that has it.
+        // Room is where the whole name fits, covers no dot, is beside no other
+        // name and is plainly its own dot's. Who is left over goes first in
+        // another try; who finds no place even then isn't shown. (ECharts can
+        // hide names that overlap, but one it has hidden never comes back when
+        // two fingers make the map larger again.)
+        function _mapNames(points, font) {
+          const pen = document.createElement("canvas").getContext("2d");
+          const wide = (text, weight) => { pen.font = `${weight} 12px ${font}`; return pen.measureText(text).width; };
+          const widths = points.map(({ name, chg }) => wide(name, 600) + (chg === null ? 0 : 5 + wide(_fmtSignedPct(chg), 700)));
+          // A name is its left end, its middle line and its width; its letters
+          // are 12 px high.
+          const across = (dot, name) => Math.max(name.x - dot.x, dot.x - name.x - name.w, 0);
+          const down = (dot, name) => Math.abs(name.y - dot.y);
+          const far = (dot, name) => Math.hypot(across(dot, name), Math.max(down(dot, name) - 6, 0));
+          // Covered, or next in line to the name, which would read as its.
+          const inWay = (dot, name) => (down(dot, name) < 12 && across(dot, name) < 8) || (down(dot, name) < 8 && across(dot, name) < 13);
+          // On one line two names need more room, or they read as one.
+          const beside = (a, b) => {
+            const gap = down(a, b) < 6 ? 10 : 2;
+            return down(a, b) < 13 && a.x < b.x + b.w + gap && b.x < a.x + a.w + gap;
+          };
+          let view = "", names = [], first = [];   // first: who goes first, from the last view
+          function place(at, W, H) {
+            const dots = points.map(({ value, symbolSize }) => {
+              const [x, y] = at(value);
+              return { x, y, r: symbolSize / 2 + 0.75 };   // with half its border
+            });
+            const spots = dots.map((dot, i) => {
+              if (dot.x < 0 || dot.x > W || dot.y < 0 || dot.y > H) return [];
+              const w = widths[i], out = dot.r + 6, left = -out - w, low = out + 7.5;   // 6 px off the dot, lines of 15
+              const sides = { right: [out, 0], left: [left, 0], bottom: [-w / 2, low], top: [-w / 2, -low] };
+              const [side = "right", lower = 0] = MAP_LABELS[points[i].stooq] || [];
+              return [
+                [sides[side][0], sides[side][1] + lower], ...Object.values(sides),
+                [out, -8], [out, 8], [left, -8], [left, 8],
+                [-dot.r, low], [dot.r - w, low], [-dot.r, -low], [dot.r - w, -low],
+              ].map(([x, y], k) => ({ x: dot.x + x, y: dot.y + y, w, usual: !k })).filter((name) =>
+                name.x > 2 && name.x + w < W - 2 && name.y > 8 && name.y < H - 8 &&
+                // Where it isn't in line with its dot, no other one is as near.
+                dots.every((other) => other === dot || (!inWay(other, name) && (down(dot, name) < 4 || far(other, name) > far(dot, name)))));
+            });
+            const arrange = (order) => {
+              const names = [];
+              const put = (i, some) => { if (!names[i]) names[i] = some.find((name) => !names.some((other) => other && beside(other, name))); };
+              order.forEach((i) => put(i, spots[i]));
+              spots.forEach((some, i) => put(i, some.filter((name) => name.usual)));
+              spots.forEach((some, i) => put(i, some));
+              return { order, names, out: [...spots.keys()].filter((i) => !names[i] && spots[i].length) };
+            };
+            // The last view's order stays while it is as good as the plain one,
+            // so that names don't jump to and fro.
+            let best = arrange([]), next = arrange(first);
+            if (best.out.length && next.out.length <= best.out.length) best = next;
+            for (let turn = 0; turn < 4 && best.out.length; turn++) {
+              next = arrange([...new Set([...next.out, ...next.order])]);
+              if (next.out.length < best.out.length) best = next;
+            }
+            ({ names, order: first } = best);
+          }
+          return ({ dataIndex: i }) => {
+            const W = worldMapChart.getWidth(), H = worldMapChart.getHeight();
+            const at = (spot) => worldMapChart.convertToPixel({ geoIndex: 0 }, spot);
+            const now = [at([0, 0]), at([90, 45]), W, H].join();
+            if (now !== view) { view = now; place(at, W, H); }
+            const { x, y } = names[i] || { x: -1e4, y: -1e4 };
+            return { x, y, align: "left", verticalAlign: "middle" };
+          };
+        }
         const indexNewsCache = new Map(); // key: `${symbol}|${date}` -> [articles]
 
         function _fmtSignedPct(v) {
@@ -5475,7 +5545,6 @@
                 borderWidth: 1.5,
               },
               symbolSize: ok ? 12 : 8,
-              label: { position: (MAP_LABELS[r.stooq] || ["right"])[0] },
             };
           });
 
@@ -5530,7 +5599,6 @@
                 // Phones: the dots alone, with the list of indexes below.
                 label: {
                   show: !_isPhone(),
-                  distance: 6,
                   formatter: (p) => {
                     const d = p.data || {};
                     if (d.chg === null || d.chg === undefined) return d.name || "";
@@ -5556,7 +5624,7 @@
                     },
                   },
                 },
-                labelLayout: (p) => ({ hideOverlap: true, dy: (MAP_LABELS[points[p.dataIndex].stooq] || [])[1] || 0 }),
+                labelLayout: _mapNames(points, T.font),
                 emphasis: { scale: 1.4 },
                 z: 5,
               },
